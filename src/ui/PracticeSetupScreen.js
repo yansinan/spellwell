@@ -30,6 +30,7 @@ export class PracticeSetupScreen {
     this.onStart = onStart;
     const progress = visibleUnitProgress(workspace.units);
     const auto = workspace.autoSelection(workspace.settings.questionsPerPractice);
+    this.auto = auto;
     this.reviewUnitIds = new Set(
       workspace.units
         .filter((unit) => (unit.practiced ?? 0) > 0 && !unit.mastered)
@@ -58,6 +59,20 @@ export class PracticeSetupScreen {
     this.expandedTerms = new Set([...reviewTermIds, ...currentTermIds]);
   }
 
+  /**
+   * 本轮预计题量：到期词 + 新词 + 可补足的已学词。
+   * 补足会跨单元借词，所以不能只用所选单元的词数估算。
+   * @returns {number}
+   */
+  #expectedQuestions() {
+    const auto = this.auto;
+    if (!auto) return 0;
+    const learned = this.workspace.units
+      .filter((unit) => (unit.practiced ?? 0) > 0 && !unit.mastered)
+      .reduce((sum, unit) => sum + Number(unit.count ?? 0), 0);
+    return Number(auto.dueWords ?? 0) + Number(auto.newSlots ?? 0) + learned;
+  }
+
   mount() {
     this.render();
   }
@@ -71,16 +86,23 @@ export class PracticeSetupScreen {
     const available = units
       .filter((unit) => this.selectedUnits.has(unit.id))
       .reduce((sum, unit) => sum + unit.count, 0);
-    const questions = Math.min(this.workspace.settings.questionsPerPractice, available);
+    const questions = Math.min(this.workspace.settings.questionsPerPractice, Math.max(available, this.#expectedQuestions()));
     const best = bestSpeed(this.workspace.speedHistory);
-    const reviewCount = units.filter((unit) => this.reviewUnitIds.has(unit.id)).length;
-    const newCount = units.filter((unit) => !this.reviewUnitIds.has(unit.id) && this.selectedUnits.has(unit.id)).length;
+    const reviewQuestions = Math.min(questions, Number(this.auto?.dueWords ?? 0));
+    const newQuestions = Math.min(questions - reviewQuestions, Number(this.auto?.newSlots ?? 0));
+    const practiceQuestions = Math.max(0, questions - reviewQuestions - newQuestions);
+    const composition = [
+      `${questions} q`,
+      `${reviewQuestions} review`,
+      `${newQuestions} new`,
+      practiceQuestions > 0 ? `${practiceQuestions} practice` : null,
+    ].filter(Boolean).join(' · ');
     this.root.innerHTML = `
       <div class="sw-practice sw-setup">
         <header class="sw-practice__header">
           <span class="sw-brand">SpellWell</span>
           <div class="sw-practice__tools">
-            <span class="sw-progress">${questions} q · ${reviewCount} review + ${newCount} new</span>
+            <span class="sw-progress">${composition}</span>
             ${best ? `<span class="sw-progress sw-speed-best">Best ${formatPace(best)}</span>` : ''}
           </div>
         </header>

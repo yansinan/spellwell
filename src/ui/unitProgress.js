@@ -109,12 +109,13 @@ export function visibleUnitProgress(units) {
 /**
  * 自动练习选择：
  * - 所有 learned && !mastered 的单元（记忆周期内）；
- * - 如果它们都已 completed 且题量不足，补下一个新单元；
+ * - 按「今天到期词 + 本轮可用新词」估算题量，不足目标题量就自动带入下一个新单元；
  * - 没有复习单元时，只有已有学习历史才自动带入下一个新单元。
- * @param {Array<{id: string, count: number, practiced?: number, completed?: boolean, mastered?: boolean}>} units
+ * @param {Array<{id: string, count: number, practiced?: number, completed?: boolean, mastered?: boolean, dueCount?: number}>} units
  * @param {number} target
+ * @param {{newWordLimit?: number}} [options]
  */
-export function selectAutoUnits(units, target = 20) {
+export function selectAutoUnits(units, target = 20, { newWordLimit = 4 } = {}) {
   const ordered = orderUnits(units);
   const review = ordered.filter((unit) => (unit.practiced ?? 0) > 0 && !unit.mastered);
   const history = ordered.some((unit) => (unit.practiced ?? 0) > 0);
@@ -135,10 +136,22 @@ export function selectAutoUnits(units, target = 20) {
   }
   const selected = [...review];
   const reviewWords = review.reduce((sum, unit) => sum + unit.count, 0);
+  const dueKnown = review.length > 0 && review.every((unit) => unit.dueCount !== undefined);
+  const dueWords = review.reduce((sum, unit) => sum + Number(unit.dueCount ?? 0), 0);
+  const nextNewWords = nextNews.reduce((sum, unit) => sum + unit.count, 0);
+  // 有到期词时新词按模式限量；没有到期词时新词可以填满目标题量（和 Scheduler 一致）。
+  const newSlots = dueWords > 0
+    ? Math.min(Math.max(0, newWordLimit), nextNewWords)
+    : nextNewWords;
+  const available = dueWords + newSlots;
   const allReviewComplete = review.length > 0 && review.every((unit) => unit.completed);
   if (review.length === 0) {
     selected.push(...nextNews);
+  } else if (dueKnown) {
+    // 题目不够：练习开始前自动把下一个新单元加入本轮，不需要孩子操作。
+    if (available < target && nextNews.length > 0) selected.push(nextNews[0]);
   } else if (allReviewComplete && reviewWords < target) {
+    // 旧调用方没有 dueCount：沿用“复习单元全部练完才加新单元”的保守规则。
     selected.push(...nextNews);
   }
   return {
@@ -147,6 +160,9 @@ export function selectAutoUnits(units, target = 20) {
     nextNew: nextNews[0] ?? null,
     nextNews,
     reviewWords,
+    dueWords,
+    newSlots,
+    available,
     allReviewComplete,
     autoStart: selected.length > 0 && (review.length > 0 || history || selected.length === 1),
   };

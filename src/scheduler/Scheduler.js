@@ -12,6 +12,7 @@
 
 import { validateAttemptResult, validateQuestionSpec } from '../core/contracts.js';
 import { ContractError } from '../core/errors.js';
+import { MAX_NEW_WORDS, newWordsPerPractice } from '../core/practiceLimits.js';
 import { addDays, isDayKey, toDayKey } from '../core/time.js';
 import { createRng, hashSeed } from '../core/seedRandom.js';
 import { confusableGraphemes } from './ConfusableGraphemes.js';
@@ -34,6 +35,17 @@ import { calibrateWeights, scoreWord } from './SelectionWeights.js';
 export const MIN_QUEUE_SIZE = 5;
 export const MAX_QUEUE_SIZE = 30;
 export const DEFAULT_QUEUE_SIZE = 6;
+
+/**
+ * 新词上限：显式传入优先，其次按模式默认（简单 4 / 挑战 8）。
+ * @param {unknown} value
+ * @param {'review'|'effort'} mode
+ * @returns {number}
+ */
+function normalizeNewWordLimit(value, mode) {
+  if (Number.isInteger(value) && value >= 0 && value <= MAX_NEW_WORDS) return /** @type {number} */ (value);
+  return newWordsPerPractice(mode);
+}
 
 /** @param {unknown} size */
 function normalizeSize(size) {
@@ -243,7 +255,19 @@ export class Scheduler {
     for (const state of dueReviews) {
       push(words.find((word) => String(word.id) === state.wordId), 'review');
     }
-    for (const word of newWords) push(word, 'new');
+    // 新词按模式限量：简单模式少推新词，挑战模式多推。
+    // 只有存在复习题时才限量；纯新词轮次（例如第一次练习）按目标题量出题，
+    // 否则首日只有 4 题，孩子会觉得“刚开始就结束了”。
+    const newWordLimit = normalizeNewWordLimit(options.newWordLimit, mode);
+    const reviewLoad = dueErrors.length + dueReviews.length;
+    const newWordBudget = reviewLoad > 0 ? newWordLimit : Math.max(newWordLimit, target);
+    let newAdded = 0;
+    for (const word of newWords) {
+      if (newAdded >= newWordBudget) break;
+      const before = selected.length;
+      push(word, 'new');
+      if (selected.length > before) newAdded += 1;
+    }
     // 到期/新词优先。只有在完全没有到期/新词时，才做“额外练习”；
     // 否则未到期的词会每天作为 filler 重复，压缩记忆曲线。
     if (selected.length === 0) {
@@ -252,6 +276,7 @@ export class Scheduler {
 
     // 题量补足：到期和新词不够目标题量时，用“最久没练过、今天也没练过”的词补齐，
     // 既不让一轮只剩 8 题，也不会把昨天刚练过的词原样再刷一遍。
+    // 先在本轮所选单元里补；仍不够时再跨到其它已学单元（ADR-0046）。
     if (selected.length < target) {
       const lastPracticed = new Map();
       const practicedToday = new Set();
@@ -263,16 +288,27 @@ export class Scheduler {
         lastPracticed.set(wordId, Math.max(lastPracticed.get(wordId) ?? 0, at));
         if (at > 0 && toDayKey(new Date(at)) === today) practicedToday.add(wordId);
       }
-      const padding = fillers
-        .filter((word) => {
-          const wordId = String(word.id);
-          return !practicedToday.has(wordId);
-        })
-        .sort((a, b) => {
-          const diff = (lastPracticed.get(String(a.id)) ?? 0) - (lastPracticed.get(String(b.id)) ?? 0);
-          return diff !== 0 ? diff : byUnit(a, b);
-        });
-      for (const word of padding) push(word, 'padding');
+      const byLeastRecent = (a, b) => {
+        const diff = (lastPracticed.get(String(a.id)) ?? 0) - (lastPracticed.get(String(b.id)) ?? 0);
+        return diff !== 0 ? diff : byUnit(a, b);
+      };
+      const padFrom = (pool) => {
+        for (const word of [...pool]
+          .filter((word) => !practicedToday.has(String(word.id)))
+          .sort(byLeastRecent)) {
+          push(word, 'padding');
+        }
+      };
+      padFrom(fillers);
+      if (selected.length < target) {
+        const learnedElsewhere = allWords
+          .filter((word) => word.reviewStatus !== 'retired')
+          .filter((word) => {
+            const state = stateByWord.get(String(word.id));
+            return state && state.status !== 'mastered';
+          });
+        padFrom(learnedElsewhere);
+      }
     }
 
     if (selected.length === 0) {

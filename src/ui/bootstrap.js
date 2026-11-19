@@ -21,6 +21,7 @@ import { Scheduler } from '../scheduler/Scheduler.js';
 import { PracticeSession } from './PracticeSession.js';
 import { selectAutoUnits } from './unitProgress.js';
 import { hashSeed } from '../core/seedRandom.js';
+import { newWordsPerPractice } from '../core/practiceLimits.js';
 import { toDayKey } from '../core/time.js';
 import { unitProgress as computeUnitProgress } from './masteryProgress.js';
 import { addSpeedRecord, normalizeSpeedHistory } from './speedStats.js';
@@ -114,6 +115,7 @@ async function readContent(adapter) {
     unit.mastered = unit.masteredCount === unit.count;
   }
   const units = [...unitMap.values()].sort((a, b) => a.id.localeCompare(b.id));
+  const today = toDayKey(new Date());
   for (const unit of units) {
     const wordsInUnit = activeWords.filter((word) => String(word.unitId ?? `level-${word.level ?? 1}`) === unit.id);
     const progress = computeUnitProgress(wordStates, wordsInUnit, attempts);
@@ -123,6 +125,12 @@ async function readContent(adapter) {
     unit.masteredCount = progress.mastered;
     unit.completed = unit.practiced === unit.count;
     unit.mastered = unit.masteredCount === unit.count;
+    // 今天真正能出的复习题量：已到期且未掌握。
+    unit.dueCount = wordsInUnit.filter((word) => {
+      const state = stateByWord.get(String(word.id));
+      if (!state || state.status === 'mastered') return false;
+      return typeof state.dueDate === 'string' && state.dueDate <= today;
+    }).length;
   }
   const terms = TERM_DEFINITIONS.map((definition) => ({
     ...definition,
@@ -207,17 +215,19 @@ export async function createPracticeWorkspace() {
       (word) => !selectedUnits || selectedUnits.has(String(word.unitId ?? `level-${word.level ?? 1}`)),
     );
     if (words.length === 0) throw new Error('no words in selected units');
+    // 调度器拿全量词：单元过滤由 buildDailyQueue 负责，补足阶段才能跨到其它已学单元。
+    const allWords = snapshot.activeWords;
     const selectedMode = mode ?? snapshot.settings.defaultMode;
     const attempts = await adapter.query('attempts', {});
     const sessionSeed = hashSeed(`session|${attempts.length}|${toDayKey(new Date())}|${[...selectedUnits ?? []].sort().join(',')}|${selectedMode}`);
-    const bundles = buildBundles(words, snapshot.graphemeMap, snapshot.sentenceByWord);
+    const bundles = buildBundles(allWords, snapshot.graphemeMap, snapshot.sentenceByWord);
     const wordRepository = new WordRepository(adapter);
     const stateRepository = new StateRepository(adapter);
     const attemptRepository = new AttemptRepository(adapter);
     const scheduler = new Scheduler({
       wordRepository: {
-        all: async () => words,
-        get: async (id) => words.find((word) => String(word.id) === String(id)),
+        all: async () => allWords,
+        get: async (id) => allWords.find((word) => String(word.id) === String(id)),
       },
       stateRepository,
       attemptRepository,
@@ -231,6 +241,7 @@ export async function createPracticeWorkspace() {
       size: snapshot.settings.questionsPerPractice,
       units: selectedUnits ? [...selectedUnits] : null,
       mode: selectedMode,
+      newWordLimit: newWordsPerPractice(selectedMode, snapshot.settings),
     });
     const session = new PracticeSession({
       bundles,
@@ -267,7 +278,9 @@ export async function createPracticeWorkspace() {
     get units() { return snapshot.units; },
     get terms() { return snapshot.terms; },
     autoSelection(target = snapshot.settings.questionsPerPractice) {
-      return selectAutoUnits(snapshot.units, target);
+      return selectAutoUnits(snapshot.units, target, {
+        newWordLimit: newWordsPerPractice(snapshot.settings.defaultMode, snapshot.settings),
+      });
     },
     get settings() { return snapshot.settings; },
     get speedHistory() { return snapshot.speedHistory; },
