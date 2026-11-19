@@ -55,6 +55,7 @@ export class PracticeScreen {
   #session;
   #debug;
   #current = null;
+  #mix = '';
   #events = [];
   #locked = false;
   #timers = new Set();
@@ -129,6 +130,8 @@ export class PracticeScreen {
       document.addEventListener('keydown', rootEl.__swArrowHandler, true);
     }
     rootEl.__swArrowOwner = (event) => this.#onGlobalArrow(event);
+    // 本轮构成在开始时算一次，避免中途插入强化题后数字跳动。
+    this.#mix = this.#buildMixLabel();
     this.#root.addEventListener('pointerdown', () => this.#sound.unlock(), { once: true, capture: true });
     this.#root.addEventListener('keydown', () => this.#sound.unlock(), { once: true, capture: true });
     this.#root.addEventListener('keydown', (event) => {
@@ -260,6 +263,29 @@ export class PracticeScreen {
     void this.#autoSpeakWord();
   }
 
+  /**
+   * 本轮题目构成，例如 `5 review · 4 new · 11 practice`。
+   * 让孩子知道今天练的是什么，不参与任何判定。
+   * @returns {string}
+   */
+  #buildMixLabel() {
+    const specs = this.#session?.specs ?? [];
+    let review = 0;
+    let fresh = 0;
+    let practice = 0;
+    for (const spec of specs) {
+      const phase = spec?.params?.plan?.phase ?? '';
+      if (phase === 'new') fresh += 1;
+      else if (phase === 'padding' || phase === 'practice') practice += 1;
+      else review += 1;
+    }
+    return [
+      review ? `${review} review` : '',
+      fresh ? `${fresh} new` : '',
+      practice ? `${practice} practice` : '',
+    ].filter(Boolean).join(' · ');
+  }
+
   #typeCopy() {
     return TYPE_COPY[this.#current?.spec.typeId] ?? {
       title: 'Spell the word',
@@ -382,6 +408,7 @@ export class PracticeScreen {
 
         <main class="sw-practice__stage">
           <p class="sw-practice__kind">${copy.title}</p>
+          ${this.#mix ? `<p class="sw-practice__mix" aria-label="Question mix">${this.#mix}</p>` : ''}
           ${familyHtml}
           ${magicHtml}
           ${promptHtml}

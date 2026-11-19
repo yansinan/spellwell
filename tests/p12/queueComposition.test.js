@@ -65,16 +65,55 @@ test('新词上限：简单模式 4、挑战模式 8，设置可覆盖', () => {
   assertEqual(newWordsPerPractice('review', { newWordsByMode: { review: 99 } }), 4);
 });
 
-test('新词上限：有复习题时按模式限量', async () => {
+test('新词上限：复习不足目标题量时按挑战上限补新词', async () => {
   const { scheduler, adapter } = await setup();
   await markReviewing(adapter, 'g1-s2-u1', '2026-11-11', (word, index) => index < 3);
   const review = await scheduler.buildDailyQueue({ size: 20, units: ['g1-s2-u1'], mode: 'review' });
-  assertEqual(review.filter((spec) => spec.params.plan.phase === 'new').length, 4);
+  assertEqual(review.filter((spec) => spec.params.plan.phase === 'new').length, 8);
+});
 
-  const { scheduler: effortScheduler, adapter: effortAdapter } = await setup();
-  await markReviewing(effortAdapter, 'g1-s2-u1', '2026-11-11', (word, index) => index < 3);
-  const effort = await effortScheduler.buildDailyQueue({ size: 20, units: ['g1-s2-u1'], mode: 'effort' });
-  assertEqual(effort.filter((spec) => spec.params.plan.phase === 'new').length, 8);
+test('新词上限：复习缺口小时，简单模式按正确率给 0..4 个新词', async () => {
+  const { scheduler, adapter } = await setup();
+  await markReviewing(adapter, 'g1-s2-u1', '2026-11-11');
+  await markReviewing(adapter, 'g1-s2-u2', '2026-11-11', (word, index) => index < 4);
+  for (let index = 0; index < 20; index += 1) {
+    await adapter.put('attempts', {
+      id: `a.good.${index}`,
+      wordId: 'w.book',
+      wordCorrect: true,
+      firstError: null,
+      timestamp: NOW.getTime() - index * 1000,
+    });
+  }
+  const specs = await scheduler.buildDailyQueue({
+    size: 20,
+    units: ['g1-s2-u1', 'g1-s2-u2', 'g1-s2-u3'],
+    mode: 'review',
+    newWordLimit: 4,
+  });
+  assertEqual(specs.filter((spec) => spec.params.plan.phase === 'new').length, 4);
+});
+
+test('新词上限：复习缺口小且最近答得差时，不推新词', async () => {
+  const { scheduler, adapter } = await setup();
+  await markReviewing(adapter, 'g1-s2-u1', '2026-11-11');
+  await markReviewing(adapter, 'g1-s2-u2', '2026-11-11', (word, index) => index < 4);
+  for (let index = 0; index < 20; index += 1) {
+    await adapter.put('attempts', {
+      id: `a.bad.${index}`,
+      wordId: 'w.book',
+      wordCorrect: false,
+      firstError: { type: 'OMISSION', unitKind: 'grapheme', unitId: 'g.o', position: 1, expected: 'o', actual: '' },
+      timestamp: NOW.getTime() - index * 1000,
+    });
+  }
+  const specs = await scheduler.buildDailyQueue({
+    size: 20,
+    units: ['g1-s2-u1', 'g1-s2-u2', 'g1-s2-u3'],
+    mode: 'review',
+    newWordLimit: 4,
+  });
+  assertEqual(specs.filter((spec) => spec.params.plan.phase === 'new').length, 0);
 });
 
 test('新词上限：纯新词轮次按目标题量出题，而不是只剩 4 题', async () => {
@@ -105,9 +144,9 @@ test('自动选单元：今日题量不足时练习前自动带上下一个新�
     { id: 'g1-s1-u3', grade: 1, term: '上', unit: 3, count: 8, practiced: 0, completed: false, mastered: false, dueCount: 0 },
   ];
   const short = selectAutoUnits(units, 20, { newWordLimit: 4 });
-  // 3 个到期词 + 4 个新词 = 7 < 20 → 自动加入下一个新单元
+  // 3 个到期词 + 最多 8 个新词 = 11 < 20 → 自动加入下一个新单元
   assertEqual(short.selected.map((unit) => unit.id).includes('g1-s1-u2'), true);
-  assertEqual(short.available, 7);
+  assertEqual(short.available, 11);
   assertEqual(short.selected.filter((unit) => unit.practiced === 0).length, 1);
 
   const busy = { ...units[0], dueCount: 18 };

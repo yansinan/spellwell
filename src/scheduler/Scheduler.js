@@ -12,7 +12,7 @@
 
 import { validateAttemptResult, validateQuestionSpec } from '../core/contracts.js';
 import { ContractError } from '../core/errors.js';
-import { MAX_NEW_WORDS, newWordsPerPractice } from '../core/practiceLimits.js';
+import { MAX_NEW_WORDS, NEW_WORDS_WHEN_SHORT, newWordsPerPractice, performanceNewWordBudget } from '../core/practiceLimits.js';
 import { addDays, isDayKey, toDayKey } from '../core/time.js';
 import { createRng, hashSeed } from '../core/seedRandom.js';
 import { confusableGraphemes } from './ConfusableGraphemes.js';
@@ -255,12 +255,24 @@ export class Scheduler {
     for (const state of dueReviews) {
       push(words.find((word) => String(word.id) === state.wordId), 'review');
     }
-    // 新词按模式限量：简单模式少推新词，挑战模式多推。
-    // 只有存在复习题时才限量；纯新词轮次（例如第一次练习）按目标题量出题，
-    // 否则首日只有 4 题，孩子会觉得“刚开始就结束了”。
+    // 新词预算：
+    // - 完全没有复习题（第一次练习）→ 按目标题量出题；
+    // - 复习题还差 8 个以上才到目标 → 用新词补足，按挑战上限（8）；
+    // - 复习题已经差得不多（缺口 < 8）→ 新词只作补充，按最近正确率给 0..上限（简单 4 / 挑战 8）。
     const newWordLimit = normalizeNewWordLimit(options.newWordLimit, mode);
     const reviewLoad = dueErrors.length + dueReviews.length;
-    const newWordBudget = reviewLoad > 0 ? newWordLimit : Math.max(newWordLimit, target);
+    const recent = attempts.slice(0, 20);
+    const recentCorrect = recent.filter((attempt) => attempt?.wordCorrect === true).length;
+    const accuracy = recent.length > 0 ? recentCorrect / recent.length : 1;
+    const newRoom = Math.max(0, target - reviewLoad);
+    let newWordBudget;
+    if (reviewLoad === 0) {
+      newWordBudget = Math.max(newWordLimit, target);
+    } else if (newRoom >= NEW_WORDS_WHEN_SHORT) {
+      newWordBudget = NEW_WORDS_WHEN_SHORT;
+    } else {
+      newWordBudget = Math.min(newRoom, performanceNewWordBudget(newWordLimit, accuracy));
+    }
     let newAdded = 0;
     for (const word of newWords) {
       if (newAdded >= newWordBudget) break;

@@ -7,6 +7,8 @@
  * 完成定义：该 unit 的所有词都至少完成过一次练习（有 wordState）。
  */
 
+import { NEW_WORDS_WHEN_SHORT } from '../core/practiceLimits.js';
+
 /**
  * @param {Array<{id: string, grade?: number, term?: string, unit?: number, count: number, practiced?: number, completed?: boolean}>} units
  * @returns {Array<{id: string, status: 'completed'|'in-progress'|'next'}>}
@@ -139,10 +141,12 @@ export function selectAutoUnits(units, target = 20, { newWordLimit = 4 } = {}) {
   const dueKnown = review.length > 0 && review.every((unit) => unit.dueCount !== undefined);
   const dueWords = review.reduce((sum, unit) => sum + Number(unit.dueCount ?? 0), 0);
   const nextNewWords = nextNews.reduce((sum, unit) => sum + unit.count, 0);
-  // 有到期词时新词按模式限量；没有到期词时新词可以填满目标题量（和 Scheduler 一致）。
-  const newSlots = dueWords > 0
-    ? Math.min(Math.max(0, newWordLimit), nextNewWords)
-    : nextNewWords;
+  // 复习题缺口 ≥ 8：新词按挑战上限补足；缺口较小：新词只作补充（上限按模式）。
+  const shortfall = Math.max(0, target - dueWords);
+  let newSlots;
+  if (dueWords === 0) newSlots = Math.min(nextNewWords, target);
+  else if (shortfall >= NEW_WORDS_WHEN_SHORT) newSlots = Math.min(NEW_WORDS_WHEN_SHORT, nextNewWords);
+  else newSlots = Math.min(shortfall, Math.max(0, newWordLimit), nextNewWords);
   const available = dueWords + newSlots;
   const allReviewComplete = review.length > 0 && review.every((unit) => unit.completed);
   if (review.length === 0) {

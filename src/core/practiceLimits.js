@@ -11,6 +11,8 @@
 export const NEW_WORDS_BY_MODE = Object.freeze({ review: 4, effort: 8 });
 export const MIN_NEW_WORDS = 0;
 export const MAX_NEW_WORDS = 12;
+// 复习题不足目标题量、需要新词补足时，按挑战模式的上限走。
+export const NEW_WORDS_WHEN_SHORT = 8;
 
 /**
  * @param {string} mode
@@ -25,3 +27,17 @@ export function newWordsPerPractice(mode, settings = {}) {
   }
   return NEW_WORDS_BY_MODE[mode] ?? NEW_WORDS_BY_MODE.review;
 }
+
+/**
+ * 复习题已经够题量时，新词按最近答题正确率给 0..cap 个：
+ * 60% 及以下不加新词，90% 及以上加满，中间线性。
+ * @param {number} cap
+ * @param {number} accuracy 0..1
+ * @returns {number}
+ */
+export function performanceNewWordBudget(cap, accuracy) {
+  if (!Number.isFinite(accuracy)) return 0;
+  const ratio = Math.min(1, Math.max(0, (accuracy - 0.6) / 0.3));
+  return Math.round(Math.min(Math.max(0, cap), cap * ratio));
+}
+

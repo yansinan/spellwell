@@ -145,7 +145,7 @@
 | R-UI-04 | 全键盘操作/焦点恢复 | `PracticeScreen.js` + CSS | 浏览器键盘实测 | P12 | ✅ |
 | R-UI-05 | 方向键在焦点丢失/无答案控件时仍可移动 | `focusNavigation` + `PracticeScreen` | `tests/p12/focusNavigation.test.js` + 浏览器 | P12 | ✅ |
 | R-SCHED-06 | 到期词不足时按“最久未练且今天没练过”补足题量（可跨已学单元） | `Scheduler.buildDailyQueue` + ADR-0044/0046 | `tests/p12/repairAndPadding.test.js` + `queueComposition.test.js` | P12 | ✅ |
-| R-SCHED-07 | 新词上限：简单 4 / 挑战 8，纯新词轮次按目标题量 | `practiceLimits` + `Scheduler` + ADR-0046 | `tests/p12/queueComposition.test.js` | P12 | ✅ |
+| R-SCHED-07 | 新词数量按复习缺口与正确率增补（缺口≥8 按挑战上限；否则 0..模式上限；首次按目标题量） | `practiceLimits` + `Scheduler` + ADR-0046 | `tests/p12/queueComposition.test.js` | P12 | ✅ |
 | R-SCHED-08 | 题量不足时练习前自动加入下一个新单元（无开关） | `selectAutoUnits` + `bootstrap` + ADR-0046 | `tests/p12/queueComposition.test.js` + 浏览器 | P12 | ✅ |
 | R-REPAIR-01 | 错题强化回放孩子真实错误（含插入/漏写分类） | `ErrorReplay` + `QuestionSpecBuilder` + `buildRepairSpec` + ADR-0045 | `tests/p12/repairAndPadding.test.js` | P12 | ✅ |
 | R-SPEECH-01 | 原生单词/例句朗读 | `src/ui/speech.js` + PracticeScreen | `tests/p12/speech.test.js` | P12 | ✅ |
