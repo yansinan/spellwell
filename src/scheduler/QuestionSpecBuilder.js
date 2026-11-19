@@ -11,6 +11,7 @@ import { validateQuestionSpec } from '../core/contracts.js';
 import { createRng, hashSeed } from '../core/seedRandom.js';
 import { confusableGraphemes } from './ConfusableGraphemes.js';
 import { historicalActuals, historicalErrorsForWord } from './ErrorHistory.js';
+import { replayWrongText, unitIndexForError } from './ErrorReplay.js';
 
 export const P1_AVAILABLE_TYPES = Object.freeze(['T-SEQUENCE', 'T-FILL', 'T-TYPE']);
 export const P4_AVAILABLE_TYPES = Object.freeze([...P1_AVAILABLE_TYPES, 'T-REORDER', 'T-EDIT', 'T-SEGMENT']);
@@ -99,10 +100,15 @@ function tierNumber(tier) {
  * }} input
  * @returns {string}
  */
-function initialEditText({ word, focusIndex, errorType, distractorPool = [] }) {
+function initialEditText({ word, focusIndex, errorType, replayError = null, distractorPool = [] }) {
+  // 有真实错误时直接回放孩子当时写出的错词，不臆造。
+  const replayed = replayError ? replayWrongText({ word, error: replayError }) : null;
+  if (replayed) return replayed;
   const texts = word.units.map((unit) => unit.text);
   const focus = texts[focusIndex] ?? texts[0];
-  const replacement = distractorPool.find((item) => item.text !== focus && item.text.length > 0)?.text
+  const candidates = distractorPool.filter((item) => item.text !== focus && item.text.length > 0);
+  const replacement = confusableGraphemes(focus, candidates)[0]?.text
+    ?? candidates.find((item) => item.text.length === 1)?.text
     ?? (focus.length > 1 ? focus[0] : `${focus}x`);
   let edited = [...texts];
   switch (errorType) {
@@ -151,23 +157,17 @@ function initialEditText({ word, focusIndex, errorType, distractorPool = [] }) {
  * @returns {{claim: string, focusIndex: number}|null}
  */
 function buildWrongClaim({ word, errorHistory, seed }) {
-  if (hashSeed(`${word.id}|claim-side|${seed}`) % 2 !== 0) return null;
-  const ranked = [];
+  const candidates = [];
   for (const error of historicalErrorsForWord(errorHistory, word.id)) {
-    const index = word.units.findIndex((unit) => (error.unitId && unit.graphemeId === error.unitId)
-      || unit.text === error.expected);
-    if (index < 0) continue;
-    const unit = word.units[index];
-    if (!error.actual || error.actual === unit.text) continue;
-    if (!ranked.some((item) => item.index === index && item.actual === error.actual)) {
-      ranked.push({ index, actual: error.actual });
-    }
+    const text = replayWrongText({ word, error });
+    if (!text || candidates.some((item) => item.text === text)) continue;
+    const index = unitIndexForError(word, error);
+    candidates.push({ text, index: index >= 0 && index < word.units.length ? index : 0 });
   }
-  if (ranked.length === 0) return null;
-  const pick = ranked[hashSeed(`${word.id}|claim-pick|${seed}`) % ranked.length];
-  const claim = word.units.map((unit, index) => (index === pick.index ? pick.actual : unit.text)).join('');
-  if (claim === word.text || claim.length === 0) return null;
-  return { claim, focusIndex: pick.index };
+  if (candidates.length === 0) return null;
+  const pick = candidates[hashSeed(`${word.id}|claim-pick|${seed}`) % candidates.length];
+  if (pick.text === word.text || pick.text.length === 0) return null;
+  return { claim: pick.text, focusIndex: pick.index };
 }
 
 export function buildWordSpec({
@@ -181,6 +181,7 @@ export function buildWordSpec({
   claim,
   specId,
   errorHistory = null,
+  replayError = null,
 }) {
   if (!word || typeof word.id !== 'string' || !Array.isArray(word.units) || word.units.length === 0) {
     throw new ContractError('SPEC_BUILD_INVALID', 'word with at least one unit is required');
@@ -209,14 +210,25 @@ export function buildWordSpec({
   }
   let judgeClaim = null;
   if (typeId === 'T-JUDGE-FIX' && typeof claim !== 'string') {
-    const wrong = buildWrongClaim({
-      word,
-      errorHistory,
-      seed,
-    });
-    if (wrong) {
-      judgeClaim = wrong.claim;
-      focusIndex = wrong.focusIndex;
+    // 本轮的错题强化优先回放孩子刚刚写错的词；其余情况才用该词的历史错误。
+    const replayed = replayError ? replayWrongText({ word, error: replayError }) : null;
+    if (replayed) {
+      judgeClaim = replayed;
+      const index = unitIndexForError(word, replayError);
+      if (index >= 0 && index < word.units.length) focusIndex = index;
+    } else {
+      // 日常队列仍然一半给正确词、一半给历史错词，避免孩子总结出“永远选 Wrong”。
+      if (hashSeed(`${word.id}|claim-side|${seed}`) % 2 === 0) {
+        const wrong = buildWrongClaim({
+          word,
+          errorHistory,
+          seed,
+        });
+        if (wrong) {
+          judgeClaim = wrong.claim;
+          focusIndex = wrong.focusIndex;
+        }
+      }
     }
   }
   const focusUnit = word.units[focusIndex];
@@ -237,6 +249,7 @@ export function buildWordSpec({
             word,
             focusIndex,
             errorType,
+            replayError,
             distractorPool,
           }),
           operation: errorType ?? 'replace',

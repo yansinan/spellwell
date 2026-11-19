@@ -10,6 +10,7 @@
  */
 
 import { findNearestSlot } from './dragGeometry.js';
+import { nextFocusKey } from './focusNavigation.js';
 import { insertUnit, insertionIndexForPoint, previewInsertUnit } from './sequenceOrder.js';
 import { createSoundPlayer } from './sound.js';
 import { buildReport, summarizeSession } from './analytics.js';
@@ -119,6 +120,15 @@ export class PracticeScreen {
   mount() {
     this.#root.dataset.phase = 'P3';
     this.#root.dataset.surface = 'practice';
+    // 焦点落在 body 时（Safari 点击按钮不聚焦、页面刚打开、点过空白处），
+    // #root 收不到 keydown，这里挂一个 document 级兜底入口。
+    // 处理函数存在 root 上，重复 mount 不会叠加监听。
+    const rootEl = /** @type {any} */ (this.#root);
+    if (!rootEl.__swArrowHandler) {
+      rootEl.__swArrowHandler = (event) => rootEl.__swArrowOwner?.(event);
+      document.addEventListener('keydown', rootEl.__swArrowHandler, true);
+    }
+    rootEl.__swArrowOwner = (event) => this.#onGlobalArrow(event);
     this.#root.addEventListener('pointerdown', () => this.#sound.unlock(), { once: true, capture: true });
     this.#root.addEventListener('keydown', () => this.#sound.unlock(), { once: true, capture: true });
     this.#root.addEventListener('keydown', (event) => {
@@ -146,24 +156,7 @@ export class PracticeScreen {
       event.preventDefault();
       /** @type {HTMLButtonElement} */ (control).click();
     });
-    this.#root.addEventListener('keydown', (event) => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      if (event.isComposing || event.keyCode === 229) return;
-      const target = /** @type {HTMLElement} */ (event.target);
-      const control = target instanceof Element ? target.closest('[data-focus-key]') : null;
-      if (!control) return;
-      const key = String(/** @type {HTMLElement} */ (control).dataset.focusKey ?? '');
-      const prefix = key.split(':')[0];
-      if (!prefix) return;
-      const items = [...this.#root.querySelectorAll(`[data-focus-key^="${prefix}:"]`)]
-        .filter((item) => !(/** @type {HTMLButtonElement} */ (item).disabled));
-      if (items.length === 0) return;
-      event.preventDefault();
-      const index = items.indexOf(control);
-      const delta = event.key === 'ArrowRight' ? 1 : -1;
-      const next = items[(index + delta + items.length) % items.length];
-      next?.focus?.({ preventScroll: true });
-    });
+    // ← → 由 document 级入口统一处理（见 #onGlobalArrow），这里不再重复挂载。
     this.#renderCurrent();
     this.#startClock();
   }
@@ -1208,6 +1201,53 @@ export class PracticeScreen {
     target?.focus?.({ preventScroll: true });
   }
 
+  /**
+   * document 级方向键入口：焦点在答案控件、操作按钮或 body 上都走这里。
+   * @param {KeyboardEvent} event
+   */
+  #onGlobalArrow(event) {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    if (event.isComposing || event.keyCode === 229) return;
+    if (!this.#root.isConnected) return;
+    if (!this.#root.querySelector('.sw-practice__stage')) return;
+    const active = document.activeElement;
+    // 输入框里的 ←/→ 属于光标移动，不抢。
+    if (active instanceof Element && active.closest('input, textarea, [contenteditable="true"]')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.#moveFocus(event.key === 'ArrowRight' ? 1 : -1);
+  }
+
+  /**
+   * 方向键移动焦点。没有焦点控件时先落到第一个/最后一个答案控件，
+   * 保证「点过屏幕但焦点丢了」或「Safari 点击按钮不聚焦」时仍然可用。
+   * @param {1|-1} delta
+   */
+  #moveFocus(delta) {
+    const controls = [...this.#root.querySelectorAll('[data-focus-key]')]
+      .filter((item) => !(/** @type {HTMLButtonElement} */ (item).disabled) && item.tabIndex !== -1);
+    const active = document.activeElement;
+    const current = active instanceof Element ? active.closest('[data-focus-key]') : null;
+    const currentKey = /** @type {HTMLElement|null} */ (current)?.dataset?.focusKey ?? null;
+    const keys = controls.map((item) => String(/** @type {HTMLElement} */ (item).dataset.focusKey ?? ''));
+    const nextKey = nextFocusKey({ keys, currentKey, delta });
+    if (!nextKey) {
+      // 只剩 tabindex=-1 的控件（例如全空槽位）时，仍然允许落到它们。
+      const fallback = [...this.#root.querySelectorAll('[data-focus-key]')]
+        .filter((item) => !(/** @type {HTMLButtonElement} */ (item).disabled));
+      const nextFallback = nextFocusKey({
+        keys: fallback.map((item) => String(/** @type {HTMLElement} */ (item).dataset.focusKey ?? '')),
+        currentKey,
+        delta,
+      });
+      fallback.find((item) => String(/** @type {HTMLElement} */ (item).dataset.focusKey ?? '') === nextFallback)
+        ?.focus?.({ preventScroll: true });
+      return;
+    }
+    controls.find((item) => String(/** @type {HTMLElement} */ (item).dataset.focusKey ?? '') === nextKey)
+      ?.focus?.({ preventScroll: true });
+  }
+
   async #autoSpeakWord() {
     if (!this.#speech.supported) return false;
     const specId = this.#current?.spec?.specId;
@@ -1258,6 +1298,7 @@ export class PracticeScreen {
       wordId: result.wordId,
       originalType: spec.typeId,
       errorType: result.firstError?.type,
+      firstError: result.firstError ?? null,
       seed: `${spec.seed}|in-session|${result.wordId}`,
     })).then((repair) => {
       if (!repair) return;

@@ -250,6 +250,31 @@ export class Scheduler {
       for (const word of fillers) push(word, 'practice');
     }
 
+    // 题量补足：到期和新词不够目标题量时，用“最久没练过、今天也没练过”的词补齐，
+    // 既不让一轮只剩 8 题，也不会把昨天刚练过的词原样再刷一遍。
+    if (selected.length < target) {
+      const lastPracticed = new Map();
+      const practicedToday = new Set();
+      for (const attempt of attempts) {
+        const wordId = String(attempt?.wordId ?? '');
+        if (!wordId) continue;
+        const raw = attempt.timestamp;
+        const at = typeof raw === 'number' ? raw : (Date.parse(String(raw ?? '')) || 0);
+        lastPracticed.set(wordId, Math.max(lastPracticed.get(wordId) ?? 0, at));
+        if (at > 0 && toDayKey(new Date(at)) === today) practicedToday.add(wordId);
+      }
+      const padding = fillers
+        .filter((word) => {
+          const wordId = String(word.id);
+          return !practicedToday.has(wordId);
+        })
+        .sort((a, b) => {
+          const diff = (lastPracticed.get(String(a.id)) ?? 0) - (lastPracticed.get(String(b.id)) ?? 0);
+          return diff !== 0 ? diff : byUnit(a, b);
+        });
+      for (const word of padding) push(word, 'padding');
+    }
+
     if (selected.length === 0) {
       throw new ContractError('SCHEDULER_QUEUE_EMPTY', 'daily queue has no words');
     }
@@ -313,7 +338,9 @@ export class Scheduler {
         : latestError
           ? `due-error:${latestError.type}`
           : state
-            ? (typeof state.dueDate === 'string' && state.dueDate <= today ? 'due-review' : 'filler')
+            ? (phase === 'padding'
+              ? 'padding'
+              : (typeof state.dueDate === 'string' && state.dueDate <= today ? 'due-review' : 'filler'))
             : 'new-word';
       spec.params.plan = {
         reason,
@@ -338,13 +365,16 @@ export class Scheduler {
   /**
    * 为当次练习中的错题生成“换一种题型”的强化 spec。
    * 不写学习状态，插入位置由 PracticeSession 决定。
-   * @param {{wordId: string, originalType: string, errorType?: string, seed?: number|string}} input
+   * @param {{wordId: string, originalType: string, errorType?: string, firstError?: import('../core/contracts.js').ErrorProfile|null, seed?: number|string}} input
    * @returns {Promise<import('../core/contracts.js').QuestionSpec|null>}
    */
-  async buildRepairSpec({ wordId, originalType, errorType, seed = this.seed }) {
+  async buildRepairSpec({ wordId, originalType, errorType, firstError = null, seed = this.seed }) {
     const word = await this.wordRepository.get(wordId);
     if (!word) return null;
     const typeId = chooseRepairType(originalType, errorType, seed);
+    const errorHistory = this.attemptRepository?.all
+      ? buildErrorHistory(await this.attemptRepository.all())
+      : null;
     const spec = buildWordSpec({
       word: /** @type {{id: string, text: string, units: {text: string, graphemeId: string}[]}} */ (word),
       typeId,
@@ -353,6 +383,8 @@ export class Scheduler {
       seed,
       errorType,
       sentence: this.sentences[String(word.id)] ?? null,
+      errorHistory,
+      replayError: firstError ?? null,
       specId: `spec.in-session.${String(word.id)}.${typeId}.${String(seed)}`,
     });
     spec.params.plan = {

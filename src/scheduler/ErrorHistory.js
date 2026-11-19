@@ -53,11 +53,17 @@ export function buildErrorHistory(attempts) {
   for (const [index, attempt] of (Array.isArray(attempts) ? attempts : []).entries()) {
     const error = attempt?.firstError;
     if (!error || typeof error.actual !== 'string') continue;
+    const type = String(error.type ?? '');
+    const structural = type === 'EXTRA' || type === 'OMISSION';
     const actual = error.actual.trim();
     // 只保留字母级错误；忽略空白、空格拼接和标点，避免出现 "h t" 这类 claim。
-    if (!/^[a-z]+$/i.test(actual)) continue;
-    if (typeof error.expected !== 'string' || error.expected.length === 0) continue;
+    // 插入/漏写允许 actual 为空，回放时按下标重建。
+    if (actual.length > 0 && !/^[a-z]+$/i.test(actual)) continue;
+    if (actual.length === 0 && !structural) continue;
+    if (typeof error.expected !== 'string') continue;
+    if (error.expected.length === 0 && !structural) continue;
     const at = Date.parse(attempt.timestamp ?? '') || index;
+    const position = Number.isInteger(error.position) ? Number(error.position) : -1;
     const wordId = String(attempt.wordId ?? '');
     if (wordId) {
       bump(ensureWord(wordId), actual, at);
@@ -67,12 +73,16 @@ export function buildErrorHistory(attempts) {
         existing.count += 1;
         existing.lastAt = Math.max(existing.lastAt, at);
         existing.unitId = String(error.unitId ?? existing.unitId ?? '');
+        existing.type = type || existing.type;
+        existing.position = position >= 0 ? position : existing.position;
       } else {
         detail.set(actual, {
           actual,
           count: 1,
           lastAt: at,
           unitId: String(error.unitId ?? ''),
+          type,
+          position,
         });
       }
     }

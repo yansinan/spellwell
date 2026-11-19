@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## [0.17.0] — 2026-11-19 · 方向键、题量补足与错题回放
+
+- 方向键在没有焦点控件、焦点停在 body 或操作按钮上时仍然可用：→ 落到第一个答案控件，← 落到最后一个；组内只剩一个可用控件时退化为全控件循环（ADR-0043 补充）。
+- 题量补足：到期词和新词不足目标题量时，用「最久没练过、今天也没练过」的词补到目标题量，不会再出现只练 8 题就结束；补足题目 `plan.reason` 记为 `padding`（ADR-0044）。
+- 错题强化回放真实错误：`photo` 写成 `phowto` 后，T-EDIT 预填和 T-JUDGE-FIX claim 都是 `phowto`，不再随机拼出词表外的乱码（ADR-0045）。
+- `analyzeTyped` 区分插入/漏写/替换：多打一个字母记为 EXTRA，少打记为 OMISSION。
+- `ErrorHistory` 保留错误类型与位置，允许 EXTRA 带空 expected。
+- 新增 `src/scheduler/ErrorReplay.js`、`src/ui/focusNavigation.js` 及 `tests/p12` 回归测试。
+
 ## [0.16.0] — 2026-11-18 · T-MATCH 提示与全键盘操作
 
 - T-MATCH 恢复“必须选全正确集合”，并明确提示 Select every word / 已选数量。

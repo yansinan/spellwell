@@ -143,6 +143,9 @@
 | R-ADMIN-HISTORY-02 | 练习场次展开错误详情 | `HistoryAnalytics` | `tests/p12/historyAnalytics.test.js` + 后台浏览器 | P12 | ✅ |
 | R-P5-04 | T-MATCH 必须选全并明确提示 | `TMatch.js` + `PracticeScreen` | `tests/p5/match.test.js` + 浏览器 | P5 | ✅ |
 | R-UI-04 | 全键盘操作/焦点恢复 | `PracticeScreen.js` + CSS | 浏览器键盘实测 | P12 | ✅ |
+| R-UI-05 | 方向键在焦点丢失/无答案控件时仍可移动 | `focusNavigation` + `PracticeScreen` | `tests/p12/focusNavigation.test.js` + 浏览器 | P12 | ✅ |
+| R-SCHED-06 | 到期词不足时按“最久未练且今天没练过”补足题量 | `Scheduler.buildDailyQueue` + ADR-0044 | `tests/p12/repairAndPadding.test.js` | P12 | ✅ |
+| R-REPAIR-01 | 错题强化回放孩子真实错误（含插入/漏写分类） | `ErrorReplay` + `QuestionSpecBuilder` + `buildRepairSpec` + ADR-0045 | `tests/p12/repairAndPadding.test.js` | P12 | ✅ |
 | R-SPEECH-01 | 原生单词/例句朗读 | `src/ui/speech.js` + PracticeScreen | `tests/p12/speech.test.js` | P12 | ✅ |
 | R-SPEECH-02 | 所有题型自动朗读 | `PracticeScreen` 自动朗读 | 浏览器 | P12 | ✅ |
 | R-SPEECH-03 | 自动单词/字母块朗读 | `PracticeScreen` + `speech.speakGrapheme` | `tests/p12/speech.test.js` + 浏览器 | P12 | ✅ |

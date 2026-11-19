@@ -196,3 +196,6 @@ node tools/serve.mjs
 - 朗读使用 `src/ui/speech.js` 的原生 speechSynthesis；所有题型自动朗读单词，首轮等待 voice 就绪；字母块点击朗读；按钮高对比；见 docs/SPEECH.md。
 - 后台做题分析只读 attempts/wordStates，不改状态；场次按 30 分钟间隔估算；练习场次可展开错误详情；见 `src/admin/HistoryAnalytics.js`。
 - T-MATCH 必须选全正确词，界面明确提示；全键盘使用方向键 + Enter/Space + 焦点恢复；见 ADR-0042/0043。
+- 方向键在焦点丢失/停在操作按钮上时仍可用：→ 落第一个答案控件，← 落最后一个；组内剩一个控件时退化为全控件循环；见 ADR-0043 补充。
+- 到期词不足目标题量时补足，但排除今天已练过的词；`plan.reason = padding`；见 ADR-0044。
+- 错题强化（T-EDIT/T-JUDGE-FIX）只能回放孩子真实错误，禁止用词表首项随机拼错词；插入/漏写/替换分开记；见 ADR-0045。

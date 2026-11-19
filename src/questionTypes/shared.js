@@ -346,6 +346,35 @@ export function analyzeTyped({ word, typed, focus }) {
     };
   }
 
+  // 多打/少打一个字符：分别按插入、漏写记录，而不是笼统算替换。
+  // 例：photo → phowto 是插入 w，不是把 t 换成 w。
+  if (`${normalized.slice(0, mismatch)}${normalized.slice(mismatch + 1)}` === target) {
+    return {
+      wordCorrect: false,
+      focusCorrect,
+      firstError: errorFor({
+        type: 'EXTRA',
+        word,
+        unitIndex: position.index,
+        expected: word.units[position.index].text,
+        actual: normalized.slice(mismatch, mismatch + 1),
+      }),
+    };
+  }
+  if (`${target.slice(0, mismatch)}${target.slice(mismatch + 1)}` === normalized) {
+    return {
+      wordCorrect: false,
+      focusCorrect,
+      firstError: errorFor({
+        type: 'OMISSION',
+        word,
+        unitIndex: position.index,
+        expected: word.units[position.index].text,
+        actual: '',
+      }),
+    };
+  }
+
   const isTransposition = normalized.length === target.length
     && [...normalized].sort().join('') === [...target].sort().join('');
 
