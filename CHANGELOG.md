@@ -1,9 +1,10 @@
 # CHANGELOG
 
-## [0.18.2] — 2026-11-19 · 记录运行中自适应队列（延后）
+## [0.18.2] — 2026-11-19 · 运行中自适应队列定为下一阶段（P13，方案 B）
 
-- 新增 ADR-0047：本轮答错即停新词需要运行中修改队列，影响进度显示、强化题插入位置、速度统计口径，排入 P13。
-- ROADMAP 增加 P13 条目与触发规则草案；TRACEABILITY 登记 R-SCHED-09（⏳）。
+- 所有者决定：P13「运行中自适应队列」提前到 P12 之前，采用**方案 B**（丢弃后续新词后补等量复习题，题量不变）；当前不实施。
+- ADR-0047 升为 Accepted，补全实现设计：`Scheduler.buildReplacementSpecs`、`PracticeSession.removeUpcoming/replaceUpcoming`、`PracticeScreen` 触发与构成刷新、触发阈值与验收标准。
+- ROADMAP 增加顺序例外说明、P12 顺延、P13 任务书；AGENTS 阶段表与启动提示词同步；TRACEABILITY 登记 R-SCHED-09（⏳）。
 - 当前行为不变：正确率只影响下一轮新词预算。
 
 ## [0.18.1] — 2026-11-19 · 新词按复习缺口与正确率增补
