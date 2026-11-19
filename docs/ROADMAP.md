@@ -497,6 +497,13 @@ node tests/runTests.js --phase=p11
 | P10 | Pointer/Keyboard 双适配、移动端 | 不得引入手势库 |
 | P11 | 挑战旁路、morphMode | 挑战不得写主状态 |
 | P12 | Node adapter、调度层 Node 运行 | 不得改仓库层接口 |
+| P13 | 运行中自适应队列（答错即停新词、丢弃后补复习题） | 不得破坏预计算之外的既有流程；细节见 ADR-0047 |
+
+**P13 预留：运行中自适应队列**。产品要求在「本轮答得差」时立刻停止推新词。
+当前题目在开始时预计算，正确率只影响下一轮新词预算；改成运行中改队列需要
+`PracticeSession` 支持删除/替换后续 spec，并保证进度、强化题插入位置、速度记录口径一致。
+方案与验收标准见 [`ADR-0047`](decisions/0047-adaptive-queue-deferred.md) 与 R-SCHED-09。
+P12 不实现该功能。
 
 **P3/P4 预留：选择粒度**。当前 T-SEQUENCE 只按人工标注的 grapheme 整块选择。
 后续通过 `spec.params.unitGranularity`（`grapheme | letter | mixed`）和 `splitUnitIds`
