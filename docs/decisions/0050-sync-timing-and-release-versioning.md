@@ -89,6 +89,18 @@ Local          未绑定同步账户
 - 发版必须带新的 `--release`（URL 变才会击穿缓存）；回滚 = 重新部署旧提交 +
   新 release id。
 
+## 部署事实（2026-12-02，dewfor nginx）
+
+```text
+wx.z-core.cn 443 server 块       gzip on; gzip_types application/json; gzip_proxied any;
+                                 （整库快照 1.5 MB → ~150 KB，words.json 1.1 MB → 93 KB）
+/en/ 入口 HTML                   Cache-Control: no-cache（否则启发式缓存会让旧 base 存活）
+/en/*.js|css                     Cache-Control: no-cache（未版本化兜底路径）
+/en/rNN/*                        expires 30d + 重写回 /en/*（发版换 URL，缓存安全）
+```
+
+客户端超时：读 10s、上传 45s、会话探测 3s（`/v1/me` 很小，没网时尽快显示 Offline）。
+
 ## 已知限制
 
 - `pagehide` 时的 `flush()` 仍是普通 fetch，浏览器可能在请求完成前终止页面；

@@ -80,6 +80,9 @@ export class SyncManager {
     this.storage = safeStorage(storage);
     this.baseUrl = baseUrl ?? this.storage?.getItem(SYNC_STORAGE_KEYS.BASE_URL) ?? DEFAULT_BASE_URL;
     this.fetchImpl = withMethodTimeouts(fetchImpl, timeoutMs, uploadTimeoutMs);
+    // 会话探测只打 /v1/me（几百字节），不值得等满读超时：
+    // 没网时尽快显示 Offline，而不是挂 10 秒的 Syncing。
+    this.detectFetch = withTimeout(fetchImpl, Math.min(timeoutMs, 3000));
     this.onChange = onChange;
     this.onApplied = onApplied;
     this.syncing = false;
@@ -281,7 +284,7 @@ export class SyncManager {
     try {
       const client = createSyncClient({
         baseUrl: this.baseUrl,
-        fetchImpl: this.fetchImpl,
+        fetchImpl: this.detectFetch,
         credentials: 'same-origin',
       });
       await client.me();
