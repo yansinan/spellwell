@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="./" />
+    <title>SpellWell · 做题分析</title>
+    <link rel="stylesheet" href="styles/tokens.css" />
+    <link rel="stylesheet" href="styles/app.css" />
+  </head>
+  <body class="sw-app">
+    <main class="sw-shell">
+      <div id="admin-nav"></div>
+      <header class="sw-hero">
+        <a class="sw-admin__back" id="back-link" href="./">← 回到练习</a>
+        <p class="sw-eyebrow">CONTENT ADMIN</p>
+        <h1 class="sw-title">做题分析</h1>
+        <p class="sw-lede">正确率、最近 14 天趋势、练习与考试场次，以及需要关注的词。</p>
+      </header>
+      <div id="progress-root"><p class="sw-lede">正在读取学习记录…</p></div>
+    </main>
+    <script type="module">
+      import { mountProgressPage } from './src/admin/ProgressPage.js';
+      import { adminNavMarkup } from './src/admin/nav.js';
+
+      // 后台与学习端共用这一页：从后台进来时把返回链接指回后台。
+      const fromAdmin = new URLSearchParams(location.search).get('from') === 'admin';
+      document.getElementById('admin-nav').innerHTML = adminNavMarkup('analytics', { fromRoot: true });
+      if (fromAdmin) {
+        document.getElementById('back-link').remove();
+      }
+
+      mountProgressPage(document.getElementById('progress-root')).catch((error) => {
+        console.error(error);
+        document.getElementById('progress-root').textContent = String(error);
+      });
+    </script>
+  </body>
+</html>

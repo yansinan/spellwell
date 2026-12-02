@@ -48,7 +48,7 @@ code {
 }
 
 .sw-hero {
-  padding: 12px 8px 4px;
+  padding: 6px 0 4px;
 }
 
 .sw-hero__top {
@@ -80,7 +80,7 @@ code {
 }
 
 .sw-title {
-  margin: 10px 0 8px;
+  margin: 6px 0 10px;
   font-family: var(--sw-font-en);
   font-size: clamp(36px, 6vw, 52px);
   font-weight: 900;
@@ -875,7 +875,7 @@ code {
 .sw-admin__settings {
   display: grid;
   gap: 16px;
-  max-width: 360px;
+  max-width: 640px;
 }
 
 .sw-admin__settings label {
@@ -899,6 +899,138 @@ code {
 .sw-admin__settings small {
   color: var(--sw-ink-faint);
 }
+
+/* 学习设置：分组 + 行式字段 + 开关 */
+.sw-admin__fieldset {
+  margin: 0;
+  padding: 4px 14px 10px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-radius-sm);
+  background: var(--sw-surface);
+}
+
+.sw-admin__fieldset legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--sw-ink-soft);
+}
+
+.sw-admin__field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 12px 0;
+  border-top: 1px solid var(--sw-line);
+}
+
+.sw-admin__field:first-of-type {
+  border-top: 0;
+}
+
+.sw-admin__field-text strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sw-ink);
+}
+
+.sw-admin__field-text small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sw-ink-soft);
+}
+
+.sw-admin__field-control {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 160px;
+}
+
+.sw-admin__field-control input[type="number"],
+.sw-admin__field-control select {
+  width: 120px;
+}
+
+.sw-admin__state {
+  min-width: 3em;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sw-primary-deep);
+}
+
+/* 自动保存状态：默认提示语，成功后变绿 */
+.sw-admin__save {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--sw-ink-soft);
+}
+
+.sw-admin__save[data-kind="ok"] {
+  color: var(--sw-primary-deep);
+  font-weight: 700;
+}
+
+.sw-admin__save[data-kind="error"] {
+  color: var(--sw-ink);
+  font-weight: 700;
+}
+
+.sw-admin__settings .sw-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.sw-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.sw-switch__track {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  border-radius: var(--sw-radius-pill);
+  background: var(--sw-line-strong);
+  transition: background 160ms var(--sw-ease-out);
+}
+
+.sw-switch__track::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--sw-white);
+  box-shadow: var(--sw-shadow-card);
+  transition: transform 160ms var(--sw-ease-out);
+}
+
+.sw-switch input:checked + .sw-switch__track {
+  background: var(--sw-primary);
+}
+
+.sw-switch input:checked + .sw-switch__track::after {
+  transform: translateX(20px);
+}
+
+.sw-switch input:focus-visible + .sw-switch__track {
+  box-shadow: var(--sw-focus-ring);
+}
+
 
 /* P9 词库单独导入/导出 */
 .sw-admin__library {
@@ -1178,6 +1310,60 @@ code {
   border: 1px solid var(--sw-line);
   border-radius: var(--sw-radius-sm);
   background: var(--sw-surface-strong);
+}
+
+/* 后台顶栏：内容库 / 学习设置 / 做题分析 / 同步 */
+.sw-admin__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}
+
+/* 页头里的返回链接（做题分析页） */
+.sw-admin__back {
+  display: inline-block;
+  margin-bottom: 14px;
+  color: var(--sw-ink-soft);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.sw-admin__back:hover {
+  color: var(--sw-ink);
+}
+
+.sw-admin__nav-link {
+  padding: 6px 12px;
+  border-radius: var(--sw-radius-pill);
+  color: var(--sw-ink-soft);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.sw-admin__nav-link:hover {
+  background: var(--sw-surface-strong);
+}
+
+.sw-admin__nav-back {
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-radius-pill);
+  color: var(--sw-ink-soft);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.sw-admin__nav-back:hover {
+  background: var(--sw-surface-strong);
+  color: var(--sw-ink);
+}
+
+.sw-admin__nav-link.is-active {
+  background: var(--sw-primary-soft);
+  color: var(--sw-primary-deep);
+  font-weight: 700;
 }
 
 /* 场次筛选：全部 / 练习 / 考试 */

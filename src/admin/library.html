@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/src/admin/" />
+    <title>SpellWell · 内容库</title>
+    <link rel="stylesheet" href="../../styles/tokens.css" />
+    <link rel="stylesheet" href="../../styles/app.css" />
+  </head>
+  <body class="sw-app">
+    <main class="sw-shell">
+      <div id="admin-nav"></div>
+      <header class="sw-hero">
+        <p class="sw-eyebrow">CONTENT ADMIN</p>
+        <h1 class="sw-title">内容库</h1>
+        <p class="sw-lede">人工标注切分、组合库、混淆项、句子库与导出校验。</p>
+      </header>
+      <div id="admin-root"><p class="sw-lede">加载中…</p></div>
+    </main>
+    <script type="module">
+      import { mountAdmin } from './AdminApp.js';
+      import { adminNavMarkup } from './nav.js';
+
+      document.getElementById('admin-nav').innerHTML = adminNavMarkup('library');
+      mountAdmin(document.getElementById('admin-root')).catch((error) => {
+        console.error(error);
+        document.getElementById('admin-root').textContent = String(error);
+      });
+    </script>
+  </body>
+</html>

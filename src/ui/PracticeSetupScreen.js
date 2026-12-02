@@ -188,7 +188,10 @@ export class PracticeSetupScreen {
             ${this.loading ? '准备中…' : '开始练习'}
           </button>
 
-          ${this.onExam ? '<button type="button" class="sw-text-button" data-setup-exam>考试 · 错题回顾</button>' : ''}
+          <div class="sw-setup__links">
+            ${this.onExam ? '<button type="button" class="sw-text-button" data-setup-exam>考试 · 错题回顾</button>' : ''}
+            <a class="sw-text-button" href="./analytics.html">学习进度</a>
+          </div>
           ${message ? `<p class="sw-setup__error">${escape(message)}</p>` : ''}
         </main>
       </div>

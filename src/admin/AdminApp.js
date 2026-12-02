@@ -24,8 +24,6 @@ import { DEFAULT_TEXTBOOK, TEXTBOOKS, readActiveTextbook, saveActiveTextbook, te
 import { buildExport, validateContent } from './ContentValidator.js';
 import { autoSegment, parseBatch } from './WordImporter.js';
 import { ADMIN_LEARNING_STATUSES, LearningStateService, deriveUnitStatus } from './LearningStateService.js';
-import { mountSyncAdmin } from './SyncAdmin.js';
-import { buildHistoryAnalytics, renderHistoryAnalytics } from './HistoryAnalytics.js';
 import { SyncManager } from '../sync/SyncManager.js';
 
 async function load(name) {
@@ -314,15 +312,10 @@ export async function mountAdmin(root) {
               ${TEXTBOOKS.map((book) => `<option value="${escape(book.id)}" ${activeTextbook === book.id ? 'selected' : ''}>${escape(book.label)}</option>`).join('')}
             </select>
           </label>
-          <a class="sw-text-button" href="/admin/settings.html">学习设置</a>
           <a class="sw-text-button" href="/migration/index.html">本机数据迁移</a>
           <span class="sw-admin__badge ${report.valid ? 'is-ok' : 'is-bad'}">${report.valid ? 'V1—V9 通过' : `${report.errors.length} 个问题`}</span>
         </div>
       </section>
-
-      <div id="sync-admin-root"></div>
-
-      ${renderHistoryAnalytics(buildHistoryAnalytics({ attempts, states: [...learningStates.values()], words: content.words.items }))}
 
       <section class="sw-panel sw-admin__batch ${batchOpen ? 'is-open' : ''}">
         <div class="sw-admin__batch-head">
@@ -753,7 +746,6 @@ export async function mountAdmin(root) {
       });
     }
 
-    void mountSyncAdmin(root.querySelector('#sync-admin-root'), { adapter, manager: syncManager });
   };
 
   window.addEventListener('beforeunload', (event) => {

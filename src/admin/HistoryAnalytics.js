@@ -293,8 +293,8 @@ export function renderHistoryAnalytics(data) {
   if (!data.hasData) {
     return `
       <section class="sw-panel sw-admin__analytics">
-        <h2>做题分析</h2>
-        <p class="sw-admin__muted">还没有做题记录。完成一轮练习后，这里会显示正确率变化、薄弱词和重点复习建议。</p>
+        <h2>总览</h2>
+        <p class="sw-admin__muted">还没有做题记录。完成一轮练习后，这里会显示正确率变化、需要关注的词和复习建议。</p>
       </section>
     `;
   }
@@ -310,7 +310,11 @@ export function renderHistoryAnalytics(data) {
     `;
   }).join('');
   const delta = data.summary.accuracyDelta;
-  const deltaText = delta === null ? '暂无对比' : `${delta > 0 ? '+' : ''}${delta}%`;
+  const deltaText = delta === null
+    ? '暂无对比'
+    : delta === 0
+      ? '与上次持平'
+      : `${delta > 0 ? '+' : ''}${delta}%`;
   const sessions = data.sessions.map((session) => {
     const errors = session.errorDetails.length > 0
       ? `<ul class="sw-analytics__session-errors">${session.errorDetails.map((error) => `
@@ -354,7 +358,7 @@ export function renderHistoryAnalytics(data) {
     <section class="sw-panel sw-admin__analytics">
       <div class="sw-admin__batch-head">
         <div>
-          <h2>做题分析</h2>
+          <h2>总览</h2>
           <p class="sw-admin__muted">考试按场次归组，练习按时间间隔归组（超过 30 分钟视为新一轮），只读统计，不改变学习状态。</p>
         </div>
         <span class="sw-admin__badge is-ok">最近 ${data.daily.filter((day) => day.total > 0).length} 天有练习</span>
@@ -363,7 +367,7 @@ export function renderHistoryAnalytics(data) {
       <div class="sw-admin__analytics-cards">
         <div><small>累计题数</small><strong>${data.summary.total}</strong></div>
         <div><small>总体正确率</small><strong>${data.summary.accuracy}%</strong></div>
-        <div><small>最近一轮</small><strong>${data.summary.latestAccuracy === null ? '—' : `${data.summary.latestAccuracy}%`}</strong><em class="${delta !== null && delta < 0 ? 'is-down' : 'is-up'}">${deltaText}</em></div>
+        <div><small>最近一轮</small><strong>${data.summary.latestAccuracy === null ? '—' : `${data.summary.latestAccuracy}%`}</strong><em class="${delta !== null && delta < 0 ? 'is-down' : delta > 0 ? 'is-up' : ''}">${deltaText}</em></div>
         <div><small>练习天数</small><strong>${data.summary.days}</strong></div>
         <div><small>已掌握</small><strong>${data.statusCounts.mastered}</strong></div>
         <div><small>待复习</small><strong>${data.dueCount}</strong></div>

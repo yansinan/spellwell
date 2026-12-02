@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/src/admin/" />
+    <title>SpellWell · 同步</title>
+    <link rel="stylesheet" href="../../styles/tokens.css" />
+    <link rel="stylesheet" href="../../styles/app.css" />
+  </head>
+  <body class="sw-app">
+    <main class="sw-shell">
+      <div id="admin-nav"></div>
+      <header class="sw-hero">
+        <p class="sw-eyebrow">CONTENT ADMIN</p>
+        <h1 class="sw-title">同步</h1>
+        <p class="sw-lede">配对设备、查看同步状态；配对后两端自动合并学习记录。</p>
+      </header>
+      <div id="sync-root"><p class="sw-lede">加载中…</p></div>
+    </main>
+    <script type="module">
+      import { adminNavMarkup } from './nav.js';
+      import { IndexedDBAdapter } from '../storage/IndexedDBAdapter.js';
+      import { mountSyncAdmin } from './SyncAdmin.js';
+      import { SyncManager } from '../sync/SyncManager.js';
+
+      document.getElementById('admin-nav').innerHTML = adminNavMarkup('sync');
+
+      const root = document.getElementById('sync-root');
+      try {
+        const adapter = new IndexedDBAdapter();
+        await adapter.init();
+        const manager = new SyncManager({ adapter });
+        await mountSyncAdmin(root, { adapter, manager });
+      } catch (error) {
+        console.error(error);
+        root.textContent = String(error);
+      }
+    </script>
+  </body>
+</html>

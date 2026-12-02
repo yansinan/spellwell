@@ -1058,6 +1058,17 @@
   color: var(--sw-ink-soft);
 }
 
+.sw-setup__links {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.sw-setup__links .sw-text-button {
+  min-height: 32px;
+}
+
 .sw-setup__section {
   width: 100%;
   max-width: 360px;

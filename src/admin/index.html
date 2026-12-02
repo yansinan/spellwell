@@ -3,27 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <base href="/src/admin/" />
-    <title>SpellWell · 内容后台</title>
+    <title>SpellWell · 后台</title>
+    <!-- 后台默认落在做题分析；内容库在顶栏里。 -->
+    <meta http-equiv="refresh" content="0; url=../../analytics.html?from=admin" />
     <link rel="stylesheet" href="../../styles/tokens.css" />
     <link rel="stylesheet" href="../../styles/app.css" />
   </head>
   <body class="sw-app">
     <main class="sw-shell">
-      <header class="sw-hero">
-        <p class="sw-eyebrow">CONTENT ADMIN</p>
-        <h1 class="sw-title">内容后台 <span class="sw-title__cn">ADMIN</span></h1>
-        <p class="sw-lede">人工标注切分、组合库、混淆项、句子库与导出校验。</p>
-        <p class="sw-admin__muted">请通过 HTTP 打开：<code>node tools/serve.mjs</code> → <code>http://0.0.0.0:4173/admin</code></p>
-      </header>
-      <div id="admin-root"><p class="sw-lede">加载中…</p></div>
+      <p class="sw-lede">正在打开做题分析… <a href="../../analytics.html?from=admin">如果没跳转，点这里</a></p>
     </main>
-    <script type="module">
-      import { mountAdmin } from './AdminApp.js';
-      mountAdmin(document.getElementById('admin-root')).catch((error) => {
-        console.error(error);
-        document.getElementById('admin-root').textContent = String(error);
-      });
-    </script>
   </body>
 </html>

@@ -3,12 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/src/admin/" />
     <title>SpellWell · 学习设置</title>
     <link rel="stylesheet" href="../../styles/tokens.css" />
     <link rel="stylesheet" href="../../styles/app.css" />
   </head>
   <body class="sw-app">
     <main class="sw-shell">
+      <div id="admin-nav"></div>
       <header class="sw-hero">
         <p class="sw-eyebrow">CONTENT ADMIN</p>
         <h1 class="sw-title">学习设置</h1>
@@ -18,6 +20,9 @@
     </main>
     <script type="module">
       import { mountPracticeSettings } from './PracticeSettingsApp.js';
+      import { adminNavMarkup } from './nav.js';
+
+      document.getElementById('admin-nav').innerHTML = adminNavMarkup('settings');
       mountPracticeSettings(document.getElementById('settings-root')).catch((error) => {
         document.getElementById('settings-root').textContent = String(error);
       });
