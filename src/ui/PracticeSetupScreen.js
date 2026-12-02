@@ -105,6 +105,7 @@ export class PracticeSetupScreen {
         <main class="sw-practice__stage sw-setup__stage">
           <h1 class="sw-setup__title">准备好拼写了吗？</h1>
 
+
           <section class="sw-setup__plan" aria-label="本次练习">
             <div class="sw-setup__plan-head">
               <span>本次练习</span>

@@ -213,8 +213,7 @@ export function resolveExamWords({
     }
     return pickMistakes({ words: mistakes, attempts, states, now, maxWords }).map((word) => String(word.id));
   }
-  if (pool.length > maxWords) {
-    throw new ContractError('EXAM_SCOPE_TOO_LARGE', `exam scope exceeds ${maxWords} words`);
-  }
+  // 单元/学期不设硬上限：单个学期可能超过 50 词，界面允许整学期开考；
+  // 50 只是"多选单元"时的累计上限，由设置页把关。
   return interleaveByUnit(pool, seed).map((word) => String(word.id));
 }

@@ -905,6 +905,62 @@
   letter-spacing: 0.08em;
 }
 
+/* 考试日入口：只留两个选择 */
+.sw-due__stage {
+  align-content: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding-top: 6vh;
+}
+
+.sw-due__title {
+  margin: 0;
+  font-family: var(--sw-font-body);
+  font-size: clamp(30px, 8.4vw, 44px);
+  font-weight: 900;
+  line-height: 1.06;
+}
+
+.sw-due__hint {
+  margin: 0;
+  font-size: 14px;
+  color: var(--sw-ink-soft);
+}
+
+.sw-due__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  max-width: 360px;
+  margin-top: 16px;
+}
+
+.sw-due__actions .sw-check {
+  width: 100%;
+  font-family: var(--sw-font-body);
+  font-size: 17px;
+}
+
+/* 次要按钮做成描边胶囊：孩子一眼能看出这也是个按钮 */
+.sw-due__actions .sw-text-button {
+  width: 100%;
+  min-height: 44px;
+  border: 2px solid var(--sw-line);
+  border-radius: var(--sw-radius-pill);
+  background: var(--sw-surface);
+  color: var(--sw-ink);
+  font-family: var(--sw-font-body);
+  font-size: 15px;
+}
+
+.sw-due__skip-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--sw-ink-soft);
+}
+
 .sw-exam__scopes {
   display: flex;
   flex-direction: column;
@@ -965,6 +1021,14 @@
   flex-direction: column;
   gap: 4px;
   width: 100%;
+}
+
+/* 单元多选放在学期折叠里，列表自己滚动，页面不跟着变长 */
+.sw-exam__unit-list {
+  max-height: 240px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 4px 8px 0;
 }
 
 .sw-setup__unit.is-disabled {

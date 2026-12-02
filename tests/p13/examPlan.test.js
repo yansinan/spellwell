@@ -97,10 +97,9 @@ test('考试范围：units 只取所选单元，超过 50 词报错', () => {
   assertEqual(ids.length, 30);
   assertEqual(ids.every((id) => id.startsWith('w.a')), true);
 
-  assertThrows(
-    () => resolveExamWords({ scope: 'units', words, units: ['u1', 'u2'], now: NOW }),
-    'EXAM_SCOPE_TOO_LARGE',
-  );
+  // 整学期/大范围允许超过 50：50 只是"多选单元"时的累计上限，由设置页把关。
+  const both = resolveExamWords({ scope: 'units', words, units: ['u1', 'u2'], now: NOW });
+  assertEqual(both.length, 60);
   assertThrows(
     () => resolveExamWords({ scope: 'units', words, units: ['nope'], now: NOW }),
     'EXAM_SCOPE_EMPTY',

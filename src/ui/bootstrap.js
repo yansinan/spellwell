@@ -20,6 +20,7 @@ import { PracticeSession } from './PracticeSession.js';
 import { selectAutoUnits } from './unitProgress.js';
 import { hashSeed } from '../core/seedRandom.js';
 import { EXAM_MAX_WORDS, newWordsPerPractice } from '../core/practiceLimits.js';
+import { EXAM_MAX_SKIPS, examCadence } from '../core/examCadence.js';
 import { EXAM_TIER, buildExamIndex, examTier } from '../scheduler/ExamPlanBuilder.js';
 import { toDayKey } from '../core/time.js';
 import { unitProgress as computeUnitProgress } from './masteryProgress.js';
@@ -327,6 +328,28 @@ export async function createPracticeWorkspace() {
     };
   };
 
+  /** 考试节奏：练满 3 个练习日提醒一次；跳过次数存 meta。 */
+  const readExamMeta = async () => {
+    const record = await adapter.get('meta', 'examCadence');
+    const value = record?.value ?? {};
+    return { skips: Math.max(0, Number(value.skips) || 0), skippedOn: value.skippedOn ?? null };
+  };
+  const writeExamMeta = async (value) => adapter.put('meta', { key: 'examCadence', value });
+
+  const examStatus = async (now = Date.now()) => {
+    const [attempts, meta] = await Promise.all([adapter.query('attempts', {}), readExamMeta()]);
+    return examCadence({ attempts, now, ...meta });
+  };
+
+  const skipExamToday = async (now = Date.now()) => {
+    const status = await examStatus(now);
+    if (!status.canSkip) return status;
+    await writeExamMeta({ skips: status.skips + 1, skippedOn: status.today });
+    return examStatus(now);
+  };
+
+  const resetExamCadence = async () => writeExamMeta({ skips: 0, skippedOn: null });
+
   /**
    * 考试设置页要用的计数：错题总数、待补考数、本次会出多少题。
    * 只读，不写任何状态。
@@ -388,6 +411,10 @@ export async function createPracticeWorkspace() {
     startPractice,
     startExam,
     examSummary,
+    examStatus,
+    skipExamToday,
+    resetExamCadence,
+    examMaxSkips: EXAM_MAX_SKIPS,
     // 兼容旧调试引用：默认全单元、后台默认模式
     loadReport: async () => ({
       attempts: await new AttemptRepository(adapter).recent(200),

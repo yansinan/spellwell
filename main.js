@@ -14,6 +14,7 @@ import { createPracticeWorkspace } from './src/ui/bootstrap.js';
 import { PracticeScreen } from './src/ui/PracticeScreen.js';
 import { PracticeSetupScreen } from './src/ui/PracticeSetupScreen.js';
 import { ExamSetupScreen } from './src/ui/ExamSetupScreen.js';
+import { ExamDueScreen } from './src/ui/ExamDueScreen.js';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root element');
@@ -68,6 +69,12 @@ async function boot() {
   showSetup = async () => {
     currentView = 'setup';
     await workspace.refresh();
+    const cadence = await workspace.examStatus();
+    // 考试日：主界面只留考试入口（现在测试 / 明天再考）。
+    if (cadence.due) {
+      await showExamGate(cadence);
+      return;
+    }
     new PracticeSetupScreen({
       root,
       workspace,
@@ -78,6 +85,8 @@ async function boot() {
 
   const mountExam = async ({ scope, units = null, wordIds = null, termUnits = null }) => {
     currentView = 'exam';
+    // 开考即视为履行了这次考试：跳过计数归零。
+    await workspace.resetExamCadence();
     let started;
     try {
       started = await workspace.startExam({
@@ -113,12 +122,27 @@ async function boot() {
     }).mount();
   };
 
-  const showExamSetup = async (message = '') => {
+  const showExamGate = async (cadence) => {
+    currentView = 'exam-due';
+    new ExamDueScreen({
+      root,
+      workspace,
+      cadence,
+      onStart: () => { void mountExam({ scope: 'mistakes' }); },
+      onSkip: async () => {
+        await workspace.skipExamToday();
+        await showSetup();
+      },
+    }).mount();
+  };
+
+  const showExamSetup = async (message = '', { autoStart = false } = {}) => {
     currentView = 'exam-setup';
     await workspace.refresh();
     new ExamSetupScreen({
       root,
       workspace,
+      autoStart,
       onStart: (request) => { void mountExam(request); },
       onBack: () => { void showSetup(); },
     }).mount().then(() => {
