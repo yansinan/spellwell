@@ -28,6 +28,14 @@ export function newWordsPerPractice(mode, settings = {}) {
   return NEW_WORDS_BY_MODE[mode] ?? NEW_WORDS_BY_MODE.review;
 }
 
+// ── 考试（P13）────────────────────────────────────────────
+// 考试不设题量：范围里选中的词全考，但范围最多 50 个。
+export const EXAM_MAX_WORDS = 50;
+// 考试答对后，这段时间内不再抽到这个词。
+export const EXAM_COOLDOWN_DAYS = 14;
+// 冷却导致候选不足时，回填到至少这么多题，避免考试过短。
+export const EXAM_MIN_QUESTIONS = 10;
+
 /**
  * 复习题已经够题量时，新词按最近答题正确率给 0..cap 个：
  * 60% 及以下不加新词，90% 及以上加满，中间线性。

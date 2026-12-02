@@ -1180,6 +1180,47 @@ code {
   background: var(--sw-surface-strong);
 }
 
+/* 场次筛选：全部 / 练习 / 考试 */
+.sw-analytics__filters {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.sw-analytics__filter {
+  padding: 3px 10px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-radius-pill);
+  background: var(--sw-surface);
+  color: var(--sw-ink-soft);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sw-analytics__filter.is-active {
+  border-color: var(--sw-primary);
+  background: var(--sw-primary-soft);
+  color: var(--sw-primary-deep);
+  font-weight: 700;
+}
+
+/* 考试场次：左侧竖条 + 浅底，和练习场次区分开 */
+.sw-analytics__session[data-kind="exam"] {
+  border-left: 3px solid var(--sw-primary);
+  background: var(--sw-primary-soft);
+}
+
+.sw-analytics__kind {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: var(--sw-radius-pill);
+  background: var(--sw-primary-soft);
+  color: var(--sw-primary-deep);
+  font-size: 11px;
+  font-weight: 800;
+}
+
 .sw-analytics__session > summary {
   display: grid;
   grid-template-columns: minmax(150px, 1.5fr) 60px 64px 70px 60px 16px;

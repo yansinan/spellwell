@@ -26,5 +26,8 @@ test('练习设置：存 meta，重新读取一致', async () => {
   const adapter = new MemoryAdapter();
   await adapter.init();
   await savePracticeSettings(adapter, { questionsPerPractice: 20, defaultMode: 'effort' });
-  assertDeepEqual(await readPracticeSettings(adapter), { questionsPerPractice: 20, defaultMode: 'effort' });
+  assertDeepEqual(
+    await readPracticeSettings(adapter),
+    { questionsPerPractice: 20, defaultMode: 'effort', examCadenceEnabled: true },
+  );
 });

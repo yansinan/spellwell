@@ -39,12 +39,13 @@ export async function mountPracticeSettings(root) {
   const render = () => {
     root.innerHTML = `
       <nav class="sw-admin__breadcrumb" aria-label="Breadcrumb">
-        <a href="/admin">内容库</a><span>/</span><strong>练习设置</strong>
+        <a href="/admin">内容库</a><span>/</span><strong>学习设置</strong>
       </nav>
       <section class="sw-panel">
-        <h2>练习设置</h2>
-        <p class="sw-admin__muted">前台不选题量；这里决定每次练习的题目数量。</p>
+        <h2>学习设置</h2>
+        <p class="sw-admin__muted">练习与考试的节奏都在这里：前台不选题量，也不决定什么时候考试。</p>
         <form class="sw-admin__settings" data-settings-form>
+          <h3>练习</h3>
           <label>每次练习题目数
             <input type="number" name="questions" min="${MIN_PRACTICE_QUESTIONS}" max="${MAX_PRACTICE_QUESTIONS}" value="${settings.questionsPerPractice}" required />
             <small>范围 ${MIN_PRACTICE_QUESTIONS}—${MAX_PRACTICE_QUESTIONS}，默认 20</small>
@@ -55,6 +56,12 @@ export async function mountPracticeSettings(root) {
               <option value="effort" ${settings.defaultMode === 'effort' ? 'selected' : ''}>努力（Effort）</option>
             </select>
           </label>
+          <h3>考试</h3>
+          <label class="sw-admin__switch">
+            <input type="checkbox" name="examCadence" ${settings.examCadenceEnabled ? 'checked' : ''} />
+            练习满 3 天时，自动进入考试
+            <small>关掉后只能从首页「考试 · 错题回顾」手动进入考试。</small>
+          </label>
           <button type="submit" class="sw-check">保存设置</button>
         </form>
         ${message ? `<p class="sw-admin__notice">${escape(message)}</p>` : ''}
@@ -64,9 +71,11 @@ export async function mountPracticeSettings(root) {
       event.preventDefault();
       const form = event.currentTarget;
       try {
+        const data = new FormData(form);
         const next = normalizePracticeSettings({
-          questionsPerPractice: Number(new FormData(form).get('questions')),
-          defaultMode: String(new FormData(form).get('mode')),
+          questionsPerPractice: Number(data.get('questions')),
+          defaultMode: String(data.get('mode')),
+          examCadenceEnabled: data.get('examCadence') !== null,
         });
         settings = await savePracticeSettings(adapter, next);
         syncManager.requestSync();

@@ -31,6 +31,7 @@ import { appendErrorProfile } from './ErrorProfile.js';
 import { P4_AVAILABLE_TYPES, P6_AVAILABLE_TYPES, buildWordSpec } from './QuestionSpecBuilder.js';
 import { NEW_WORD_ROTATION, candidatesForError } from './TypeSelector.js';
 import { calibrateWeights, scoreWord } from './SelectionWeights.js';
+import { resolveExamWords } from './ExamPlanBuilder.js';
 
 export const MIN_QUEUE_SIZE = 5;
 export const MAX_QUEUE_SIZE = 30;
@@ -327,87 +328,173 @@ export class Scheduler {
       throw new ContractError('SCHEDULER_QUEUE_EMPTY', 'daily queue has no words');
     }
 
-    const specs = selected.map((word, index) => {
-      const state = stateByWord.get(String(word.id));
-      const latestError = state?.errorProfile?.at(-1);
-      const sentence = this.sentences[String(word.id)] ?? null;
-      const ownHistory = historicalErrorsForWord(errorHistory, word.id).filter((error) =>
-        word.units.some((unit) => (error.unitId && unit.graphemeId === error.unitId)
-          || unit.text === error.expected));
-      const phase = phaseByWord.get(String(word.id)) ?? 'practice';
-      let typeId;
-      let typeReason;
-      if (state?.status === 'probe') {
-        typeId = sentence ? 'T-CLOZE' : ownHistory.length > 0 ? 'T-JUDGE-FIX' : 'T-TYPE';
-        typeReason = ownHistory.length > 0 ? 'probe:history' : 'probe:recall';
-      } else if (latestError) {
-        typeId = candidatesForError(latestError.type).find((candidate) => P4_AVAILABLE_TYPES.includes(candidate));
-        typeReason = 'repair';
-      } else if (phase === 'new') {
-        typeId = variedType({ phase, mode, index, seed });
-        typeReason = 'new:build';
-      } else if (phase === 'review') {
-        typeId = variedType({
-          phase,
-          intervalIndex: Number(state?.intervalIndex ?? 0),
-          mode,
-          index,
-          seed,
-        });
-        typeReason = 'review:varied';
-      } else {
-        typeId = variedType({
-          phase: 'practice',
-          intervalIndex: Number(state?.intervalIndex ?? 0),
-          mode,
-          index,
-          seed,
-        });
-        typeReason = 'practice:varied';
-      }
-      if (!typeId || !P6_AVAILABLE_TYPES.includes(typeId)) {
-        typeId = NEW_WORD_ROTATION[index % NEW_WORD_ROTATION.length];
-        typeReason = 'fallback';
-      }
-
-      const spec = buildWordSpec({
-        word: /** @type {{id: string, text: string, units: {text: string, graphemeId: string}[]}} */ (word),
-        typeId,
-        graphemeMap: this.graphemeMap,
-        distractorPool: this.distractorPool,
-        seed,
-        errorType: latestError?.type,
-        sentence,
-        errorHistory,
-        specId: `spec.daily.${String(word.id)}.${typeId}.${index}`,
-      });
-      const reason = state?.status === 'probe'
-        ? 'probe'
-        : latestError
-          ? `due-error:${latestError.type}`
-          : state
-            ? (phase === 'padding'
-              ? 'padding'
-              : (typeof state.dueDate === 'string' && state.dueDate <= today ? 'due-review' : 'filler'))
-            : 'new-word';
-      spec.params.plan = {
-        reason,
-        phase,
-        typeReason,
-        mode,
-        policyVersion: 1,
-        score: scoreFor(word),
-        calibration: {
-          sampleSize: weights.sampleSize,
-          globalErrorRate: Number(weights.globalErrorRate.toFixed(4)),
-          wordErrorRate: Number((weights.byWord[String(word.id)]?.errorRate ?? weights.priorErrorRate).toFixed(4)),
-        },
-      };
-      return spec;
-    });
+    const specs = selected.map((word, index) => this.#buildSpecForWord(word, {
+      state: stateByWord.get(String(word.id)),
+      phase: phaseByWord.get(String(word.id)) ?? 'practice',
+      index,
+      seed,
+      mode,
+      today,
+      errorHistory,
+      score: scoreFor(word),
+      weights,
+    }));
     const drill = await this.#buildGraphemeDrill(today, seed, words, errorHistory);
     if (drill && specs.length < MAX_QUEUE_SIZE) specs.push(drill);
     return specs;
+  }
+
+  /**
+   * 考试卷：范围由 ExamPlanBuilder 决定，题型与练习共用 #buildSpecForWord。
+   * 不补 padding、不推新词、不插修复题；写不写学习状态由调用方决定。
+   * @param {{scope?: string, units?: string[]|null, wordIds?: string[]|null,
+   *          seed?: number|string, now?: Date}} [options]
+   * @returns {Promise<any[]>}
+   */
+  async buildExamQueue({ scope = 'mistakes', units = null, wordIds = null, seed = this.seed, now = this.now() } = {}) {
+    if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
+      throw new ContractError('SCHEDULER_CLOCK_INVALID', 'now must return a valid Date');
+    }
+    const today = toDayKey(now);
+    const allWords = await this.wordRepository.all();
+    const states = await this.stateRepository.listWordStates();
+    const attempts = this.attemptRepository?.all ? await this.attemptRepository.all() : [];
+    const ids = resolveExamWords({
+      scope,
+      words: allWords,
+      attempts,
+      states,
+      units,
+      wordIds,
+      seed,
+      now: now.getTime(),
+    });
+    const wordById = new Map(allWords.map((word) => [String(word.id), word]));
+    const stateByWord = new Map(states.map((state) => [String(state.wordId), state]));
+    const errorHistory = buildErrorHistory(attempts);
+    const weights = calibrateWeights(attempts);
+
+    return ids
+      .map((id, index) => {
+        const word = wordById.get(String(id));
+        if (!word) return null;
+        return this.#buildSpecForWord(word, {
+          state: stateByWord.get(String(id)),
+          phase: 'practice',
+          planPhase: 'exam',
+          index,
+          seed,
+          mode: 'review',
+          today,
+          errorHistory,
+          score: 0,
+          weights,
+          specPrefix: 'exam',
+          reason: 'exam',
+        });
+      })
+      .filter(Boolean);
+  }
+
+  /**
+   * 给一个词造一道题：选题型 + 组装 spec + 标注 plan。
+   * 练习队列与考试队列共用同一份实现，避免两套出题逻辑漂移。
+   * @param {any} word
+   * @param {{state?: any, phase?: string, planPhase?: string, index?: number, seed?: number|string,
+   *          mode?: string, today?: string, errorHistory?: Map<string, any[]>, score?: number,
+   *          weights?: any, specPrefix?: string, reason?: string}} input
+   * @returns {any}
+   */
+  #buildSpecForWord(word, {
+    state = undefined,
+    phase = 'practice',
+    planPhase = null,
+    index = 0,
+    seed = this.seed,
+    mode = 'review',
+    today = '',
+    errorHistory = new Map(),
+    score = 0,
+    weights = null,
+    specPrefix = 'daily',
+    reason = null,
+  } = {}) {
+    const latestError = state?.errorProfile?.at(-1);
+    const sentence = this.sentences[String(word.id)] ?? null;
+    const ownHistory = historicalErrorsForWord(errorHistory, word.id).filter((error) =>
+      word.units.some((unit) => (error.unitId && unit.graphemeId === error.unitId)
+        || unit.text === error.expected));
+    let typeId;
+    let typeReason;
+    if (state?.status === 'probe') {
+      typeId = sentence ? 'T-CLOZE' : ownHistory.length > 0 ? 'T-JUDGE-FIX' : 'T-TYPE';
+      typeReason = ownHistory.length > 0 ? 'probe:history' : 'probe:recall';
+    } else if (latestError) {
+      typeId = candidatesForError(latestError.type).find((candidate) => P4_AVAILABLE_TYPES.includes(candidate));
+      typeReason = 'repair';
+    } else if (phase === 'new') {
+      typeId = variedType({ phase, mode, index, seed });
+      typeReason = 'new:build';
+    } else if (phase === 'review') {
+      typeId = variedType({
+        phase,
+        intervalIndex: Number(state?.intervalIndex ?? 0),
+        mode,
+        index,
+        seed,
+      });
+      typeReason = 'review:varied';
+    } else {
+      typeId = variedType({
+        phase: 'practice',
+        intervalIndex: Number(state?.intervalIndex ?? 0),
+        mode,
+        index,
+        seed,
+      });
+      typeReason = 'practice:varied';
+    }
+    if (!typeId || !P6_AVAILABLE_TYPES.includes(typeId)) {
+      typeId = NEW_WORD_ROTATION[index % NEW_WORD_ROTATION.length];
+      typeReason = 'fallback';
+    }
+
+    const spec = buildWordSpec({
+      word: /** @type {{id: string, text: string, units: {text: string, graphemeId: string}[]}} */ (word),
+      typeId,
+      graphemeMap: this.graphemeMap,
+      distractorPool: this.distractorPool,
+      seed,
+      errorType: latestError?.type,
+      sentence,
+      errorHistory,
+      specId: `spec.${specPrefix}.${String(word.id)}.${typeId}.${index}`,
+    });
+    const resolvedReason = reason ?? (state?.status === 'probe'
+      ? 'probe'
+      : latestError
+        ? `due-error:${latestError.type}`
+        : state
+          ? (phase === 'padding'
+            ? 'padding'
+            : (typeof state.dueDate === 'string' && state.dueDate <= today ? 'due-review' : 'filler'))
+          : 'new-word');
+    spec.params.plan = {
+      reason: resolvedReason,
+      phase: planPhase ?? phase,
+      typeReason,
+      mode,
+      policyVersion: 1,
+      score,
+      calibration: weights
+        ? {
+          sampleSize: weights.sampleSize,
+          globalErrorRate: Number(weights.globalErrorRate.toFixed(4)),
+          wordErrorRate: Number((weights.byWord[String(word.id)]?.errorRate ?? weights.priorErrorRate).toFixed(4)),
+        }
+        : null,
+    };
+    return spec;
   }
 
   /**
@@ -450,11 +537,16 @@ export class Scheduler {
    * @param {import('../core/contracts.js').AttemptResult} result
    * @returns {Promise<import('../core/contracts.js').WordState>}
    */
-  async recordAttempt(result) {
+  async recordAttempt(result, { updateState = true } = {}) {
     validateAttemptResult(result);
     const now = this.now();
     if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
       throw new ContractError('SCHEDULER_CLOCK_INVALID', 'now must return a valid Date');
+    }
+    // 考试只记账、不教学：错次进 attempts 供排序与统计，但不动到期与掌握状态。
+    if (!updateState) {
+      await this.attemptRepository.record(result);
+      return null;
     }
 
     const state = await this.stateRepository.getWordState(result.wordId);

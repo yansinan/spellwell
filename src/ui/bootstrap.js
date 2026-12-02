@@ -19,7 +19,9 @@ import { Scheduler } from '../scheduler/Scheduler.js';
 import { PracticeSession } from './PracticeSession.js';
 import { selectAutoUnits } from './unitProgress.js';
 import { hashSeed } from '../core/seedRandom.js';
-import { newWordsPerPractice } from '../core/practiceLimits.js';
+import { EXAM_MAX_WORDS, newWordsPerPractice } from '../core/practiceLimits.js';
+import { EXAM_MAX_SKIPS, examCadence } from '../core/examCadence.js';
+import { EXAM_TIER, buildExamIndex, examTier } from '../scheduler/ExamPlanBuilder.js';
 import { toDayKey } from '../core/time.js';
 import { unitProgress as computeUnitProgress } from './masteryProgress.js';
 import { addSpeedRecord, normalizeSpeedHistory } from './speedStats.js';
@@ -274,6 +276,113 @@ export async function createPracticeWorkspace() {
     };
   };
 
+  /**
+   * 考试：范围由 ExamPlanBuilder 决定，题型与练习共用 Scheduler。
+   * 不写学习状态（updateState:false 由调用方传入），只记 attempts。
+   */
+  const startExam = async ({ scope = 'mistakes', units = null, wordIds = null } = {}) => {
+    snapshot = await readContent(adapter);
+    const allWords = snapshot.activeWords;
+    const attempts = await adapter.query('attempts', {});
+    // 只用来做 id，不参与出题随机（出题随机走 seed + mulberry32）。
+    const sessionId = `exm-${Date.now()}-${attempts.length}`;
+    const sessionSeed = hashSeed(`exam|${sessionId}`);
+    const bundles = buildBundles(allWords, snapshot.graphemeMap, snapshot.sentenceByWord);
+    const wordRepository = new WordRepository(adapter);
+    const stateRepository = new StateRepository(adapter);
+    const attemptRepository = new AttemptRepository(adapter);
+    const scheduler = new Scheduler({
+      wordRepository: {
+        all: async () => allWords,
+        get: async (id) => allWords.find((word) => String(word.id) === String(id)),
+      },
+      stateRepository,
+      attemptRepository,
+      graphemeMap: snapshot.graphemeMap,
+      distractorPool: snapshot.graphemes.map((item) => ({ id: item.id, text: item.text })),
+      sentences: snapshot.sentenceByWord,
+      seed: sessionSeed,
+      size: snapshot.settings.questionsPerPractice,
+    });
+    const specs = await scheduler.buildExamQueue({ scope, units, wordIds, seed: sessionSeed });
+    const session = new PracticeSession({
+      bundles,
+      distractorPool: snapshot.graphemes.map((item) => ({ id: item.id, text: item.text })),
+      seed: sessionSeed,
+      specs,
+      allowRetry: false,
+    });
+    const loadReport = async () => ({
+      attempts: await attemptRepository.recent(200),
+      wordStates: await stateRepository.listWordStates(),
+      graphemeStates: await adapter.query('graphemeStates', {}),
+    });
+    return {
+      session,
+      scheduler,
+      loadReport,
+      sessionId,
+      scope,
+      speedHistory: snapshot.speedHistory,
+      recordSpeed: async () => snapshot.speedHistory,
+    };
+  };
+
+  /** 考试节奏：练满 3 个练习日提醒一次；跳过次数存 meta。 */
+  const readExamMeta = async () => {
+    const record = await adapter.get('meta', 'examCadence');
+    const value = record?.value ?? {};
+    return { skips: Math.max(0, Number(value.skips) || 0), skippedOn: value.skippedOn ?? null };
+  };
+  const writeExamMeta = async (value) => adapter.put('meta', { key: 'examCadence', value });
+
+  const examStatus = async (now = Date.now()) => {
+    const [attempts, meta] = await Promise.all([adapter.query('attempts', {}), readExamMeta()]);
+    const status = examCadence({ attempts, now, ...meta });
+    // 后台可以关掉自动考试：关掉后只保留手动入口。
+    if (snapshot.settings.examCadenceEnabled === false) {
+      return { ...status, enabled: false, due: false, canSkip: false, forced: false };
+    }
+    return { ...status, enabled: true };
+  };
+
+  const skipExamToday = async (now = Date.now()) => {
+    const status = await examStatus(now);
+    if (!status.canSkip) return status;
+    await writeExamMeta({ skips: status.skips + 1, skippedOn: status.today });
+    return examStatus(now);
+  };
+
+  const resetExamCadence = async () => writeExamMeta({ skips: 0, skippedOn: null });
+
+  /**
+   * 考试设置页要用的计数：错题总数、待补考数、本次会出多少题。
+   * 只读，不写任何状态。
+   */
+  const examSummary = async (now = Date.now()) => {
+    const allWords = snapshot.activeWords;
+    const attempts = await adapter.query('attempts', {});
+    const index = buildExamIndex(attempts);
+    let mistakes = 0;
+    let retest = 0;
+    let ready = 0;
+    for (const word of allWords) {
+      const entry = index.get(String(word.id));
+      if (!entry || entry.wrong === 0) continue;
+      mistakes += 1;
+      const tier = examTier(entry, { now });
+      if (tier === EXAM_TIER.COOLING) continue;
+      ready += 1;
+      if (tier === EXAM_TIER.RETEST) retest += 1;
+    }
+    return {
+      mistakes,
+      retest,
+      ready,
+      planSize: Math.min(EXAM_MAX_WORDS, ready),
+    };
+  }
+
   return {
     adapter,
     storage,
@@ -305,6 +414,12 @@ export async function createPracticeWorkspace() {
       return () => syncListeners.delete(listener);
     },
     startPractice,
+    startExam,
+    examSummary,
+    examStatus,
+    skipExamToday,
+    resetExamCadence,
+    examMaxSkips: EXAM_MAX_SKIPS,
     // 兼容旧调试引用：默认全单元、后台默认模式
     loadReport: async () => ({
       attempts: await new AttemptRepository(adapter).recent(200),

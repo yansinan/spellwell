@@ -25,10 +25,11 @@ export class PracticeSetupScreen {
    *   onStart: (result: any) => void
    * }} input
    */
-  constructor({ root, workspace, onStart }) {
+  constructor({ root, workspace, onStart, onExam = null }) {
     this.root = root;
     this.workspace = workspace;
     this.onStart = onStart;
+    this.onExam = typeof onExam === 'function' ? onExam : null;
     const progress = visibleUnitProgress(workspace.units);
     const auto = workspace.autoSelection(workspace.settings.questionsPerPractice);
     this.auto = auto;
@@ -103,6 +104,7 @@ export class PracticeSetupScreen {
         </header>
         <main class="sw-practice__stage sw-setup__stage">
           <h1 class="sw-setup__title">准备好拼写了吗？</h1>
+
 
           <section class="sw-setup__plan" aria-label="本次练习">
             <div class="sw-setup__plan-head">
@@ -185,6 +187,8 @@ export class PracticeSetupScreen {
           <button type="button" class="sw-check" data-setup-start ${this.selectedUnits.size === 0 || this.loading ? 'disabled' : ''}>
             ${this.loading ? '准备中…' : '开始练习'}
           </button>
+
+          ${this.onExam ? '<button type="button" class="sw-text-button" data-setup-exam>考试 · 错题回顾</button>' : ''}
           ${message ? `<p class="sw-setup__error">${escape(message)}</p>` : ''}
         </main>
       </div>
@@ -232,6 +236,7 @@ export class PracticeSetupScreen {
         this.render();
       });
     }
+    this.root.querySelector('[data-setup-exam]')?.addEventListener('click', () => this.onExam?.());
     this.root.querySelector('[data-setup-start]')?.addEventListener('click', async () => {
       if (this.loading || this.selectedUnits.size === 0) return;
       this.loading = true;

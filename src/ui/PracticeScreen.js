@@ -82,6 +82,8 @@ export class PracticeScreen {
   #startedAt = null;
   #clockHandle = null;
   #speedRecorded = false;
+  #variant = 'practice';
+  #onRetestWrong;
   #sound = createSoundPlayer();
   #speech = createSpeechService();
 
@@ -99,7 +101,7 @@ export class PracticeScreen {
    *   buildRepairSpec?: ((input: {wordId: string, originalType: string, errorType?: string, seed?: number|string}) => Promise<import('../core/contracts.js').QuestionSpec|null>)|null
    * }} input
    */
-  constructor({ root, session, debug = false, onResult = null, loadReport = null, onNewPractice = null, onChangePractice = null, speedHistory = [], onSpeedRecord = null, buildRepairSpec = null, sync = null }) {
+  constructor({ root, session, debug = false, onResult = null, loadReport = null, onNewPractice = null, onChangePractice = null, speedHistory = [], onSpeedRecord = null, buildRepairSpec = null, sync = null, variant = 'practice', onRetestWrong = null }) {
     if (!root) throw new Error('PracticeScreen needs a root element');
     if (!session) throw new Error('PracticeScreen needs a PracticeSession');
     if (onResult !== null && typeof onResult !== 'function') throw new Error('onResult must be a function');
@@ -117,6 +119,9 @@ export class PracticeScreen {
     this.#onChangePractice = onChangePractice;
     this.#speedHistory = Array.isArray(speedHistory) ? speedHistory : [];
     this.#onSpeedRecord = onSpeedRecord;
+    if (variant !== 'practice' && variant !== 'exam') throw new Error('variant must be practice or exam');
+    this.#variant = variant;
+    this.#onRetestWrong = typeof onRetestWrong === 'function' ? onRetestWrong : null;
     this.#buildRepairSpec = buildRepairSpec;
     this.#sync = sync;
   }
@@ -330,14 +335,15 @@ export class PracticeScreen {
     return `
       <header class="sw-practice__header">
         <span class="sw-brand">SpellWell</span>
+        ${this.#variant === 'exam' ? '<span class="sw-exam-badge">EXAM</span>' : ''}
         <div class="sw-practice__tools">
           ${syncBadgeMarkup(this.#sync?.status ?? null)}
           <span class="sw-timer" data-role="timer" aria-label="Elapsed time">0:00</span>
           <span class="sw-progress" aria-label="Progress">${progress}</span>
         </div>
         <div class="sw-practice__actions">
-          ${this.#onChangePractice ? '<button type="button" class="sw-sound" data-action="units" aria-label="Change units">Units</button>' : ''}
-          ${showStats ? '<button type="button" class="sw-sound" data-action="progress" aria-label="Progress report">Stats</button>' : ''}
+          ${this.#onChangePractice && this.#variant !== 'exam' ? '<button type="button" class="sw-sound" data-action="units" aria-label="Change units">Units</button>' : ''}
+          ${showStats && this.#variant !== 'exam' ? '<button type="button" class="sw-sound" data-action="progress" aria-label="Progress report">Stats</button>' : ''}
           <button type="button" class="sw-sound" data-action="sound" aria-pressed="${muted}" aria-label="Sound effects">${muted ? 'Muted' : 'Sound'}</button>
         </div>
       </header>
@@ -1382,7 +1388,7 @@ export class PracticeScreen {
     this.#clearDrag();
     const record = this.#session.results.length === this.#session.currentIndex;
     const result = this.#session.submit(events, { record });
-    if (record && !result.wordCorrect) this.#scheduleRepair(result, spec);
+    if (record && !result.wordCorrect && this.#variant !== 'exam') this.#scheduleRepair(result, spec);
     this.#updateDebug(result);
     // 在 await 之前调用，确保移动端仍处于用户手势上下文。
     this.#speakWord();
@@ -1435,11 +1441,27 @@ export class PracticeScreen {
           <button type="button" class="sw-text-button" data-action="retry">Try again</button>
         `;
       this.#bindFeedbackSpeech(feedback);
-      const retry = feedback.querySelector('[data-action="retry"]');
-      retry?.addEventListener('click', () => {
+      if (this.#variant === 'exam') {
+        // 考试不给第二次机会：只需看到正确答案。
+        feedback.querySelector('[data-action="retry"]')?.remove();
+        for (const control of this.#root.querySelectorAll('button, input')) {
+          if (control.dataset.action?.startsWith('speak')) continue;
+          control.disabled = true;
+        }
+      } else {
+        const retry = feedback.querySelector('[data-action="retry"]');
+        retry?.addEventListener('click', () => {
+          this.#renderCurrent();
+        });
+        retry?.focus();
+      }
+    }
+    if (this.#variant === 'exam') {
+      this.#schedule(() => {
+        this.#session.advance();
         this.#renderCurrent();
-      });
-      retry?.focus();
+      }, 2000);
+      return;
     }
     this.#session.retry();
     this.#locked = false;
@@ -1551,7 +1573,7 @@ export class PracticeScreen {
       questions,
       secondsPerQuestion: elapsedMs / 1000 / questions,
     };
-    if (!this.#speedRecorded) {
+    if (!this.#speedRecorded && this.#variant !== 'exam') {
       this.#speedRecorded = true;
       this.#speedHistory = addSpeedRecord(this.#speedHistory, record);
       try {
@@ -1570,6 +1592,54 @@ export class PracticeScreen {
     );
     const wrongWords = summary.wrongWords;
     const encouragement = summary.encouragement;
+
+    if (this.#variant === 'exam') {
+      const wrongResults = this.#session.results.filter((result) => !result.wordCorrect);
+      const wrongIds = [...new Set(wrongResults.map((result) => String(result.wordId)))];
+      const wrongRows = wrongResults.map((result) => {
+        const text = this.#session.getWordText(result.wordId);
+        const typed = String(result.firstError?.actual ?? '');
+        return `<li class="sw-done__wrong-item"><strong>${escapeHtml(text)}</strong>${typed ? `<small>you wrote “${escapeHtml(typed)}”</small>` : ''}</li>`;
+      }).join('');
+      this.#root.innerHTML = `
+        <div class="sw-practice sw-practice--done" data-type="done" data-variant="exam">
+          ${this.#headerTemplate(`${this.#session.size} / ${this.#session.size}`)}
+          <main class="sw-practice__stage sw-done">
+            <p class="sw-eyebrow">EXAM COMPLETE</p>
+            <h1 class="sw-done__title">${escapeHtml(encouragement)}</h1>
+            <div class="sw-done__accuracy">
+              <strong>${summary.accuracy}%</strong>
+              <span>${summary.correct} / ${summary.total} correct</span>
+            </div>
+            <p class="sw-done__time">${formatElapsed(elapsedMs)}</p>
+            <section class="sw-done__wrong">
+              <h2>Words to retest</h2>
+              ${wrongRows ? `<ul class="sw-done__wrong-list">${wrongRows}</ul>` : '<p class="sw-done__all-right">Every word correct.</p>'}
+              <p class="sw-practice__hint">Exams do not change your daily practice plan.</p>
+            </section>
+            <div class="sw-done__actions">
+              ${wrongIds.length > 0 && this.#onRetestWrong
+                ? `<button type="button" class="sw-check" data-action="retest">Retest these ${wrongIds.length}</button>`
+                : ''}
+              <button type="button" class="sw-text-button" data-action="new-practice">Done</button>
+            </div>
+          </main>
+        </div>
+      `;
+      const examTimer = this.#root.querySelector('[data-role="timer"]');
+      if (examTimer) examTimer.textContent = formatElapsed(elapsedMs);
+      this.#root.querySelector('[data-action="retest"]')?.addEventListener('click', () => {
+        this.#stopClock();
+        this.#onRetestWrong?.(wrongIds);
+      });
+      this.#root.querySelector('[data-action="new-practice"]')?.addEventListener('click', () => {
+        this.#stopClock();
+        this.#onNewPractice?.();
+      });
+      this.#bindSoundToggle();
+      this.#sound.complete();
+      return;
+    }
     const wrongHtml = wrongWords.length > 0
       ? `<ul class="sw-done__wrong-list">${wrongWords.map((word) => `<li>${escapeHtml(word)}</li>`).join('')}</ul>`
       : '<p class="sw-done__all-right">No wrong words this time.</p>';

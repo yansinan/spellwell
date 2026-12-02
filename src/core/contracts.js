@@ -414,6 +414,14 @@ export function validateAttemptResult(value, field = 'attemptResult') {
   if (result.firstError !== undefined && result.firstError !== null) {
     validateErrorProfile(result.firstError, 'firstError');
   }
+  // 考试标记：可选，缺省视为练习场次（旧记录不带这些字段）。
+  if (result.sessionKind !== undefined) {
+    enumAt(result.sessionKind, ['practice', 'exam'], 'sessionKind', code);
+  }
+  if (result.sessionId !== undefined) stringAt(result, 'sessionId', code);
+  if (result.examScope !== undefined) {
+    enumAt(result.examScope, ['mistakes', 'words', 'units', 'term'], 'examScope', code);
+  }
   if (!Number.isFinite(result.timestamp) || /** @type {number} */ (result.timestamp) < 0) {
     fail(code, 'timestamp must be a non-negative epoch-ms number', 'timestamp');
   }

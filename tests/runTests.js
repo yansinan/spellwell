@@ -19,7 +19,7 @@ import { getRegisteredTests, setActiveFile } from './harness.js';
 
 const testsDir = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.dirname(testsDir);
-const PHASE_PATTERN = /^p(1[0-2]|[0-9])$/;
+const PHASE_PATTERN = /^p(1[0-9]|[0-9])$/;
 
 /**
  * @param {number} num
