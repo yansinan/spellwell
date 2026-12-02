@@ -457,6 +457,18 @@ export async function mountAdmin(root) {
       </div>
     `;
 
+    for (const button of root.querySelectorAll('[data-session-filter]')) {
+      button.addEventListener('click', () => {
+        const kind = button.dataset.sessionFilter;
+        for (const other of root.querySelectorAll('[data-session-filter]')) {
+          other.classList.toggle('is-active', other === button);
+        }
+        for (const item of root.querySelectorAll('.sw-analytics__session[data-kind]')) {
+          item.hidden = kind !== 'all' && item.dataset.kind !== kind;
+        }
+      });
+    }
+
     const search = root.querySelector('[data-word-search]');
     if (search) {
       search.value = searchQuery;

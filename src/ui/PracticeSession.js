@@ -118,6 +118,7 @@ export class PracticeSession {
   #now;
   #current = null;
   #submittedIndex = -1;
+  #allowRetry = true;
 
   /**
    * @param {{
@@ -125,15 +126,17 @@ export class PracticeSession {
    *   distractorPool?: {id: string, text: string}[],
    *   seed?: number|string,
    *   specs?: import('../core/contracts.js').QuestionSpec[],
-   *   now?: () => number
+   *   now?: () => number,
+   *   allowRetry?: boolean
    * }} input
    */
-  constructor({ bundles, distractorPool = [], seed = 20261111, specs, now = () => Date.now() }) {
+  constructor({ bundles, distractorPool = [], seed = 20261111, specs, now = () => Date.now(), allowRetry = true }) {
     if (specs !== undefined && (!Array.isArray(specs) || specs.length === 0)) {
       throw new ContractError('PRACTICE_CONTENT_INVALID', 'specs must be a non-empty array');
     }
     this.#specs = specs ? [...specs] : buildPracticeSpecs({ bundles, distractorPool, seed });
     this.#now = now;
+    this.#allowRetry = allowRetry !== false;
     for (const bundle of bundles) {
       const wordId = bundle.word?.id;
       if (typeof wordId !== 'string' || this.#bundles.has(wordId)) {
@@ -219,8 +222,16 @@ export class PracticeSession {
     return result;
   }
 
+  /** 是否允许答错后重试；考试场次为 false。 */
+  get allowRetry() {
+    return this.#allowRetry;
+  }
+
   /** 允许同一题在答错后重试；不追加 session results。 */
   retry() {
+    if (!this.#allowRetry) {
+      throw new ContractError('SESSION_NO_RETRY', 'this session does not allow retry');
+    }
     if (this.isComplete) return;
     this.#submittedIndex = -1;
   }

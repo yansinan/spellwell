@@ -13,6 +13,7 @@ import { mountApp } from './src/ui/App.js';
 import { createPracticeWorkspace } from './src/ui/bootstrap.js';
 import { PracticeScreen } from './src/ui/PracticeScreen.js';
 import { PracticeSetupScreen } from './src/ui/PracticeSetupScreen.js';
+import { ExamSetupScreen } from './src/ui/ExamSetupScreen.js';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root element');
@@ -71,7 +72,61 @@ async function boot() {
       root,
       workspace,
       onStart: ({ session, scheduler, loadReport, speedHistory, recordSpeed }) => mountPractice({ session, scheduler, loadReport, speedHistory, recordSpeed }),
+      onExam: () => { void showExamSetup(); },
     }).mount();
+  };
+
+  const mountExam = async ({ scope, units = null, wordIds = null, termUnits = null }) => {
+    currentView = 'exam';
+    let started;
+    try {
+      started = await workspace.startExam({
+        // 整学期在 UI 上是一个选项，落到调度层就是"这些单元"。
+        scope: scope === 'term' ? 'units' : scope,
+        units: scope === 'units' ? units : termUnits,
+        wordIds,
+      });
+    } catch (error) {
+      console.error('[SpellWell] failed to start exam', error);
+      await showExamSetup(String(error?.message ?? error));
+      return;
+    }
+    new PracticeScreen({
+      root,
+      session: started.session,
+      sync: workspace.sync,
+      variant: 'exam',
+      onResult: async (result) => {
+        await started.scheduler.recordAttempt(
+          { ...result, sessionId: started.sessionId, sessionKind: 'exam', examScope: scope },
+          { updateState: false },
+        );
+        workspace.sync?.requestSync();
+      },
+      onRetestWrong: (ids) => { void mountExam({ scope: 'words', wordIds: ids }); },
+      onNewPractice: () => { void showSetup(); },
+      loadReport: started.loadReport,
+      speedHistory: workspace.speedHistory,
+      onSpeedRecord: null,
+      buildRepairSpec: null,
+      onChangePractice: null,
+    }).mount();
+  };
+
+  const showExamSetup = async (message = '') => {
+    currentView = 'exam-setup';
+    await workspace.refresh();
+    new ExamSetupScreen({
+      root,
+      workspace,
+      onStart: (request) => { void mountExam(request); },
+      onBack: () => { void showSetup(); },
+    }).mount().then(() => {
+      if (message) {
+        const hint = root.querySelector('.sw-practice__hint');
+        if (hint) hint.textContent = message;
+      }
+    });
   };
 
   // 同步把远端改动落到本地后：只在设计页时重绘，避免打断正在做的题。
@@ -84,7 +139,9 @@ async function boot() {
   });
 
   // 保留练习设计页；默认按记忆周期自动勾选单元，由孩子点 Start。
-  await showSetup();
+  // `/?exam=1` 直接进考试设置。
+  if (params.get('exam') === '1') await showExamSetup();
+  else await showSetup();
 }
 
 function showContentBanner() {

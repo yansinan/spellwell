@@ -7,6 +7,7 @@
  * 不写 attempts / wordStates / graphemeStates。
  */
 
+import { collectAttemptStats, wordProgress } from '../core/mastery.js';
 import { toDayKey } from '../core/time.js';
 
 const SESSION_GAP_MS = 30 * 60 * 1000;
@@ -56,7 +57,7 @@ function formatDuration(ms) {
 }
 
 /**
- * 以 30 分钟间隔估算练习场次（attempts 没有 sessionId）。
+ * 场次归组：有 sessionId 就按 sessionId（考试必带），旧数据回退到 30 分钟间隔。
  * @param {Record<string, any>[]} attempts
  * @param {number} [gapMs]
  */
@@ -68,7 +69,13 @@ export function groupPracticeSessions(attempts, gapMs = SESSION_GAP_MS) {
   let current = null;
   for (const attempt of sorted) {
     const at = Number(attempt.timestamp);
-    if (!current || at - current.endedAt > gapMs) {
+    const sessionId = attempt.sessionId ? String(attempt.sessionId) : '';
+    // 两边都没有 sessionId（旧数据）才回退到时间间隔；只要有一边带 id，就必须一致。
+    const legacy = !sessionId && !current?.sessionId;
+    const breaks = !current || (legacy
+      ? at - current.endedAt > gapMs
+      : sessionId !== String(current.sessionId ?? ''));
+    if (breaks) {
       current = {
         startedAt: at,
         endedAt: at,
@@ -78,9 +85,12 @@ export function groupPracticeSessions(attempts, gapMs = SESSION_GAP_MS) {
         errors: {},
         wrongAttempts: [],
         wordIds: new Set(),
+        sessionId,
+        kind: 'practice',
       };
       sessions.push(current);
     }
+    if (attempt.sessionKind === 'exam') current.kind = 'exam';
     current.endedAt = at;
     current.total += 1;
     if (attempt.wordCorrect) current.correct += 1;
@@ -104,6 +114,8 @@ export function groupPracticeSessions(attempts, gapMs = SESSION_GAP_MS) {
     wordCount: session.wordIds.size,
     errors: session.errors,
     wrongAttempts: session.wrongAttempts,
+    sessionId: session.sessionId || null,
+    kind: session.kind,
   })).sort((a, b) => b.startedAt - a.startedAt);
 }
 
@@ -147,11 +159,21 @@ function buildFocusWords(attempts, wordsById, statesById) {
       if (type) entry.errors[type] = (entry.errors[type] ?? 0) + 1;
     }
   }
+  // 排序口径与考试一致：掌握度最低的先看，错次只作并列时的次序。
+  const stats = collectAttemptStats(attempts);
   return [...byWord.values()]
     .filter((entry) => entry.wrong > 0)
-    .sort((a, b) => b.wrong - a.wrong || b.lastAt - a.lastAt)
+    .map((entry) => ({
+      ...entry,
+      progress: wordProgress(
+        statesById.get(entry.wordId),
+        stats.byWord.get(entry.wordId),
+        stats.globalAccuracy,
+      ),
+    }))
+    .sort((a, b) => a.progress - b.progress || b.wrong - a.wrong || b.lastAt - a.lastAt)
     .slice(0, 8)
-    .map((entry) => {
+    .map(({ progress, ...entry }) => {
       const word = wordsById.get(entry.wordId);
       const state = statesById.get(entry.wordId);
       return {
@@ -301,9 +323,9 @@ export function renderHistoryAnalytics(data) {
         `).join('')}</ul>`
       : '<p class="sw-admin__muted">本轮没有错误。</p>';
     return `
-      <details class="sw-analytics__session">
+      <details class="sw-analytics__session" data-kind="${session.kind}">
         <summary>
-          <span>${escape(formatDateTime(session.startedAt))}</span>
+          <span class="sw-analytics__when">${session.kind === 'exam' ? '<span class="sw-analytics__kind">考试</span>' : ''}${escape(formatDateTime(session.startedAt))}</span>
           <span>${session.total} 题</span>
           <strong>${session.accuracy}%</strong>
           <span>${escape(formatDuration(session.durationMs))}</span>
@@ -333,7 +355,7 @@ export function renderHistoryAnalytics(data) {
       <div class="sw-admin__batch-head">
         <div>
           <h2>做题分析</h2>
-          <p class="sw-admin__muted">按做题时间估算场次（间隔超过 30 分钟视为新一轮），只读统计，不改变学习状态。</p>
+          <p class="sw-admin__muted">考试按场次归组，练习按时间间隔归组（超过 30 分钟视为新一轮），只读统计，不改变学习状态。</p>
         </div>
         <span class="sw-admin__badge is-ok">最近 ${data.daily.filter((day) => day.total > 0).length} 天有练习</span>
       </div>
@@ -361,7 +383,12 @@ export function renderHistoryAnalytics(data) {
 
       <div class="sw-admin__analytics-grid">
         <div>
-          <h3>历次练习</h3>
+          <h3>历次练习与考试</h3>
+          <div class="sw-analytics__filters">
+            <button type="button" class="sw-analytics__filter is-active" data-session-filter="all">全部</button>
+            <button type="button" class="sw-analytics__filter" data-session-filter="practice">练习</button>
+            <button type="button" class="sw-analytics__filter" data-session-filter="exam">考试</button>
+          </div>
           <div class="sw-analytics__sessions">${sessions}</div>
         </div>
         <div>

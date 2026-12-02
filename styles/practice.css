@@ -892,6 +892,98 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ── 考试设置（P13）──────────────────────────────── */
+.sw-exam-badge {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--sw-radius-pill);
+  background: var(--sw-primary-soft);
+  color: var(--sw-primary-deep);
+  font-family: var(--sw-font-en);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+.sw-exam__scopes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.sw-exam__scope {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 2px solid var(--sw-line);
+  border-radius: var(--sw-radius-card);
+  background: var(--sw-surface);
+  font-family: var(--sw-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sw-exam__scope strong {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--sw-ink);
+}
+
+.sw-exam__scope span {
+  font-size: 13px;
+  color: var(--sw-ink-soft);
+}
+
+.sw-exam__scope.is-selected {
+  border-color: var(--sw-primary);
+  background: var(--sw-primary-soft);
+}
+
+/* 单选语义不只靠颜色：选中项加一个对勾 */
+.sw-exam__scope.is-selected strong::before {
+  content: '✓ ';
+  color: var(--sw-primary-deep);
+}
+
+.sw-exam__back {
+  align-self: flex-start;
+  margin-top: -4px;
+  font-size: 13px;
+}
+
+.sw-exam__scope[disabled] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.sw-exam__units {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.sw-setup__unit.is-disabled {
+  opacity: 0.45;
+}
+
+.sw-setup__error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sw-ink-soft);
+}
+
+.sw-done__time {
+  margin: 2px 0 0;
+  font-family: var(--sw-font-en);
+  font-size: 14px;
+  color: var(--sw-ink-soft);
+}
+
 .sw-setup__stat span {
   display: block;
   margin-top: 2px;
@@ -1177,6 +1269,23 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* 考试错词：一行放"正确拼写 + 你写的"，不挤成一坨 */
+.sw-done__wrong-item {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.sw-done__wrong-item small {
+  font-family: var(--sw-font-body);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sw-ink-soft);
 }
 
 .sw-done__wrong-list li {

@@ -57,14 +57,14 @@ test('TRACEABILITY 覆盖 9 题型、9 错误类型与 7 存储方法', () => {
   assertMatch(traceability, /--phase=p0/);
 });
 
-test('ROADMAP 覆盖 P0—P13，P11 已完成、P13 为下一步（P12 顺延）', () => {
-  for (let index = 0; index <= 13; index += 1) {
+test('ROADMAP 覆盖 P0—P14，P13 已完成、P14 为下一步（P12 顺延）', () => {
+  for (let index = 0; index <= 14; index += 1) {
     assert(roadmap.includes(`P${index}`), `ROADMAP missing P${index}`);
   }
   assertMatch(roadmap, /P0\*\*.*✅ 完成/s);
   assertMatch(roadmap, /P1\*\*.*✅ 完成/s);
   assertMatch(roadmap, /P12\*\*[^\n]*⏸ 顺延/);
-  assertMatch(roadmap, /P13\*\*[^\n]*⏳ 下一步/);
+  assertMatch(roadmap, /P14\*\*[^\n]*⏳ 下一步/);
   assertMatch(roadmap, /node tests\/runTests\.js --phase=p0/);
 });
 
@@ -75,7 +75,7 @@ test('AGENTS 是执行入口：必读顺序、门禁命令、完成定义都在'
   assertMatch(agents, /node tests\/runTests\.js --phase=p12/);
   assertMatch(agents, /完成定义/);
   assertMatch(agents, /不新增依赖/);
-  assertMatch(agents, /P13 未 PASS 不进入 P12/);
+  assertMatch(agents, /P14 未 PASS 不进入 P12/);
 });
 
 test('ADR：偏离设计的裁决已入库，并被追溯矩阵引用', async () => {
