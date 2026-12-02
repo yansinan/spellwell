@@ -24,7 +24,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,11 +52,14 @@ if (!/^[A-Za-z0-9._-]+$/.test(release)) {
 }
 
 const base = `/en/${release}/`;
-const html = [
-  { path: 'index.html', mode: 'insert' },
-  { path: 'src/admin/index.html', mode: 'replace', from: '<base href="/src/admin/" />', to: `<base href="${base}src/admin/" />` },
-  { path: 'src/sync/setup.html', mode: 'replace', from: '<base href="/src/sync/" />', to: `<base href="${base}src/sync/" />` },
-];
+function listHtml(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) listHtml(full, out);
+    else if (entry.name.endsWith('.html')) out.push(full);
+  }
+  return out;
+}
 
 const work = mkdtempSync(join(tmpdir(), 'spellwell-deploy-'));
 const tarball = join(tmpdir(), `spellwell-${release}.tgz`);
@@ -73,19 +76,22 @@ try {
   // 1) 只部署已提交的内容，避免把工作区里的半成品带上线
   run(`git archive HEAD index.html main.js src styles migration | tar -x -C ${JSON.stringify(work)}`, 'git archive');
 
-  // 2) 注入版本化 base
-  for (const item of html) {
-    const file = join(work, item.path);
+  // 2) 注入版本化 base：
+  //    - 根 index.html 没有 base，插入 /en/<release>/
+  //    - 其他页面若写了绝对 base（/src/admin/ 之类）补上 /en/<release>/ 前缀
+  //    - 相对 base（./）和没有 base 的跳转页原样通过，路径自带版本前缀
+  for (const file of listHtml(work)) {
     let source = readFileSync(file, 'utf8');
-    if (item.mode === 'insert') {
-      if (source.includes('<base ')) throw new Error(`${item.path} 已有 base，脚本不再猜`);
+    if (file === join(work, 'index.html')) {
+      if (source.includes('<base ')) throw new Error('index.html 已有 base，脚本不再猜');
       source = source.replace(/<head>/i, `<head>\n    <base href="${base}" />`);
     } else {
-      if (!source.includes(item.from)) throw new Error(`${item.path} 找不到 ${item.from}`);
-      source = source.replace(item.from, item.to);
+      const match = source.match(/<base href="\/(?!en\/)([^"]*)" \/>/);
+      if (!match) continue;
+      source = source.replace(match[0], `<base href="${base}${match[1]}" />`);
     }
     writeFileSync(file, source);
-    console.log(`base → ${item.path}`);
+    console.log(`base → ${file.slice(work.length + 1)}`);
   }
 
   // 3) 打包
