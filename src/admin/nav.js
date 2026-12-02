@@ -33,5 +33,9 @@ export function adminNavMarkup(active, { fromRoot = false } = {}) {
     return `<a class="${cls}" href="${href}"${item.id === active ? ' aria-current="page"' : ''}>${item.label}</a>`;
   }).join('');
   const backHref = fromRoot ? BACK_ITEM.rootHref : BACK_ITEM.adminHref;
-  return `<nav class="sw-admin__nav" aria-label="后台导航">${links}<a class="sw-admin__nav-back" href="${backHref}">← ${BACK_ITEM.label}</a></nav>`;
+  // 页签单独一层可横向滚动；返回按钮永远贴在右边，手机上不会被挤到第二行。
+  return `<nav class="sw-admin__nav" aria-label="后台导航">
+      <div class="sw-admin__nav-tabs">${links}</div>
+      <a class="sw-admin__nav-back" href="${backHref}"><span class="sw-admin__nav-back-arrow" aria-hidden="true">←</span>${BACK_ITEM.label}</a>
+    </nav>`;
 }

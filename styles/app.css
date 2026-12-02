@@ -929,6 +929,11 @@ code {
   border-top: 0;
 }
 
+.sw-admin__field-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .sw-admin__field-text strong {
   display: block;
   font-size: 14px;
@@ -1315,9 +1320,25 @@ code {
 /* 后台顶栏：内容库 / 学习设置 / 做题分析 / 同步 */
 .sw-admin__nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
   margin: 0;
+}
+
+/* 页签层可横向滚动，返回按钮固定占位，窄屏不换行 */
+.sw-admin__nav-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sw-admin__nav-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 /* 页头里的返回链接（做题分析页） */
@@ -1334,7 +1355,9 @@ code {
 }
 
 .sw-admin__nav-link {
+  flex: none;
   padding: 6px 12px;
+  white-space: nowrap;
   border-radius: var(--sw-radius-pill);
   color: var(--sw-ink-soft);
   font-size: 13px;
@@ -1346,8 +1369,9 @@ code {
 }
 
 .sw-admin__nav-back {
-  margin-left: auto;
+  flex: none;
   padding: 6px 12px;
+  white-space: nowrap;
   border: 1px solid var(--sw-line);
   border-radius: var(--sw-radius-pill);
   color: var(--sw-ink-soft);
@@ -1358,6 +1382,53 @@ code {
 .sw-admin__nav-back:hover {
   background: var(--sw-surface-strong);
   color: var(--sw-ink);
+}
+
+/* 窄屏：页签收紧，尽量一行放得下；返回按钮始终在右侧 */
+@media (max-width: 430px) {
+  .sw-admin__nav {
+    gap: 6px;
+  }
+
+  .sw-admin__nav-tabs {
+    gap: 2px;
+  }
+
+  .sw-admin__nav-link {
+    padding: 6px 9px;
+    font-size: 12.5px;
+  }
+
+  .sw-admin__nav-back {
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 380px) {
+  .sw-admin__nav-back .sw-admin__nav-back-arrow {
+    display: none;
+  }
+}
+
+/* 窄屏：字段改成上下两行，说明文字不再被控件挤成竖条 */
+@media (max-width: 560px) {
+  .sw-admin__field {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .sw-admin__field-control {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .sw-admin__field-control input[type="number"],
+  .sw-admin__field-control select {
+    width: 100%;
+    max-width: 220px;
+  }
 }
 
 .sw-admin__nav-link.is-active {
