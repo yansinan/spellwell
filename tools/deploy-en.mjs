@@ -93,6 +93,8 @@ try {
       if (!match) continue;
       source = source.replace(match[0], `<base href="${base}${match[1]}" />`);
     }
+    // 给样式表引用加版本参数：同一个文件路径换新版号也不会命中旧缓存。
+    source = source.replace(/(href=\"[^\"]+\.css)\"/g, `$1?v=${release}\"`);
     writeFileSync(file, source);
     console.log(`base → ${file.slice(work.length + 1)}`);
   }
