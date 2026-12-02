@@ -74,7 +74,10 @@ function run(command, label) {
 
 try {
   // 1) 只部署已提交的内容，避免把工作区里的半成品带上线
-  run(`git archive HEAD index.html main.js src styles migration | tar -x -C ${JSON.stringify(work)}`, 'git archive');
+  run(
+    `git archive HEAD index.html analytics.html main.js src styles migration | tar -x -C ${JSON.stringify(work)}`,
+    'git archive',
+  );
 
   // 2) 注入版本化 base：
   //    - 根 index.html 没有 base，插入 /en/<release>/
