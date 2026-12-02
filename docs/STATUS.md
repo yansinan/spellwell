@@ -99,11 +99,21 @@ online 事件 · 页面隐藏/关闭 flush · 后台写入后主动同步
 
 ## 5. 部署
 
+本机预览（helix 容器，bind mount 只读）：
+
 ```bash
 sudo docker compose up -d      # 容器 spellwell，源码 bind mount 只读
 ```
 
-改代码后刷新页面即生效；改了 `docker-compose.yml` 需要重建容器。
+英语站上线到 dewfor（`wx.z-core.cn/en/`）：
+
+```bash
+node tools/deploy-en.mjs --release r13-3   # 每次发版必须换 release
+```
+
+脚本从 HEAD 打包（不带工作区未提交改动），给 `index.html`、后台、同步设置页注入
+`<base href="/en/<release>/">`；nginx 侧 `/en/rNN/*` 前缀重写回 `/en/*` 并设 30 天缓存，
+旧客户端因此换到新模块 URL，不再受旧缓存影响（ADR-0050）。
 
 ## 6. 关键文档
 

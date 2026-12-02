@@ -97,8 +97,12 @@ try {
 
   // 4) 上传并解包
   run(`scp -o BatchMode=yes ${JSON.stringify(tarball)} ${host}:/tmp/`, 'scp');
+  // --no-overwrite-dir：归档里的 "./" 会带上 mktemp 的 0700，
+  // 不保留原目录权限的话 nginx worker 会进不去（403/500）。
   run(
-    `ssh -o BatchMode=yes ${host} 'tar -xzf /tmp/${`spellwell-${release}.tgz`} -C ${remoteDir} && rm -f /tmp/${`spellwell-${release}.tgz`}'`,
+    `ssh -o BatchMode=yes ${host} 'tar --no-overwrite-dir -xzf /tmp/${`spellwell-${release}.tgz`} -C ${remoteDir}`
+      + ` && chmod 755 ${remoteDir}`
+      + ` && rm -f /tmp/${`spellwell-${release}.tgz`}'`,
     'ssh extract',
   );
 
