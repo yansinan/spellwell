@@ -152,6 +152,7 @@
 | R-ADMIN-HISTORY-02 | 练习场次展开错误详情 | `HistoryAnalytics` | `tests/p12/historyAnalytics.test.js` + 后台浏览器 | P12 | ✅ |
 | R-P5-04 | T-MATCH 必须选全并明确提示 | `TMatch.js` + `PracticeScreen` | `tests/p5/match.test.js` + 浏览器 | P5 | ✅ |
 | R-UI-04 | 全键盘操作/焦点恢复 | `PracticeScreen.js` + CSS | 浏览器键盘实测 | P12 | ✅ |
+| R-UI-06 | 设置页「本次练习」数字 = 真实队列，模式/单元变化即时刷新 | `src/ui/PracticeSetupScreen.js` + `src/ui/bootstrap.js`（`previewPractice`） | `tests/p13/setupPreview.test.js` + 浏览器实测 | P13 | ✅ |
 | R-UI-05 | 方向键在焦点丢失/无答案控件时仍可移动 | `focusNavigation` + `PracticeScreen` | `tests/p12/focusNavigation.test.js` + 浏览器 | P12 | ✅ |
 | R-SCHED-06 | 到期词不足时按“最久未练且今天没练过”补足题量（可跨已学单元） | `Scheduler.buildDailyQueue` + ADR-0044/0046 | `tests/p12/repairAndPadding.test.js` + `queueComposition.test.js` | P12 | ✅ |
 | R-SCHED-07 | 新词数量按复习缺口与正确率增补（缺口≥8 按挑战上限；否则 0..模式上限；首次按目标题量） | `practiceLimits` + `Scheduler` + ADR-0046 | `tests/p12/queueComposition.test.js` | P12 | ✅ |

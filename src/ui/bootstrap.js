@@ -214,9 +214,11 @@ export async function createPracticeWorkspace() {
   // 本机没有 device token 时，start() 里会重试探测 cookie 会话。
   sync.start();
 
-  const startPractice = async ({ units = null, mode = null } = {}) => {
-    // 下一轮练习开始前重新读内容；当前会话不会因为后台编辑而重建。
-    snapshot = await readContent(adapter);
+  /**
+   * 按「单元 + 模式」构建真实队列。
+   * 开始练习与设置页预览共用这一份逻辑，预览上的数字就是真正开始的题。
+   */
+  const buildQueueFor = async ({ units = null, mode = null } = {}) => {
     const selectedUnits = Array.isArray(units) && units.length > 0 ? new Set(units.map(String)) : null;
     const words = snapshot.activeWords.filter(
       (word) => !selectedUnits || selectedUnits.has(String(word.unitId ?? `level-${word.level ?? 1}`)),
@@ -250,6 +252,13 @@ export async function createPracticeWorkspace() {
       mode: selectedMode,
       newWordLimit: newWordsPerPractice(selectedMode, snapshot.settings),
     });
+    return { specs, scheduler, sessionSeed, bundles, attemptRepository, stateRepository };
+  };
+
+  const startPractice = async ({ units = null, mode = null } = {}) => {
+    // 下一轮练习开始前重新读内容；当前会话不会因为后台编辑而重建。
+    snapshot = await readContent(adapter);
+    const { specs, scheduler, sessionSeed, bundles, attemptRepository, stateRepository } = await buildQueueFor({ units, mode });
     const session = new PracticeSession({
       bundles,
       distractorPool: snapshot.graphemes.map((item) => ({ id: item.id, text: item.text })),
@@ -383,6 +392,32 @@ export async function createPracticeWorkspace() {
     };
   }
 
+  /**
+   * 设置页预览：返回这一轮真实的题目构成。
+   * 和 startPractice 共用 buildQueueFor，所以预览数字就是开始后的题数。
+   */
+  const previewPractice = async ({ units = null, mode = null } = {}) => {
+    // 一个单元都没选：这一轮不会开始，预览按 0 显示。
+    if (Array.isArray(units) && units.length === 0) {
+      return { review: 0, new: 0, practice: 0, total: 0 };
+    }
+    try {
+      const { specs } = await buildQueueFor({ units, mode });
+      const counts = { review: 0, new: 0, practice: 0, total: specs.length };
+      for (const spec of specs) {
+        // plan.reason 取值见 Scheduler：#resolvedReason
+        // ('new-word' / 'due-review' / 'due-error:*' / 'probe' / 'filler' / 'padding')
+        const reason = String(spec?.params?.plan?.reason ?? '');
+        if (reason === 'new-word') counts.new += 1;
+        else if (reason === 'due-review' || reason === 'probe' || reason.startsWith('due-error')) counts.review += 1;
+        else counts.practice += 1;
+      }
+      return counts;
+    } catch {
+      return { review: 0, new: 0, practice: 0, total: 0 };
+    }
+  };
+
   return {
     adapter,
     storage,
@@ -391,11 +426,12 @@ export async function createPracticeWorkspace() {
     get textbook() { return snapshot.activeTextbook; },
     get units() { return snapshot.units; },
     get terms() { return snapshot.terms; },
-    autoSelection(target = snapshot.settings.questionsPerPractice) {
+    autoSelection(target = snapshot.settings.questionsPerPractice, mode = snapshot.settings.defaultMode) {
       return selectAutoUnits(snapshot.units, target, {
-        newWordLimit: newWordsPerPractice(snapshot.settings.defaultMode, snapshot.settings),
+        newWordLimit: newWordsPerPractice(mode, snapshot.settings),
       });
     },
+    previewPractice,
     get settings() { return snapshot.settings; },
     get speedHistory() { return snapshot.speedHistory; },
     sync,

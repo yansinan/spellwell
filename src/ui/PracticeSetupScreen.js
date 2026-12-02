@@ -30,8 +30,9 @@ export class PracticeSetupScreen {
     this.workspace = workspace;
     this.onStart = onStart;
     this.onExam = typeof onExam === 'function' ? onExam : null;
+    this.mode = workspace.settings.defaultMode;
     const progress = visibleUnitProgress(workspace.units);
-    const auto = workspace.autoSelection(workspace.settings.questionsPerPractice);
+    const auto = workspace.autoSelection(workspace.settings.questionsPerPractice, this.mode);
     this.auto = auto;
     this.reviewUnitIds = new Set(
       workspace.units
@@ -49,8 +50,10 @@ export class PracticeSetupScreen {
         ? auto.selected.map((unit) => unit.id)
         : progress.nextNews.map((unit) => unit.id),
     );
+    if (auto.nextNew) this.selectedUnits.add(auto.nextNew.id);
     for (const unitId of this.reviewUnitIds) this.selectedUnits.add(unitId);
-    this.mode = workspace.settings.defaultMode;
+    this.preview = null;
+    this.previewToken = 0;
     this.loading = false;
     const currentTermIds = workspace.terms
       .filter((term) => term.units.some((unit) => progress.nextNews.some((next) => next.id === unit.id)))
@@ -62,17 +65,40 @@ export class PracticeSetupScreen {
   }
 
   /**
-   * 本轮预计题量：到期词 + 新词 + 可补足的已学词。
-   * 补足会跨单元借词，所以不能只用所选单元的词数估算。
-   * @returns {number}
+   * 用自动选择结果重置选中单元（复习单元永远在内）。
+   * 只要这一轮会给新词，就带上下一个新单元：
+   * selectAutoUnits 按缺口估算，实际队列还会按正确率打折，两边容易差一个单元。
    */
-  #expectedQuestions() {
-    const auto = this.auto;
-    if (!auto) return 0;
-    const learned = this.workspace.units
-      .filter((unit) => (unit.practiced ?? 0) > 0 && !unit.mastered)
-      .reduce((sum, unit) => sum + Number(unit.count ?? 0), 0);
-    return Number(auto.dueWords ?? 0) + Number(auto.newSlots ?? 0) + learned;
+  #applyAutoSelection() {
+    const next = new Set(this.auto.selected.map((unit) => unit.id));
+    if (this.auto.nextNew && Number(this.auto.newSlots ?? 0) > 0) next.add(this.auto.nextNew.id);
+    for (const unitId of this.reviewUnitIds) next.add(unitId);
+    this.selectedUnits = next;
+  }
+
+  /** 重新拉一次真实队列构成，只改数字，不重建 DOM。 */
+  async #refreshPreview() {
+    const token = (this.previewToken += 1);
+    const preview = await this.workspace.previewPractice?.({
+      units: [...this.selectedUnits],
+      mode: this.mode,
+    });
+    if (!preview || token !== this.previewToken) return;
+    this.preview = preview;
+    this.#paintPlan(preview);
+  }
+
+  #paintPlan(preview) {
+    const total = this.root.querySelector('[data-plan-total]');
+    if (total) total.textContent = `${preview.total} 题`;
+    const cells = { review: preview.review, new: preview.new, practice: preview.practice };
+    for (const [key, value] of Object.entries(cells)) {
+      const cell = this.root.querySelector(`[data-stat="${key}"]`);
+      if (!cell) continue;
+      cell.dataset.empty = String(value === 0);
+      const num = cell.querySelector('[data-stat-value]');
+      if (num) num.textContent = String(value);
+    }
   }
 
   mount() {
@@ -85,15 +111,14 @@ export class PracticeSetupScreen {
       .map((term) => ({ ...term, units: term.units.filter((unit) => visibleIds.has(unit.id)) }))
       .filter((term) => term.units.length > 0);
     const units = this.visibleUnits;
-    const available = units
-      .filter((unit) => this.selectedUnits.has(unit.id))
-      .reduce((sum, unit) => sum + unit.count, 0);
-    const questions = Math.min(this.workspace.settings.questionsPerPractice, Math.max(available, this.#expectedQuestions()));
+    // 计划数字来自真实队列（previewPractice），首次渲染时先显示占位再填。
+    const preview = this.preview;
     const simpleCap = newWordsPerPractice('review', this.workspace.settings);
     const effortCap = newWordsPerPractice('effort', this.workspace.settings);
-    const reviewQuestions = Math.min(questions, Number(this.auto?.dueWords ?? 0));
-    const newQuestions = Math.min(questions - reviewQuestions, Number(this.auto?.newSlots ?? 0));
-    const practiceQuestions = Math.max(0, questions - reviewQuestions - newQuestions);
+    const totalQuestions = preview ? preview.total : null;
+    const reviewQuestions = preview ? preview.review : 0;
+    const newQuestions = preview ? preview.new : 0;
+    const practiceQuestions = preview ? preview.practice : 0;
     this.root.innerHTML = `
       <div class="sw-practice sw-setup">
         <header class="sw-practice__header">
@@ -109,12 +134,12 @@ export class PracticeSetupScreen {
           <section class="sw-setup__plan" aria-label="本次练习">
             <div class="sw-setup__plan-head">
               <span>本次练习</span>
-              <strong>${questions} 题</strong>
+              <strong data-plan-total>${totalQuestions === null ? '—' : `${totalQuestions} 题`}</strong>
             </div>
             <div class="sw-setup__plan-stats">
-              <div class="sw-setup__stat" data-stat="review" data-empty="${reviewQuestions === 0}"><strong>${reviewQuestions}</strong><span>复习</span></div>
-              <div class="sw-setup__stat" data-stat="new" data-empty="${newQuestions === 0}"><strong>${newQuestions}</strong><span>新词</span></div>
-              <div class="sw-setup__stat" data-stat="practice" data-empty="${practiceQuestions === 0}"><strong>${practiceQuestions}</strong><span>巩固</span></div>
+              <div class="sw-setup__stat" data-stat="review" data-empty="${reviewQuestions === 0}"><strong data-stat-value="review">${reviewQuestions}</strong><span>复习</span></div>
+              <div class="sw-setup__stat" data-stat="new" data-empty="${newQuestions === 0}"><strong data-stat-value="new">${newQuestions}</strong><span>新词</span></div>
+              <div class="sw-setup__stat" data-stat="practice" data-empty="${practiceQuestions === 0}"><strong data-stat-value="practice">${practiceQuestions}</strong><span>巩固</span></div>
             </div>
           </section>
 
@@ -174,12 +199,12 @@ export class PracticeSetupScreen {
               <button type="button" class="sw-setup__mode ${this.mode === 'review' ? 'is-selected' : ''}"
                 data-setup-mode="review" title="日常最多 ${simpleCap} 个新词；第一次练新单元时按题量出题">
                 <strong>简单</strong>
-                <span>少推新词</span>
+                <span>少推新词 · 最多 ${simpleCap} 个</span>
               </button>
               <button type="button" class="sw-setup__mode ${this.mode === 'effort' ? 'is-selected' : ''}"
                 data-setup-mode="effort" title="日常最多 ${effortCap} 个新词；第一次练新单元时按题量出题">
                 <strong>挑战</strong>
-                <span>多推新词</span>
+                <span>多推新词 · 最多 ${effortCap} 个</span>
               </button>
             </div>
           </section>
@@ -235,10 +260,17 @@ export class PracticeSetupScreen {
     }
     for (const button of this.root.querySelectorAll('[data-setup-mode]')) {
       button.addEventListener('click', () => {
-        this.mode = button.dataset.setupMode;
+        const nextMode = button.dataset.setupMode;
+        if (nextMode === this.mode) return;
+        this.mode = nextMode;
+        // 模式变了：新词预算跟着变，自动带入的单元和计划数字一起重算。
+        this.auto = this.workspace.autoSelection(this.workspace.settings.questionsPerPractice, nextMode);
+        this.preview = null;
+        this.#applyAutoSelection();
         this.render();
       });
     }
+    void this.#refreshPreview();
     this.root.querySelector('[data-setup-exam]')?.addEventListener('click', () => this.onExam?.());
     this.root.querySelector('[data-setup-start]')?.addEventListener('click', async () => {
       if (this.loading || this.selectedUnits.size === 0) return;
