@@ -334,6 +334,8 @@ export class PracticeScreen {
           ${syncBadgeMarkup(this.#sync?.status ?? null)}
           <span class="sw-timer" data-role="timer" aria-label="Elapsed time">0:00</span>
           <span class="sw-progress" aria-label="Progress">${progress}</span>
+        </div>
+        <div class="sw-practice__actions">
           ${this.#onChangePractice ? '<button type="button" class="sw-sound" data-action="units" aria-label="Change units">Units</button>' : ''}
           ${showStats ? '<button type="button" class="sw-sound" data-action="progress" aria-label="Progress report">Stats</button>' : ''}
           <button type="button" class="sw-sound" data-action="sound" aria-pressed="${muted}" aria-label="Sound effects">${muted ? 'Muted' : 'Sound'}</button>

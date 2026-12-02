@@ -14,8 +14,9 @@
 .sw-practice__header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 12px;
 }
 
 .sw-brand {
@@ -29,31 +30,27 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-left: auto;
 }
 
+/* 操作按钮单独成组：手机上整组换到第二行，避免挤出屏幕。 */
+.sw-practice__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 同步状态只有图标：状态指示，不是按钮，所以不加边框。 */
 .sw-sync {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: var(--sw-radius-pill);
-  border: 1px solid var(--sw-line);
-  background: var(--sw-surface);
-  color: var(--sw-ink-faint);
-  font-family: var(--sw-font-en);
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.sw-sync::before {
-  content: '';
-  width: 7px;
-  height: 7px;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
   border-radius: 50%;
-  background: currentColor;
-  opacity: 0.55;
+  background: transparent;
+  color: var(--sw-ink-soft);
 }
 
 .sw-sync[data-state='synced'] {
@@ -68,27 +65,63 @@
   border-color: transparent;
 }
 
-.sw-sync__at {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.75;
+.sw-sync[data-state='offline'] {
+  color: var(--sw-ink-soft);
+  background: var(--sw-line);
 }
 
-.sw-sync[data-state='syncing']::before {
-  animation: sw-sync-pulse 1s ease-in-out infinite;
+.sw-sync[data-state='unconfigured'] {
+  color: var(--sw-ink-faint);
 }
 
-@keyframes sw-sync-pulse {
-  50% { opacity: 0.15; }
+.sw-sync[data-state='syncing'] svg {
+  animation: sw-sync-spin var(--sw-motion-soft, 900ms) linear infinite;
+}
+
+.sw-sync__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes sw-sync-spin {
+  to { transform: rotate(360deg); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sw-sync[data-state='syncing']::before { animation: none; }
+  .sw-sync[data-state='syncing'] svg { animation: none; }
 }
 
-/* 窄屏优先保证 Units/Stats/Sound 三个按钮，同步状态只留状态词。 */
-@media (max-width: 560px) {
-  .sw-sync__at { display: none; }
-  .sw-sync { font-size: 11px; padding: 0 8px; }
+/* 手机：品牌 + 状态/计时/进度一行，操作按钮整组换行到右侧。
+   360px 宽度下 6 个元素挤一行会溢出到屏幕外（Sound 点不到）。 */
+@media (max-width: 620px) {
+  .sw-practice__header {
+    row-gap: 8px;
+  }
+
+  /* 第二行铺满：三个操作等宽，既不留大片空白，也把点按区域做大。 */
+  .sw-practice__actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .sw-practice__actions > .sw-sound {
+    width: 100%;
+    justify-content: center;
+    height: 34px;
+  }
+
+  .sw-practice__tools {
+    gap: 6px;
+  }
 }
 
 .sw-sound {
