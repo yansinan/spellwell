@@ -314,7 +314,7 @@ export async function mountAdmin(root) {
               ${TEXTBOOKS.map((book) => `<option value="${escape(book.id)}" ${activeTextbook === book.id ? 'selected' : ''}>${escape(book.label)}</option>`).join('')}
             </select>
           </label>
-          <a class="sw-text-button" href="/admin/settings.html">练习设置</a>
+          <a class="sw-text-button" href="/admin/settings.html">学习设置</a>
           <a class="sw-text-button" href="/migration/index.html">本机数据迁移</a>
           <span class="sw-admin__badge ${report.valid ? 'is-ok' : 'is-bad'}">${report.valid ? 'V1—V9 通过' : `${report.errors.length} 个问题`}</span>
         </div>

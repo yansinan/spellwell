@@ -14,11 +14,13 @@ export const MAX_PRACTICE_QUESTIONS = 30;
 export const DEFAULT_PRACTICE_SETTINGS = Object.freeze({
   questionsPerPractice: 20,
   defaultMode: 'review',
+  // 练习满 3 天自动进考试；后台可关掉，改成只能手动进入。
+  examCadenceEnabled: true,
 });
 
 /**
  * @param {unknown} value
- * @returns {{questionsPerPractice: number, defaultMode: 'review'|'effort'}}
+ * @returns {{questionsPerPractice: number, defaultMode: 'review'|'effort', examCadenceEnabled: boolean}}
  */
 export function normalizePracticeSettings(value) {
   const input = value && typeof value === 'object' ? value : {};
@@ -35,7 +37,9 @@ export function normalizePracticeSettings(value) {
   if (defaultMode !== 'review' && defaultMode !== 'effort') {
     throw new ContractError('PRACTICE_SETTINGS_INVALID', 'defaultMode must be review or effort');
   }
-  return { questionsPerPractice, defaultMode };
+  // 只有显式 false 才关闭；老数据没有这个字段时默认开启。
+  const examCadenceEnabled = input.examCadenceEnabled !== false;
+  return { questionsPerPractice, defaultMode, examCadenceEnabled };
 }
 
 /**
@@ -49,7 +53,7 @@ export async function readPracticeSettings(adapter) {
 
 /**
  * @param {import('./StorageAdapter.js').StorageAdapter} adapter
- * @param {{questionsPerPractice: number, defaultMode: 'review'|'effort'}} settings
+ * @param {{questionsPerPractice: number, defaultMode: 'review'|'effort', examCadenceEnabled?: boolean}} settings
  */
 export async function savePracticeSettings(adapter, settings) {
   const normalized = normalizePracticeSettings(settings);

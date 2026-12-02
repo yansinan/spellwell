@@ -7,6 +7,7 @@
  */
 
 import { examCadence, lastExamAt, practiceDaysSince } from '../../src/core/examCadence.js';
+import { normalizePracticeSettings } from '../../src/storage/practiceSettings.js';
 import { canAddUnit } from '../../src/ui/ExamSetupScreen.js';
 import { assertEqual, test } from '../harness.js';
 
@@ -55,4 +56,12 @@ test('考试选单元：第一个不限量，之后累计不超过 50', () => {
   assertEqual(canAddUnit({ selectedWords: 40, selectedCount: 1, unitWords: 10 }), true);
   assertEqual(canAddUnit({ selectedWords: 40, selectedCount: 1, unitWords: 20 }), false);
   assertEqual(canAddUnit({ selectedWords: 50, selectedCount: 1, unitWords: 1 }), false);
+});
+
+test('后台开关：自动考试默认开启，显式 false 才关闭', () => {
+  assertEqual(normalizePracticeSettings({}).examCadenceEnabled, true);
+  assertEqual(normalizePracticeSettings({ examCadenceEnabled: false }).examCadenceEnabled, false);
+  assertEqual(normalizePracticeSettings({ examCadenceEnabled: true }).examCadenceEnabled, true);
+  // 老数据没有字段 → 视为开启
+  assertEqual(normalizePracticeSettings({ questionsPerPractice: 12, defaultMode: 'review' }).examCadenceEnabled, true);
 });

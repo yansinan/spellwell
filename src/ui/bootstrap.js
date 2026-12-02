@@ -338,7 +338,12 @@ export async function createPracticeWorkspace() {
 
   const examStatus = async (now = Date.now()) => {
     const [attempts, meta] = await Promise.all([adapter.query('attempts', {}), readExamMeta()]);
-    return examCadence({ attempts, now, ...meta });
+    const status = examCadence({ attempts, now, ...meta });
+    // 后台可以关掉自动考试：关掉后只保留手动入口。
+    if (snapshot.settings.examCadenceEnabled === false) {
+      return { ...status, enabled: false, due: false, canSkip: false, forced: false };
+    }
+    return { ...status, enabled: true };
   };
 
   const skipExamToday = async (now = Date.now()) => {
