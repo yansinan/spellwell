@@ -47,6 +47,20 @@ function withTimeout(fetchImpl, timeoutMs) {
   };
 }
 
+/**
+ * 读和写用不同的超时。
+ * 一次 PUT 是整库快照（约 0.7 MB），手机上 2.5 秒传不完，
+ * 结果就是 nginx 日志里的 499（客户端先断开）——同步永远失败。
+ */
+function withMethodTimeouts(fetchImpl, readTimeoutMs, writeTimeoutMs) {
+  const read = withTimeout(fetchImpl, readTimeoutMs);
+  const write = withTimeout(fetchImpl, writeTimeoutMs);
+  return (url, options = {}) => {
+    const method = String(options.method ?? 'GET').toUpperCase();
+    return method === 'GET' || method === 'HEAD' ? read(url, options) : write(url, options);
+  };
+}
+
 export class SyncManager {
   /**
    * @param {{
@@ -55,16 +69,17 @@ export class SyncManager {
    *   baseUrl?: string,
    *   fetchImpl?: typeof fetch,
    *   timeoutMs?: number,
+   *   uploadTimeoutMs?: number,
    *   onChange?: ((status: {state: string, lastSyncAt: number|null, error: string|null}) => void)|null,
    *   onApplied?: ((result: {state: string, revision: number|null, changed?: boolean}) => void)|null
    * }} input
    */
-  constructor({ adapter, storage = null, baseUrl = null, fetchImpl = globalThis.fetch, timeoutMs = 8000, onChange = null, onApplied = null }) {
+  constructor({ adapter, storage = null, baseUrl = null, fetchImpl = globalThis.fetch, timeoutMs = 8000, uploadTimeoutMs = 30000, onChange = null, onApplied = null }) {
     if (!adapter) throw new TypeError('SyncManager needs a StorageAdapter');
     this.adapter = adapter;
     this.storage = safeStorage(storage);
     this.baseUrl = baseUrl ?? this.storage?.getItem(SYNC_STORAGE_KEYS.BASE_URL) ?? DEFAULT_BASE_URL;
-    this.fetchImpl = withTimeout(fetchImpl, timeoutMs);
+    this.fetchImpl = withMethodTimeouts(fetchImpl, timeoutMs, uploadTimeoutMs);
     this.onChange = onChange;
     this.onApplied = onApplied;
     this.syncing = false;

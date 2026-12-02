@@ -117,6 +117,37 @@ test('SyncManager：远端没变化且无待推改动时不再整库推送', asy
   assertEqual(pushes, 2);
 });
 
+test('SyncManager：上传超时与读取超时分开，慢上传不会被中断', async () => {
+  const adapter = new MemoryAdapter();
+  await adapter.init();
+  await adapter.put('words', { id: 'w.a', text: 'a' });
+  const storage = storageWithToken();
+
+  // 模拟真实网络：PUT 需要 120ms，GET 很快；fetch 尊重 AbortSignal。
+  const fetchImpl = (url, options = {}) => new Promise((resolve, reject) => {
+    options.signal?.addEventListener('abort', () => {
+      reject(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    });
+    if (url.endsWith('/v1/snapshots') && (!options.method || options.method === 'GET')) {
+      resolve(response(404, { error: 'not_found' }));
+      return;
+    }
+    if (url.endsWith('/v1/snapshots') && options.method === 'PUT') {
+      setTimeout(() => resolve(response(201, { revision: 1 })), 120);
+      return;
+    }
+    reject(new Error(`unexpected ${url}`));
+  });
+
+  // 读超时 50ms 远小于上传耗时：旧实现会把这次上传 abort 掉（线上表现为 499）。
+  const slowRead = new SyncManager({ adapter, storage, fetchImpl, timeoutMs: 50, uploadTimeoutMs: 2000 });
+  assertEqual((await slowRead.syncOnce()).state, 'synced');
+
+  // 上传超时也给得很短时，才应该判离线。
+  const tightUpload = new SyncManager({ adapter, storage, fetchImpl, timeoutMs: 50, uploadTimeoutMs: 30 });
+  assertEqual((await tightUpload.syncOnce()).state, 'offline');
+});
+
 test('SyncManager：首次绑定以远端为准，成功后清除标记', async () => {
   const adapter = new MemoryAdapter();
   await adapter.init();

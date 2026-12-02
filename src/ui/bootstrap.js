@@ -197,7 +197,8 @@ export async function createPracticeWorkspace() {
   };
   const sync = new SyncManager({
     adapter,
-    timeoutMs: 2500,
+    timeoutMs: 4000,
+    uploadTimeoutMs: 30000,
     onChange: (status) => updateSyncBadges(status),
     onApplied: (result) => {
       // 先刷新内存快照，再通知页面：屏幕需要重新读一遍才能看到新进度。
