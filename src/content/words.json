@@ -10,12 +10,12 @@
           "graphemeId": "g.h"
         },
         {
-          "text": "el",
-          "graphemeId": "g.el"
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
-          "text": "l",
-          "graphemeId": "g.l"
+          "text": "ll",
+          "graphemeId": "g.ll"
         },
         {
           "text": "o",
@@ -479,12 +479,12 @@
           "graphemeId": "g.b"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
         },
         {
-          "text": "l",
-          "graphemeId": "g.l"
+          "text": "ll",
+          "graphemeId": "g.ll"
         },
         {
           "text": "oo",
@@ -1944,8 +1944,12 @@
           "graphemeId": "g.o"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "th",
@@ -2839,12 +2843,12 @@
           "graphemeId": "g.i"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "er",
+          "graphemeId": "g.er"
         }
       ],
       "grade": 1,
@@ -3207,8 +3211,12 @@
       "text": "ear",
       "units": [
         {
-          "text": "ear",
-          "graphemeId": "g.ear"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "ar",
+          "graphemeId": "g.ar"
         }
       ],
       "grade": 1,
@@ -4011,8 +4019,12 @@
       "text": "leg",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "g",
@@ -4592,12 +4604,8 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "s",
-          "graphemeId": "g.s"
-        },
-        {
-          "text": "k",
-          "graphemeId": "g.k"
+          "text": "sk",
+          "graphemeId": "g.sk"
         },
         {
           "text": "e",
@@ -5775,8 +5783,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "r",
@@ -5849,8 +5861,12 @@
           "graphemeId": "g.u"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "r",
@@ -6798,12 +6814,12 @@
           "graphemeId": "g.w"
         },
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "y",
@@ -6998,12 +7014,8 @@
           "graphemeId": "g.spr"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         }
       ],
       "grade": 2,
@@ -8334,8 +8346,12 @@
       "text": "our",
       "units": [
         {
-          "text": "our",
-          "graphemeId": "g.our"
+          "text": "o",
+          "graphemeId": "g.o"
+        },
+        {
+          "text": "ur",
+          "graphemeId": "g.ur"
         }
       ],
       "grade": 2,
@@ -8819,8 +8835,12 @@
           "graphemeId": "g.e"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "l",
@@ -8893,12 +8913,12 @@
       "text": "all",
       "units": [
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
         },
         {
-          "text": "l",
-          "graphemeId": "g.l"
+          "text": "ll",
+          "graphemeId": "g.ll"
         }
       ],
       "grade": 2,
@@ -9286,12 +9306,8 @@
           "graphemeId": "g.s"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         }
       ],
       "grade": 2,
@@ -9791,12 +9807,12 @@
           "graphemeId": "g.s"
         },
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "y",
@@ -9898,8 +9914,12 @@
       "text": "let",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -9927,8 +9947,16 @@
       "text": "are",
       "units": [
         {
-          "text": "are",
-          "graphemeId": "g.are"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         }
       ],
       "grade": 3,
@@ -10207,12 +10235,12 @@
           "graphemeId": "g.u"
         },
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "er",
+          "graphemeId": "g.er"
         }
       ],
       "grade": 3,
@@ -10518,12 +10546,12 @@
           "graphemeId": "g.c"
         },
         {
-          "text": "ar",
-          "graphemeId": "g.ar"
+          "text": "a",
+          "graphemeId": "g.a"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "o",
@@ -11227,12 +11255,12 @@
       "text": "learn",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
-          "text": "ar",
-          "graphemeId": "g.ar"
+          "text": "ear",
+          "graphemeId": "g.ear"
         },
         {
           "text": "n",
@@ -11709,8 +11737,12 @@
       "text": "get",
       "units": [
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -11771,8 +11803,12 @@
       "text": "or",
       "units": [
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
         }
       ],
       "grade": 3,
@@ -12047,8 +12083,12 @@
           "graphemeId": "g.e"
         },
         {
-          "text": "dr",
-          "graphemeId": "g.dr"
+          "text": "d",
+          "graphemeId": "g.d"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
         },
         {
           "text": "oo",
@@ -12349,8 +12389,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "thr",
-          "graphemeId": "g.thr"
+          "text": "th",
+          "graphemeId": "g.th"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
         },
         {
           "text": "oo",
@@ -13330,8 +13374,12 @@
           "graphemeId": "g.t"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "e",
@@ -13562,8 +13610,12 @@
       "text": "sure",
       "units": [
         {
-          "text": "sure",
-          "graphemeId": "g.sure"
+          "text": "s",
+          "graphemeId": "g.s"
+        },
+        {
+          "text": "ure",
+          "graphemeId": "g.ure"
         }
       ],
       "grade": 3,
@@ -13669,12 +13721,8 @@
           "graphemeId": "g.th"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         }
       ],
       "grade": 3,
@@ -14511,8 +14559,12 @@
       "text": "lemon",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "m",
@@ -14699,12 +14751,12 @@
           "graphemeId": "g.ur"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "er",
+          "graphemeId": "g.er"
         }
       ],
       "grade": 3,
@@ -14922,12 +14974,12 @@
           "graphemeId": "g.v"
         },
         {
-          "text": "el",
-          "graphemeId": "g.el"
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
-          "text": "y",
-          "graphemeId": "g.y"
+          "text": "ly",
+          "graphemeId": "g.ly"
         }
       ],
       "grade": 3,
@@ -15043,12 +15095,12 @@
       "text": "leaf",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
-          "text": "a",
-          "graphemeId": "g.a"
+          "text": "ea",
+          "graphemeId": "g.ea"
         },
         {
           "text": "f",
@@ -15762,8 +15814,12 @@
           "graphemeId": "g.m"
         },
         {
-          "text": "ew",
-          "graphemeId": "g.ew"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "w",
+          "graphemeId": "g.w"
         },
         {
           "text": "or",
@@ -16062,8 +16118,12 @@
           "graphemeId": "g.s"
         },
         {
-          "text": "ew",
-          "graphemeId": "g.ew"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "w",
+          "graphemeId": "g.w"
         },
         {
           "text": "or",
@@ -16366,8 +16426,12 @@
           "graphemeId": "g.m"
         },
         {
-          "text": "es",
-          "graphemeId": "g.es"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "s",
+          "graphemeId": "g.s"
         }
       ],
       "grade": 3,
@@ -17894,12 +17958,12 @@
           "graphemeId": "g.f"
         },
         {
-          "text": "ere",
-          "graphemeId": "g.ere"
+          "text": "er",
+          "graphemeId": "g.er"
         },
         {
-          "text": "e",
-          "graphemeId": "g.e"
+          "text": "ee",
+          "graphemeId": "g.ee"
         }
       ],
       "grade": 3,
@@ -18301,8 +18365,12 @@
           "graphemeId": "g.sc"
         },
         {
-          "text": "ie",
-          "graphemeId": "g.ie"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "n",
@@ -18465,8 +18533,12 @@
       "text": "lesson",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "ss",
@@ -18547,8 +18619,12 @@
           "graphemeId": "g.sc"
         },
         {
-          "text": "ie",
-          "graphemeId": "g.ie"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "n",
@@ -19119,12 +19195,8 @@
           "graphemeId": "g.br"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         }
       ],
       "grade": 4,
@@ -19195,12 +19267,8 @@
           "graphemeId": "g.k"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         }
       ],
       "grade": 4,
@@ -19508,8 +19576,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "er",
@@ -19627,12 +19699,12 @@
           "graphemeId": "g.h"
         },
         {
-          "text": "ur",
-          "graphemeId": "g.ur"
+          "text": "u",
+          "graphemeId": "g.u"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "ay",
@@ -19808,12 +19880,12 @@
           "graphemeId": "g.m"
         },
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "ow",
@@ -19923,8 +19995,12 @@
           "graphemeId": "g.e"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -19960,8 +20036,12 @@
           "graphemeId": "g.s"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "a",
@@ -20478,8 +20558,12 @@
           "graphemeId": "g.p"
         },
         {
-          "text": "st",
-          "graphemeId": "g.st"
+          "text": "s",
+          "graphemeId": "g.s"
+        },
+        {
+          "text": "t",
+          "graphemeId": "g.t"
         },
         {
           "text": "i",
@@ -20519,8 +20603,12 @@
           "graphemeId": "g.d"
         },
         {
-          "text": "el",
-          "graphemeId": "g.el"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "i",
@@ -22371,12 +22459,12 @@
       "text": "leave",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
-          "text": "a",
-          "graphemeId": "g.a",
+          "text": "ea",
+          "graphemeId": "g.ea",
           "magicE": true
         },
         {
@@ -22405,7 +22493,7 @@
       "sentenceIds": [],
       "reviewStatus": "unreviewed",
       "magicE": true,
-      "magicEPattern": "a_e"
+      "magicEPattern": "e_e"
     },
     {
       "id": "w.fltrp-someone",
@@ -22514,8 +22602,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "u",
@@ -22970,8 +23062,12 @@
           "graphemeId": "g.d"
         },
         {
-          "text": "ea",
-          "graphemeId": "g.ea"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "a",
+          "graphemeId": "g.a"
         },
         {
           "text": "n",
@@ -23158,8 +23254,12 @@
           "graphemeId": "g.t"
         },
         {
-          "text": "ere",
-          "graphemeId": "g.ere"
+          "text": "er",
+          "graphemeId": "g.er"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "st",
@@ -23482,12 +23582,12 @@
           "graphemeId": "g.b"
         },
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "ow",
@@ -23737,8 +23837,12 @@
           "graphemeId": "g.qu"
         },
         {
-          "text": "ie",
-          "graphemeId": "g.ie"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -23813,8 +23917,12 @@
           "graphemeId": "g.ew"
         },
         {
-          "text": "sp",
-          "graphemeId": "g.sp"
+          "text": "s",
+          "graphemeId": "g.s"
+        },
+        {
+          "text": "p",
+          "graphemeId": "g.p"
         },
         {
           "text": "a",
@@ -23907,8 +24015,12 @@
       "text": "sh",
       "units": [
         {
-          "text": "sh",
-          "graphemeId": "g.sh"
+          "text": "s",
+          "graphemeId": "g.s"
+        },
+        {
+          "text": "h",
+          "graphemeId": "g.h"
         }
       ],
       "grade": 5,
@@ -24412,12 +24524,16 @@
           "graphemeId": "g.u"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
         },
         {
-          "text": "ly",
-          "graphemeId": "g.ly"
+          "text": "ll",
+          "graphemeId": "g.ll"
+        },
+        {
+          "text": "y",
+          "graphemeId": "g.y"
         }
       ],
       "grade": 5,
@@ -25128,8 +25244,12 @@
           "graphemeId": "g.oi"
         },
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -25575,20 +25695,24 @@
       "text": "orange",
       "units": [
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
         },
         {
           "text": "a",
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
         },
         {
-          "text": "e",
-          "graphemeId": "g.e"
+          "text": "ge",
+          "graphemeId": "g.ge"
         }
       ],
       "grade": 5,
@@ -25671,8 +25795,12 @@
           "graphemeId": "g.m"
         },
         {
-          "text": "el",
-          "graphemeId": "g.el"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "o",
@@ -25712,8 +25840,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "o",
@@ -26548,8 +26680,12 @@
           "graphemeId": "g.p"
         },
         {
-          "text": "st",
-          "graphemeId": "g.st"
+          "text": "s",
+          "graphemeId": "g.s"
+        },
+        {
+          "text": "t",
+          "graphemeId": "g.t"
         },
         {
           "text": "i",
@@ -27619,8 +27755,12 @@
           "graphemeId": "g.c"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "e",
@@ -27820,28 +27960,20 @@
           "graphemeId": "g.r"
         },
         {
-          "text": "el",
-          "graphemeId": "g.el"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "a",
           "graphemeId": "g.a"
         },
         {
-          "text": "t",
-          "graphemeId": "g.t"
-        },
-        {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "o",
-          "graphemeId": "g.o"
-        },
-        {
-          "text": "n",
-          "graphemeId": "g.n"
+          "text": "tion",
+          "graphemeId": "g.tion"
         },
         {
           "text": "sh",
@@ -27967,12 +28099,12 @@
           "graphemeId": "g.h"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
         },
         {
-          "text": "l",
-          "graphemeId": "g.l"
+          "text": "ll",
+          "graphemeId": "g.ll"
         },
         {
           "text": "ow",
@@ -30332,20 +30464,12 @@
           "graphemeId": "g.are"
         },
         {
-          "text": "f",
-          "graphemeId": "g.f"
+          "text": "ful",
+          "graphemeId": "g.ful"
         },
         {
-          "text": "u",
-          "graphemeId": "g.u"
-        },
-        {
-          "text": "ll",
-          "graphemeId": "g.ll"
-        },
-        {
-          "text": "y",
-          "graphemeId": "g.y"
+          "text": "ly",
+          "graphemeId": "g.ly"
         }
       ],
       "grade": 6,
@@ -30792,8 +30916,12 @@
           "graphemeId": "g.d"
         },
         {
-          "text": "ie",
-          "graphemeId": "g.ie"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -31487,8 +31615,12 @@
       "text": "letter",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "tt",
@@ -31606,12 +31738,12 @@
           "graphemeId": "g.n"
         },
         {
-          "text": "el",
-          "graphemeId": "g.el"
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
-          "text": "y",
-          "graphemeId": "g.y"
+          "text": "ly",
+          "graphemeId": "g.ly"
         }
       ],
       "grade": 6,
@@ -31762,8 +31894,12 @@
           "graphemeId": "g.i"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "er",
@@ -32082,12 +32218,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
         },
         {
-          "text": "e",
-          "graphemeId": "g.e"
+          "text": "ge",
+          "graphemeId": "g.ge"
         }
       ],
       "grade": 6,
@@ -32373,16 +32509,8 @@
           "graphemeId": "g.i"
         },
         {
-          "text": "n",
-          "graphemeId": "g.n"
-        },
-        {
-          "text": "e",
-          "graphemeId": "g.e"
-        },
-        {
-          "text": "ss",
-          "graphemeId": "g.ss"
+          "text": "ness",
+          "graphemeId": "g.ness"
         },
         {
           "text": "m",
@@ -32627,8 +32755,12 @@
           "graphemeId": "g.str"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "i",
@@ -33073,12 +33205,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "er",
+          "graphemeId": "g.er"
         }
       ],
       "grade": 6,
@@ -33114,8 +33246,12 @@
           "graphemeId": "g.t"
         },
         {
-          "text": "ie",
-          "graphemeId": "g.ie"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "n",
@@ -33188,16 +33324,24 @@
           "graphemeId": "g.s"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "e",
           "graphemeId": "g.e"
         },
         {
-          "text": "sp",
-          "graphemeId": "g.sp"
+          "text": "s",
+          "graphemeId": "g.s"
+        },
+        {
+          "text": "p",
+          "graphemeId": "g.p"
         },
         {
           "text": "er",
@@ -33257,8 +33401,12 @@
           "graphemeId": "g.c"
         },
         {
-          "text": "ew",
-          "graphemeId": "g.ew"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "w",
+          "graphemeId": "g.w"
         },
         {
           "text": "o",
@@ -33587,12 +33735,12 @@
           "graphemeId": "g.u"
         },
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "er",
+          "graphemeId": "g.er"
         }
       ],
       "grade": 1,
@@ -33815,8 +33963,12 @@
       "text": "ear",
       "units": [
         {
-          "text": "ear",
-          "graphemeId": "g.ear"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "ar",
+          "graphemeId": "g.ar"
         }
       ],
       "grade": 1,
@@ -34112,12 +34264,12 @@
           "graphemeId": "g.i"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "er",
+          "graphemeId": "g.er"
         }
       ],
       "grade": 1,
@@ -34526,8 +34678,16 @@
       "text": "are",
       "units": [
         {
-          "text": "are",
-          "graphemeId": "g.are"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         }
       ],
       "grade": 1,
@@ -35064,20 +35224,24 @@
       "text": "orange",
       "units": [
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
         },
         {
           "text": "a",
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
         },
         {
-          "text": "e",
-          "graphemeId": "g.e"
+          "text": "ge",
+          "graphemeId": "g.ge"
         }
       ],
       "grade": 1,
@@ -35975,8 +36139,12 @@
       "text": "sure",
       "units": [
         {
-          "text": "sure",
-          "graphemeId": "g.sure"
+          "text": "s",
+          "graphemeId": "g.s"
+        },
+        {
+          "text": "ure",
+          "graphemeId": "g.ure"
         }
       ],
       "grade": 1,
@@ -36004,12 +36172,12 @@
           "graphemeId": "g.s"
         },
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "y",
@@ -36088,12 +36256,8 @@
           "graphemeId": "g.oo"
         },
         {
-          "text": "d",
-          "graphemeId": "g.d"
-        },
-        {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "dle",
+          "graphemeId": "g.dle"
         },
         {
           "text": "s",
@@ -36131,8 +36295,12 @@
           "graphemeId": "g.e"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -36281,8 +36449,12 @@
           "graphemeId": "g.u"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "r",
@@ -37525,8 +37697,12 @@
       "text": "or",
       "units": [
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
         }
       ],
       "grade": 2,
@@ -38481,12 +38657,12 @@
           "graphemeId": "g.m"
         },
         {
-          "text": "er",
-          "graphemeId": "g.er"
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "y",
@@ -39025,12 +39201,8 @@
           "graphemeId": "g.spr"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         }
       ],
       "grade": 2,
@@ -40635,8 +40807,12 @@
       "text": "leg",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "g",
@@ -41357,8 +41533,12 @@
           "graphemeId": "g.e"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -41369,12 +41549,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "bl",
-          "graphemeId": "g.bl"
+          "text": "ble",
+          "graphemeId": "g.ble"
         },
         {
-          "text": "es",
-          "graphemeId": "g.es"
+          "text": "s",
+          "graphemeId": "g.s"
         }
       ],
       "grade": 3,
@@ -42703,8 +42883,12 @@
           "graphemeId": "g.d"
         },
         {
-          "text": "el",
-          "graphemeId": "g.el"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "i",
@@ -42789,8 +42973,12 @@
           "graphemeId": "g.e"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "l",
@@ -42830,8 +43018,12 @@
           "graphemeId": "g.sc"
         },
         {
-          "text": "ie",
-          "graphemeId": "g.ie"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "n",
@@ -43165,8 +43357,12 @@
           "graphemeId": "g.oi"
         },
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -43392,8 +43588,12 @@
       "text": "our",
       "units": [
         {
-          "text": "our",
-          "graphemeId": "g.our"
+          "text": "o",
+          "graphemeId": "g.o"
+        },
+        {
+          "text": "ur",
+          "graphemeId": "g.ur"
         }
       ],
       "grade": 3,
@@ -43495,12 +43695,12 @@
           "graphemeId": "g.m"
         },
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "ow",
@@ -44074,8 +44274,12 @@
           "graphemeId": "g.e"
         },
         {
-          "text": "dr",
-          "graphemeId": "g.dr"
+          "text": "d",
+          "graphemeId": "g.d"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
         },
         {
           "text": "oo",
@@ -44115,8 +44319,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "thr",
-          "graphemeId": "g.thr"
+          "text": "th",
+          "graphemeId": "g.th"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
         },
         {
           "text": "oo",
@@ -44308,12 +44516,8 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "s",
-          "graphemeId": "g.s"
-        },
-        {
-          "text": "k",
-          "graphemeId": "g.k"
+          "text": "sk",
+          "graphemeId": "g.sk"
         },
         {
           "text": "e",
@@ -44924,12 +45128,16 @@
           "graphemeId": "g.u"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
         },
         {
-          "text": "ly",
-          "graphemeId": "g.ly"
+          "text": "ll",
+          "graphemeId": "g.ll"
+        },
+        {
+          "text": "y",
+          "graphemeId": "g.y"
         }
       ],
       "grade": 4,
@@ -45725,12 +45933,12 @@
           "graphemeId": "g.ur"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "er",
+          "graphemeId": "g.er"
         }
       ],
       "grade": 4,
@@ -45797,8 +46005,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "er",
@@ -45842,8 +46054,12 @@
           "graphemeId": "g.d"
         },
         {
-          "text": "ew",
-          "graphemeId": "g.ew"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "w",
+          "graphemeId": "g.w"
         },
         {
           "text": "al",
@@ -46810,8 +47026,12 @@
       "text": "get",
       "units": [
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -46913,12 +47133,12 @@
       "text": "leave",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
-          "text": "a",
-          "graphemeId": "g.a",
+          "text": "ea",
+          "graphemeId": "g.ea",
           "magicE": true
         },
         {
@@ -46947,7 +47167,7 @@
       "textbook": "pep-2026",
       "textbookLabel": "人教版新起点（2026）",
       "magicE": true,
-      "magicEPattern": "a_e"
+      "magicEPattern": "e_e"
     },
     {
       "id": "w.toy",
@@ -47205,12 +47425,8 @@
           "graphemeId": "g.th"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         }
       ],
       "grade": 4,
@@ -47296,12 +47512,8 @@
           "graphemeId": "g.k"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         }
       ],
       "grade": 4,
@@ -47629,12 +47841,8 @@
           "graphemeId": "g.s"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         },
         {
           "text": "ing",
@@ -47978,8 +48186,12 @@
           "graphemeId": "g.str"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "i",
@@ -48390,8 +48602,12 @@
           "graphemeId": "g.qu"
         },
         {
-          "text": "ie",
-          "graphemeId": "g.ie"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -48635,12 +48851,12 @@
       "text": "all",
       "units": [
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
         },
         {
-          "text": "l",
-          "graphemeId": "g.l"
+          "text": "ll",
+          "graphemeId": "g.ll"
         }
       ],
       "grade": 5,
@@ -48725,8 +48941,12 @@
           "graphemeId": "g.m"
         },
         {
-          "text": "es",
-          "graphemeId": "g.es"
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "s",
+          "graphemeId": "g.s"
         }
       ],
       "grade": 5,
@@ -48791,8 +49011,12 @@
           "graphemeId": "g.or"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "t",
@@ -49512,12 +49736,12 @@
           "graphemeId": "g.v"
         },
         {
-          "text": "el",
-          "graphemeId": "g.el"
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
-          "text": "y",
-          "graphemeId": "g.y"
+          "text": "ly",
+          "graphemeId": "g.ly"
         }
       ],
       "grade": 5,
@@ -49656,16 +49880,24 @@
           "graphemeId": "g.s"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "e",
           "graphemeId": "g.e"
         },
         {
-          "text": "sw",
-          "graphemeId": "g.sw"
+          "text": "s",
+          "graphemeId": "g.s"
+        },
+        {
+          "text": "w",
+          "graphemeId": "g.w"
         },
         {
           "text": "o",
@@ -50625,8 +50857,12 @@
           "graphemeId": "g.o"
         },
         {
-          "text": "ge",
-          "graphemeId": "g.ge"
+          "text": "g",
+          "graphemeId": "g.g"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "th",
@@ -51042,8 +51278,12 @@
       "text": "left",
       "units": [
         {
-          "text": "le",
-          "graphemeId": "g.le"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "f",
@@ -51153,8 +51393,12 @@
           "graphemeId": "g.p"
         },
         {
-          "text": "st",
-          "graphemeId": "g.st"
+          "text": "s",
+          "graphemeId": "g.s"
+        },
+        {
+          "text": "t",
+          "graphemeId": "g.t"
         },
         {
           "text": "i",
@@ -51987,12 +52231,20 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
         },
         {
-          "text": "ar",
-          "graphemeId": "g.ar"
+          "text": "g",
+          "graphemeId": "g.g"
+        },
+        {
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "r",
+          "graphemeId": "g.r"
         },
         {
           "text": "oo",
@@ -52401,8 +52653,12 @@
           "graphemeId": "g.e"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "ui",
@@ -52471,8 +52727,12 @@
           "graphemeId": "g.wh"
         },
         {
-          "text": "al",
-          "graphemeId": "g.al"
+          "text": "a",
+          "graphemeId": "g.a"
+        },
+        {
+          "text": "l",
+          "graphemeId": "g.l"
         },
         {
           "text": "e",
@@ -52905,16 +53165,20 @@
           "graphemeId": "g.w"
         },
         {
-          "text": "or",
-          "graphemeId": "g.or"
+          "text": "o",
+          "graphemeId": "g.o"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
-          "text": "ie",
-          "graphemeId": "g.ie"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "d",
@@ -52946,8 +53210,12 @@
           "graphemeId": "g.a"
         },
         {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "n",
+          "graphemeId": "g.n"
+        },
+        {
+          "text": "g",
+          "graphemeId": "g.g"
         },
         {
           "text": "r",
@@ -53412,8 +53680,12 @@
           "graphemeId": "g.sc"
         },
         {
-          "text": "ie",
-          "graphemeId": "g.ie"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
         },
         {
           "text": "n",
@@ -54011,12 +54283,8 @@
           "graphemeId": "g.br"
         },
         {
-          "text": "i",
-          "graphemeId": "g.i"
-        },
-        {
-          "text": "ng",
-          "graphemeId": "g.ng"
+          "text": "ing",
+          "graphemeId": "g.ing"
         }
       ],
       "grade": 6,
@@ -54377,12 +54645,12 @@
       "text": "arrive",
       "units": [
         {
-          "text": "ar",
-          "graphemeId": "g.ar"
+          "text": "a",
+          "graphemeId": "g.a"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "i",
@@ -54799,8 +55067,16 @@
       "text": "less",
       "units": [
         {
-          "text": "less",
-          "graphemeId": "g.less"
+          "text": "l",
+          "graphemeId": "g.l"
+        },
+        {
+          "text": "e",
+          "graphemeId": "g.e"
+        },
+        {
+          "text": "ss",
+          "graphemeId": "g.ss"
         }
       ],
       "grade": 6,
@@ -55098,16 +55374,20 @@
       "text": "squirrel",
       "units": [
         {
-          "text": "squ",
-          "graphemeId": "g.squ"
+          "text": "s",
+          "graphemeId": "g.s"
         },
         {
-          "text": "ir",
-          "graphemeId": "g.ir"
+          "text": "qu",
+          "graphemeId": "g.qu"
         },
         {
-          "text": "r",
-          "graphemeId": "g.r"
+          "text": "i",
+          "graphemeId": "g.i"
+        },
+        {
+          "text": "rr",
+          "graphemeId": "g.rr"
         },
         {
           "text": "el",
