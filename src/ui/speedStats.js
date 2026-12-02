@@ -50,12 +50,6 @@ export function bestSpeed(history) {
   return list.length === 0 ? null : Math.min(...list.map((item) => item.secondsPerQuestion));
 }
 
-/** @param {ReturnType<typeof normalizeSpeedHistory>} history */
-export function latestSpeed(history) {
-  const list = normalizeSpeedHistory(history);
-  return list.length === 0 ? null : list[list.length - 1].secondsPerQuestion;
-}
-
 /** @param {number} ms */
 export function formatElapsed(ms) {
   const seconds = Math.max(0, Math.floor(Number(ms ?? 0) / 1000));

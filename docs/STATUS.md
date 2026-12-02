@@ -1,20 +1,23 @@
 # SpellWell 当前工程状态
 
-> 更新时间：2026-11-12 · contentVersion 12 · P11 已完成
+> 更新时间：2026-12-02 · contentVersion 13 · P11 已完成 · P13 下一步
 
 ## 1. 阶段
 
 | 阶段 | 状态 |
 |---|---|
 | P0—P11 | ✅ 完成 |
-| P12 平移/Node adapter | ⏳ 下一步 |
+| P12 平移/Node adapter | ⏸ 顺延到 P13 之后 |
+| P13 运行中自适应队列（方案 B） | ⏳ 下一步 |
 
 门禁：
 
 ```bash
-node tests/runTests.js --phase=p9
-# P7 191 · P8 194 · P9 248 · P10 250 · P11 254 · P12 269
+node tests/runTests.js --phase=p12
+# P9 248 · P10 250 · P11 254 · P12 296
 ```
+
+顺序例外（2026-11-19，所有者批准）：P13 先于 P12，见 `docs/ROADMAP.md` 文首与 ADR-0047。
 
 ## 2. 教材与内容
 
@@ -43,8 +46,6 @@ src/content/confusables.json
 
 ## 3. 学习流程
 
-默认自动选择所有已学但未 mastered 的单元；完全掌握不加入；旧单元完成后有余地才加一个新单元。设计页保留，自动结果作为默认勾选；`Units` 可手动调整。
-
 ```text
 练习设计（年级学期折叠 + 已完成/下一个 unit）
   → Warm-up 修复错词
@@ -54,41 +55,87 @@ src/content/confusables.json
   → 结束页：正确率 → 错词
 ```
 
+题量与新词规则（ADR-0046）：
+
+```text
+可用题量 = 今日到期复习词 + 本轮新词名额
+复习缺口 ≥ 8  → 新词按挑战上限 8 补足
+复习缺口 < 8  → 新词按最近 20 题正确率给 0..上限（简单 4 / 挑战 8，≤60% 为 0）
+题量仍不足    → 自动加入下一个新单元（无开关）+ 跨已学单元补足（排除今天练过的词）
+```
+
+前台只读显示本轮构成：`20 q · 5 review · 4 new · 11 practice`。
+
+其他关键行为：
+
 - 答错显示正确答案，必须重试正确才进入下一题；
 - 只记录第一次作答；
 - 错词按记忆曲线下次回来；
+- 本轮错题在后半段换题型强化一次，题面回放孩子真实错误（ADR-0045）；
 - 当前会话不因后台内容更新中断。
 
-## 4. 关键文档
+## 4. 同步
+
+自建快照同步服务已部署到 dewfor（ADR-0049）：
+
+```text
+服务端   dewfor 100.66.66.210:4010（容器 indexdb-snapshot-sync）
+对外入口 https://sync.z-core.cn/sync/*（nginx 反代）
+SpellWell SYNC_SERVER_URL=https://sync.z-core.cn + SYNC_KEEP_PREFIX=1
+```
+
+同步时点（ADR-0048）：
+
+```text
+启动同步一次 · 答题后防抖 · 记录速度 · 30 秒轮询 · online 事件
+页面隐藏/关闭 flush · 后台写入后主动同步 · 后台「立即同步」按钮
+```
+
+认证两种模式：HttpOnly cookie 会话（`ss_device`）或本机 bearer token；
+本机不保存 token 也能同步。详见 [SYNC](SYNC.md)。
+
+## 5. 部署
+
+```bash
+sudo docker compose up -d      # 容器 spellwell，源码 bind mount 只读
+```
+
+改代码后刷新页面即生效；改了 `docker-compose.yml` 需要重建容器。
+
+## 6. 关键文档
 
 | 文档 | 内容 |
 |---|---|
 | [DESIGN](DESIGN.md) | 产品契约 |
 | [ROADMAP](ROADMAP.md) | 阶段任务 |
 | [TRACEABILITY](TRACEABILITY.md) | 条款→代码→测试 |
+| [SYNC](SYNC.md) | 同步部署与协议 |
+| [SPEECH](SPEECH.md) | 朗读行为 |
 | [CONTENT_SPEC](CONTENT_SPEC.md) | 内容格式 |
 | [CONTENT_INVENTORY](CONTENT_INVENTORY.md) | 预制内容清单 |
 | [SESSION_FLOW](SESSION_FLOW.md) | 出题顺序/题型 |
 | [SEGMENTATION_AUDIT](SEGMENTATION_AUDIT.md) | 分词审计 |
 | [PEP_VOCAB_BASE](PEP_VOCAB_BASE.md) | 人教词库来源 |
 | [FLTRP_VOCAB_BASE](FLTRP_VOCAB_BASE.md) | 外研词库来源 |
-| [decisions/](decisions/) | ADR-0001—0026 |
+| [decisions/](decisions/) | ADR-0001—0049 |
 
-## 5. 已知限制
+## 7. 已知限制
 
 1. **全部内容 `unreviewed`**，V10 阻断生产导出；
 2. 全部 1474 词已补 IPA，但仍需人工复核；
 3. 241 条例句只覆盖核心词，不是 1474 词全覆盖；
 4. T-TYPE 只用中文/音标回忆，不显示目标单词；中文为主、IPA 同屏辅助；
-5. 单元行显示真实 attempts 校准的记忆曲线进度条/百分比；
-6. T-FILL 对纯元音组合约 1/3 拆成字母双空（如 r _ _ n）；候选只保留空位答案+干扰项；干扰项按历史错误→相似组→随机。
-7. T-JUDGE-FIX 只在该词有历史错误时出现，claim 回放该词自己的错误。
-8. 提示去标签、练习页去阶段小标题；主按钮改圆角绿色；后台入口 `/admin`。
-9. 记忆周期旧单元在设置页只读自动复习；只有下一个新单元可复选。
-10. 强复习题型在 T-TYPE/T-FILL 间轮转；会话种子随 attempts 变化。
-11. 后台可受控设置单词/单元的 unstarted/reviewing/mastered，保留 attempts。
-4. 魔法 e 词支持 T-FILL 双空 `n_m_`（选 a、e），不是 `a_e` 非连续单块；
-6. 后台单元按 12 个/页，搜索跨全部；
-7. 一个词目前只能属于一个 unit；跨单元重复会被折叠；
-8. 7 个词族是人工示例，未覆盖全词库；
-9. 单元完成定义是“全部词练过一次”，不是“全部掌握”。
+5. T-FILL 对纯元音组合约 1/3 拆成字母双空（如 r _ _ n）；干扰项按历史错误→相似组→随机；
+6. T-JUDGE-FIX 只在该词有历史错误时出现，claim 回放该词自己的错误；
+7. 记忆周期旧单元在设置页只读自动复习；只有下一个新单元可复选；
+8. 后台可受控设置单词/单元的 unstarted/reviewing/mastered，保留 attempts；
+9. 魔法 e 词支持 T-FILL 双空 `n_m_`（选 a、e）；
+10. 一个词目前只能属于一个 unit；跨单元重复会被折叠；
+11. 7 个词族是人工示例，未覆盖全词库；
+12. 单元完成定义是"全部词练过一次"，不是"全部掌握"；
+13. **同步仍是全量快照**：每次同步上传完整快照（约 1.5 MB），没有增量；
+14. **服务端没有 `PATCH /v1/me`**：后台「编辑资料」保持禁用；
+15. **后台访问控制缺失**：`/admin` 能改内容与学习状态，且服务绑定 `0.0.0.0`；
+16. 语音用原生 `speechSynthesis`，不同设备音色不同；同形异音词可能读错；
+17. 152 个 grapheme 没有预生成音频，孤立组合发音依赖系统语音引擎；
+18. 本轮题目在开始时预计算，答差不会中途停新词（属 P13）。

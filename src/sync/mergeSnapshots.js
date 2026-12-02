@@ -119,5 +119,3 @@ export function mergeSnapshots(local, remote, { preferRemote = false } = {}) {
     stores,
   };
 }
-
-export { metaValue };

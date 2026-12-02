@@ -82,7 +82,7 @@ function startPairingCountdown(container, pairing) {
   timers.set(container, timer);
 }
 
-async function renderUnregistered(container, { adapter = null, deviceName = '浏览器' } = {}) {
+async function renderUnregistered(container, { adapter = null, deviceName = '浏览器', manager = null } = {}) {
   clearPanelTimer(container);
   container.innerHTML = `
     <section class="sw-panel">
@@ -140,7 +140,7 @@ async function renderUnregistered(container, { adapter = null, deviceName = '浏
       const result = await client.enroll({ pairingCode: code, deviceName: name });
       if (result.projectId !== SYNC_PROJECT_ID) throw new Error(`配对返回了其他项目：${result.projectId}`);
       storeRegistration(result, { firstBind: true });
-      await mountSyncAdmin(container, { adapter, deviceName });
+      await mountSyncAdmin(container, { adapter, deviceName, manager });
     } catch (error) {
       message.textContent = `配对失败：${error.message ?? error}`;
     }
@@ -158,7 +158,7 @@ async function renderUnregistered(container, { adapter = null, deviceName = '浏
       const result = await client.enroll({ projectId: SYNC_PROJECT_ID, userName, deviceName: name });
       if (result.projectId !== SYNC_PROJECT_ID) throw new Error(`创建返回了其他项目：${result.projectId}`);
       storeRegistration(result, { firstBind: false });
-      await mountSyncAdmin(container, { adapter, deviceName });
+      await mountSyncAdmin(container, { adapter, deviceName, manager });
     } catch (error) {
       message.textContent = `创建失败：${error.message ?? error}`;
     }
@@ -171,11 +171,11 @@ async function renderUnregistered(container, { adapter = null, deviceName = '浏
     localStorage.setItem(SYNC_STORAGE_KEYS.BASE_URL, baseUrl());
     localStorage.setItem(SYNC_STORAGE_KEYS.TOKEN, value);
     localStorage.removeItem(SYNC_STORAGE_KEYS.FIRST_BIND);
-    await mountSyncAdmin(container, { adapter, deviceName });
+    await mountSyncAdmin(container, { adapter, deviceName, manager });
   });
 }
 
-async function renderRegistered(container, { adapter = null, deviceName = '浏览器' } = {}) {
+async function renderRegistered(container, { adapter = null, deviceName = '浏览器', manager: providedManager = null } = {}) {
   const existing = token();
   const client = createSyncClient({ baseUrl: baseUrl(), deviceToken: existing });
   let identity;
@@ -192,12 +192,12 @@ async function renderRegistered(container, { adapter = null, deviceName = '浏�
     container.querySelector('[data-sync-forget]')?.addEventListener('click', async () => {
       localStorage.removeItem(SYNC_STORAGE_KEYS.TOKEN);
       localStorage.removeItem(SYNC_STORAGE_KEYS.FIRST_BIND);
-      await mountSyncAdmin(container, { adapter, deviceName });
+      await mountSyncAdmin(container, { adapter, deviceName, manager: providedManager });
     });
     return;
   }
 
-  const manager = adapter ? new SyncManager({ adapter }) : null;
+  const manager = providedManager ?? (adapter ? new SyncManager({ adapter }) : null);
   container.innerHTML = `
     <section class="sw-panel">
       <div class="sw-admin__batch-head">
@@ -326,16 +326,20 @@ async function renderRegistered(container, { adapter = null, deviceName = '浏�
     localStorage.removeItem(SYNC_STORAGE_KEYS.FIRST_BIND);
     localStorage.removeItem(SYNC_STORAGE_KEYS.PROJECT);
     localStorage.removeItem(SYNC_STORAGE_KEYS.DEVICE);
-    await mountSyncAdmin(container, { adapter, deviceName });
+    await mountSyncAdmin(container, { adapter, deviceName, manager });
   });
 }
 
-export async function mountSyncAdmin(container, { adapter = null, deviceName = '后台浏览器' } = {}) {
+/**
+ * @param {HTMLElement} container
+ * @param {{adapter?: import('../storage/StorageAdapter.js').StorageAdapter|null, deviceName?: string, manager?: SyncManager|null}} [options]
+ */
+export async function mountSyncAdmin(container, { adapter = null, deviceName = '后台浏览器', manager = null } = {}) {
   if (!container) return;
   clearPanelTimer(container);
   if (!token()) {
     await renderUnregistered(container, { adapter, deviceName });
     return;
   }
-  await renderRegistered(container, { adapter, deviceName });
+  await renderRegistered(container, { adapter, deviceName, manager });
 }

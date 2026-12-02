@@ -741,7 +741,7 @@ export async function mountAdmin(root) {
       });
     }
 
-    void mountSyncAdmin(root.querySelector('#sync-admin-root'), { adapter });
+    void mountSyncAdmin(root.querySelector('#sync-admin-root'), { adapter, manager: syncManager });
   };
 
   window.addEventListener('beforeunload', (event) => {
