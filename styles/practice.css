@@ -812,13 +812,16 @@
 .sw-setup__stage .sw-check {
   width: 100%;
   max-width: 360px;
+  font-family: var(--sw-font-body);
+  font-size: 17px;
 }
 
 /* 设计页标题：让视觉重量落在「本轮组成」和 Start 上，不靠大字号抢戏。 */
 .sw-setup__title {
   margin: 0;
-  font-family: var(--sw-font-en);
-  font-size: clamp(30px, 8.2vw, 44px);
+  font-family: var(--sw-font-body);
+  font-size: clamp(26px, 7.4vw, 38px);
+  letter-spacing: 0.01em;
   font-weight: 900;
   line-height: 1.02;
   text-align: center;
@@ -841,16 +844,14 @@
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 10px;
-  font-family: var(--sw-font-en);
+  font-family: var(--sw-font-body);
 }
 
 .sw-setup__plan-head span {
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--sw-ink-faint);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--sw-ink-soft);
 }
 
 .sw-setup__plan-head strong {
@@ -894,11 +895,10 @@
 .sw-setup__stat span {
   display: block;
   margin-top: 2px;
-  font-family: var(--sw-font-en);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--sw-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   color: var(--sw-ink-soft);
 }
 
@@ -982,16 +982,17 @@
 }
 
 .sw-setup__mode {
-  font-family: var(--sw-font-display);
+  font-family: var(--sw-font-body);
 }
 
 .sw-setup__mode strong {
-  font-size: 17px;
+  font-size: 16px;
 }
 
 .sw-setup__mode span {
   color: var(--sw-ink-soft);
   font-size: 12px;
+  line-height: 1.35;
 }
 
 .sw-setup__error {

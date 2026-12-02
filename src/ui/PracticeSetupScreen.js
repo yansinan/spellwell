@@ -9,6 +9,7 @@
 
 import { visibleUnitProgress } from './unitProgress.js';
 import { syncBadgeMarkup } from './SyncStatus.js';
+import { newWordsPerPractice } from '../core/practiceLimits.js';
 
 function escape(value) {
   return String(value)
@@ -87,6 +88,8 @@ export class PracticeSetupScreen {
       .filter((unit) => this.selectedUnits.has(unit.id))
       .reduce((sum, unit) => sum + unit.count, 0);
     const questions = Math.min(this.workspace.settings.questionsPerPractice, Math.max(available, this.#expectedQuestions()));
+    const simpleCap = newWordsPerPractice('review', this.workspace.settings);
+    const effortCap = newWordsPerPractice('effort', this.workspace.settings);
     const reviewQuestions = Math.min(questions, Number(this.auto?.dueWords ?? 0));
     const newQuestions = Math.min(questions - reviewQuestions, Number(this.auto?.newSlots ?? 0));
     const practiceQuestions = Math.max(0, questions - reviewQuestions - newQuestions);
@@ -99,22 +102,22 @@ export class PracticeSetupScreen {
           </div>
         </header>
         <main class="sw-practice__stage sw-setup__stage">
-          <h1 class="sw-setup__title">Ready to spell?</h1>
+          <h1 class="sw-setup__title">准备好拼写了吗？</h1>
 
-          <section class="sw-setup__plan" aria-label="This practice">
+          <section class="sw-setup__plan" aria-label="本次练习">
             <div class="sw-setup__plan-head">
-              <span>This practice</span>
-              <strong>${questions} questions</strong>
+              <span>本次练习</span>
+              <strong>${questions} 题</strong>
             </div>
             <div class="sw-setup__plan-stats">
-              <div class="sw-setup__stat" data-stat="review" data-empty="${reviewQuestions === 0}"><strong>${reviewQuestions}</strong><span>review</span></div>
-              <div class="sw-setup__stat" data-stat="new" data-empty="${newQuestions === 0}"><strong>${newQuestions}</strong><span>new</span></div>
-              <div class="sw-setup__stat" data-stat="practice" data-empty="${practiceQuestions === 0}"><strong>${practiceQuestions}</strong><span>practice</span></div>
+              <div class="sw-setup__stat" data-stat="review" data-empty="${reviewQuestions === 0}"><strong>${reviewQuestions}</strong><span>复习</span></div>
+              <div class="sw-setup__stat" data-stat="new" data-empty="${newQuestions === 0}"><strong>${newQuestions}</strong><span>新词</span></div>
+              <div class="sw-setup__stat" data-stat="practice" data-empty="${practiceQuestions === 0}"><strong>${practiceQuestions}</strong><span>巩固</span></div>
             </div>
           </section>
 
           ${units.some((unit) => this.reviewUnitIds.has(unit.id)) ? `
-            <p class="sw-setup__auto-note">Review units are added automatically. The next new unit is optional.</p>
+            <p class="sw-setup__auto-note">复习单元会自动加入，下一个新单元可选。</p>
           ` : ''}
 
           <section class="sw-setup__section">
@@ -164,19 +167,23 @@ export class PracticeSetupScreen {
           </section>
 
           <section class="sw-setup__section">
-            <h2>Mode</h2>
+            <h2>模式</h2>
             <div class="sw-setup__modes">
-              <button type="button" class="sw-setup__mode ${this.mode === 'review' ? 'is-selected' : ''}" data-setup-mode="review">
-                <strong>Review</strong>
+              <button type="button" class="sw-setup__mode ${this.mode === 'review' ? 'is-selected' : ''}"
+                data-setup-mode="review" title="日常最多 ${simpleCap} 个新词；第一次练新单元时按题量出题">
+                <strong>简单</strong>
+                <span>少推新词</span>
               </button>
-              <button type="button" class="sw-setup__mode ${this.mode === 'effort' ? 'is-selected' : ''}" data-setup-mode="effort">
-                <strong>Effort</strong>
+              <button type="button" class="sw-setup__mode ${this.mode === 'effort' ? 'is-selected' : ''}"
+                data-setup-mode="effort" title="日常最多 ${effortCap} 个新词；第一次练新单元时按题量出题">
+                <strong>挑战</strong>
+                <span>多推新词</span>
               </button>
             </div>
           </section>
 
           <button type="button" class="sw-check" data-setup-start ${this.selectedUnits.size === 0 || this.loading ? 'disabled' : ''}>
-            ${this.loading ? 'Starting…' : 'Start practice'}
+            ${this.loading ? '准备中…' : '开始练习'}
           </button>
           ${message ? `<p class="sw-setup__error">${escape(message)}</p>` : ''}
         </main>
@@ -237,7 +244,7 @@ export class PracticeSetupScreen {
         this.onStart(result);
       } catch (error) {
         this.loading = false;
-        this.render(String(error.message ?? error));
+        this.render(`开始失败：${String(error.message ?? error)}`);
       }
     });
   }
