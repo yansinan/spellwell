@@ -8,7 +8,6 @@
  */
 
 import { visibleUnitProgress } from './unitProgress.js';
-import { bestSpeed, formatPace } from './speedStats.js';
 import { syncBadgeMarkup } from './SyncStatus.js';
 
 function escape(value) {
@@ -88,30 +87,34 @@ export class PracticeSetupScreen {
       .filter((unit) => this.selectedUnits.has(unit.id))
       .reduce((sum, unit) => sum + unit.count, 0);
     const questions = Math.min(this.workspace.settings.questionsPerPractice, Math.max(available, this.#expectedQuestions()));
-    const best = bestSpeed(this.workspace.speedHistory);
     const reviewQuestions = Math.min(questions, Number(this.auto?.dueWords ?? 0));
     const newQuestions = Math.min(questions - reviewQuestions, Number(this.auto?.newSlots ?? 0));
     const practiceQuestions = Math.max(0, questions - reviewQuestions - newQuestions);
-    const composition = [
-      `${questions} q`,
-      `${reviewQuestions} review`,
-      `${newQuestions} new`,
-      practiceQuestions > 0 ? `${practiceQuestions} practice` : null,
-    ].filter(Boolean).join(' · ');
     this.root.innerHTML = `
       <div class="sw-practice sw-setup">
         <header class="sw-practice__header">
           <span class="sw-brand">SpellWell</span>
           <div class="sw-practice__tools">
             ${syncBadgeMarkup(this.workspace?.sync?.status ?? null)}
-            <span class="sw-progress">${composition}</span>
-            ${best ? `<span class="sw-progress sw-speed-best">Best ${formatPace(best)}</span>` : ''}
           </div>
         </header>
         <main class="sw-practice__stage sw-setup__stage">
-          <h1 class="sw-done__title">Ready to spell?</h1>
+          <h1 class="sw-setup__title">Ready to spell?</h1>
+
+          <section class="sw-setup__plan" aria-label="This practice">
+            <div class="sw-setup__plan-head">
+              <span>This practice</span>
+              <strong>${questions} questions</strong>
+            </div>
+            <div class="sw-setup__plan-stats">
+              <div class="sw-setup__stat" data-stat="review" data-empty="${reviewQuestions === 0}"><strong>${reviewQuestions}</strong><span>review</span></div>
+              <div class="sw-setup__stat" data-stat="new" data-empty="${newQuestions === 0}"><strong>${newQuestions}</strong><span>new</span></div>
+              <div class="sw-setup__stat" data-stat="practice" data-empty="${practiceQuestions === 0}"><strong>${practiceQuestions}</strong><span>practice</span></div>
+            </div>
+          </section>
+
           ${units.some((unit) => this.reviewUnitIds.has(unit.id)) ? `
-            <p class="sw-setup__auto-note">Review units are added automatically. The next new unit in each grade/term is optional.</p>
+            <p class="sw-setup__auto-note">Review units are added automatically. The next new unit is optional.</p>
           ` : ''}
 
           <section class="sw-setup__section">

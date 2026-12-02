@@ -41,6 +41,10 @@
 }
 
 /* 同步状态只有图标：状态指示，不是按钮，所以不加边框。 */
+.sw-practice__header .sw-sync {
+  margin-right: -5px; /* 28px 命中区里 18px 图形居中，视觉上右对齐内容边缘 */
+}
+
 .sw-sync {
   display: inline-flex;
   align-items: center;
@@ -798,17 +802,110 @@
 .sw-setup__stage {
   align-content: start;
   justify-content: flex-start;
-  padding-top: 28px;
+  flex: 0 0 auto; /* 高度跟随内容，不在 Start 下面留一大片空 */
+  padding-top: 12px;
+  padding-bottom: 18px;
+  gap: 12px;
 }
 
-.sw-setup .sw-done__title {
-  font-size: clamp(40px, 10vw, 58px);
+/* 手机上主按钮通栏，符合拇指操作习惯 */
+.sw-setup__stage .sw-check {
+  width: 100%;
+  max-width: 360px;
+}
+
+/* 设计页标题：让视觉重量落在「本轮组成」和 Start 上，不靠大字号抢戏。 */
+.sw-setup__title {
+  margin: 0;
+  font-family: var(--sw-font-en);
+  font-size: clamp(30px, 8.2vw, 44px);
+  font-weight: 900;
+  line-height: 1.02;
+  text-align: center;
+}
+
+/* 本轮组成：原来挤在页眉胶囊里，会换行、也和品牌争位置，放进卡片做数据块。 */
+.sw-setup__plan {
+  width: 100%;
+  max-width: 360px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: var(--sw-radius-card);
+  border: 1px solid var(--sw-line);
+  background: var(--sw-surface);
+}
+
+.sw-setup__plan-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  font-family: var(--sw-font-en);
+}
+
+.sw-setup__plan-head span {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sw-ink-faint);
+}
+
+.sw-setup__plan-head strong {
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--sw-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-setup__plan-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sw-setup__stat {
+  padding: 6px 4px;
+  border-radius: var(--sw-radius-sm);
+  background: var(--sw-surface-strong);
+  text-align: center;
+}
+
+.sw-setup__stat[data-stat='review'] { background: var(--sw-sky-soft); }
+.sw-setup__stat[data-stat='new'] { background: var(--sw-mint-soft); }
+.sw-setup__stat[data-stat='practice'] { background: var(--sw-peach-soft); }
+
+.sw-setup__stat[data-empty='true'] {
+  opacity: 0.55;
+}
+
+.sw-setup__stat strong {
+  display: block;
+  font-family: var(--sw-font-en);
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.1;
+  color: var(--sw-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.sw-setup__stat span {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--sw-font-en);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sw-ink-soft);
 }
 
 .sw-setup__section {
   width: 100%;
   max-width: 360px;
-  margin-top: 18px;
+  margin-top: 14px;
 }
 
 .sw-setup__section h2 {
@@ -843,6 +940,10 @@
   width: 20px;
   height: 20px;
   accent-color: var(--sw-mint-deep);
+}
+
+.sw-setup__unit > span {
+  text-wrap: balance;
 }
 
 .sw-setup__unit span {
@@ -1208,11 +1309,6 @@
   font-weight: 900;
   text-align: center;
   font-variant-numeric: tabular-nums;
-}
-
-.sw-speed-best {
-  color: var(--sw-primary-deep);
-  background: var(--sw-primary-soft);
 }
 
 .sw-done__speed {
