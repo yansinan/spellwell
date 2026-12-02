@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## [0.19.1] — 2026-12-02 · 接入 HttpOnly cookie 会话并部署到 dewfor
+
+- 同步服务端已迁移到 dewfor（`100.66.66.210:4010`，经 `sync.z-core.cn` 反代），SpellWell 侧跟随其新协议。
+- vendored `client.js` 同步服务端的 `credentials` 选项（默认 `same-origin`），浏览器请求会带上 HttpOnly cookie。
+- `SyncManager` 新增 cookie 会话模式：无 device token 时试一次 `GET /v1/me`，成功后切到 cookie 会话并记住，不再依赖本机保存 token。
+- 启动流程改为 `sync.configured || await sync.detectSession()`，避免「只有 cookie 没有 token」时跳过同步。
+- 端到端实测（真实 dewfor 服务）：enroll 201 并下发 `ss_device`；清空 localStorage 后仍能 GET/PUT 成功，dewfor 落盘 1.5 MB 完整词库。
+- 新增 `tests/p12/syncCookieSession.test.js`（3 条）。
+
 ## [0.19.0] — 2026-12-01 · 同步时点收敛
 
 - 配置与现实对齐：`docker-compose.yml` 改为 `SYNC_SERVER_URL=https://sync.z-core.cn` + `SYNC_KEEP_PREFIX=1`；`docs/SYNC.md` 更新实际部署与「同步时点」清单（ADR-0048）。

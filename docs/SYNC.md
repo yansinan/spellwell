@@ -130,22 +130,29 @@ BOOT-REV41qXQbBbxjxwnhBPAABdDrISGQ4Mm
 
 ## deviceToken 的现状
 
-当前 `indexDB-snapshot-sync` 的协议：
+服务端协议：
 
 ```text
-enroll / pairing → 返回一次 deviceToken
+enroll / pairing → 返回一次 deviceToken，并下发 HttpOnly 会话 cookie（ss_device）
 服务端只保存 token hash
-没有 token 恢复接口
 ```
 
-所以浏览器必须自行保存 token（当前存在 localStorage），无法做到“刷新后向服务器重新取回同一 token”。
-`projectId` 只能创建新用户，不能恢复已有设备的 token。
+因此现在有**两种认证方式**，客户端自动选择：
 
-要实现真正的“无需保存 token”，需要服务端增加：
+| 模式 | 条件 | 本机保存 |
+|---|---|---|
+| cookie 会话 | 浏览器持有 `ss_device` HttpOnly cookie | 只记 `spellwell.sync.session = cookie` |
+| bearer | 本机有 device token | 保存 `spellwell.sync.deviceToken` |
 
-1. enrollment/pairing 同时设置 HttpOnly cookie，后续用 cookie 认证；或
-2. 可恢复的设备密钥协议；或
-3. 长期项目级共享 token（不推荐，会失去按设备隔离）。
+启动时若本机没有 token，客户端会试一次 `GET /v1/me`：
+
+- 成功 → 切到 cookie 会话模式，继续同步；
+- 失败 → 视为未启用同步。
+
+这样清掉浏览器 localStorage 后仍能同步，不必在本机保存 token（ADR-0049）。
+老设备仍按 bearer 模式工作。
+
+服务端仍**没有**修改用户名/设备名的接口（`PATCH /v1/me`），后台的「编辑资料」保持禁用。
 
 ## 第二台设备
 

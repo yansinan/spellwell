@@ -142,6 +142,7 @@
 | R-SYNC-06 | 页面隐藏/关闭时 flush 待同步改动 | `SyncManager.flush` + visibility/pagehide + ADR-0048 | `tests/p12/syncFlush.test.js` + 浏览器 | P12 | ✅ |
 | R-SYNC-07 | 后台内容/学习状态/设置写入后主动同步 | `AdminApp` + `PracticeSettingsApp` + ADR-0048 | 浏览器 | P12 | ✅ |
 | R-SYNC-08 | 启动只同步一次；compose/文档与实际上游一致 | `SyncManager.start` + `docker-compose.yml` + `docs/SYNC.md` + ADR-0048 | `tests/p12/syncFlush.test.js` + 容器实测 | P12 | ✅ |
+| R-SYNC-09 | HttpOnly cookie 会话：本机不存 token 也能同步 | `SyncManager.detectSession` + `client.credentials` + ADR-0049 | `tests/p12/syncCookieSession.test.js` + dewfor 实测 | P12 | ✅ |
 | R-ADMIN-HISTORY-01 | 历次做题分析/家长关注 | `HistoryAnalytics` + AdminApp | `tests/p12/historyAnalytics.test.js` + 后台浏览器 | P12 | ✅ |
 | R-ADMIN-HISTORY-02 | 练习场次展开错误详情 | `HistoryAnalytics` | `tests/p12/historyAnalytics.test.js` + 后台浏览器 | P12 | ✅ |
 | R-P5-04 | T-MATCH 必须选全并明确提示 | `TMatch.js` + `PracticeScreen` | `tests/p5/match.test.js` + 浏览器 | P5 | ✅ |

@@ -197,7 +197,9 @@ export async function createPracticeWorkspace() {
       if (status.state === 'synced') void refresh();
     },
   });
-  if (sync.configured) {
+  // 本机没有 device token 时，仍要探测一次 cookie 会话：
+  // 服务端可能已下发 HttpOnly 会话 cookie，这时无需本机保存 token 也能同步。
+  if (sync.configured || await sync.detectSession()) {
     // 启动只同步一次；sync.start() 不再重复触发，避免多推一次快照。
     try {
       await sync.syncOnce();

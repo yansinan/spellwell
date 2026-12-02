@@ -20,6 +20,7 @@ export const SYNC_STORAGE_KEYS = Object.freeze({
   LAST_REVISION: 'spellwell.sync.lastRevision',
   LAST_SYNC_AT: 'spellwell.sync.lastSyncAt',
   PENDING: 'spellwell.sync.pending',
+  SESSION: 'spellwell.sync.session',
 });
 
 const DEFAULT_BASE_URL = SYNC_BASE_URL;
@@ -73,8 +74,10 @@ export class SyncManager {
     this.status = { state: 'idle', lastSyncAt: null, error: null };
   }
 
+  /** 有 device token，或已确认使用 cookie 会话时才算已配置。 */
   get configured() {
-    return Boolean(this.storage?.getItem(SYNC_STORAGE_KEYS.TOKEN));
+    if (this.storage?.getItem(SYNC_STORAGE_KEYS.TOKEN)) return true;
+    return this.storage?.getItem(SYNC_STORAGE_KEYS.SESSION) === 'cookie';
   }
 
   get lastRevision() {
@@ -115,11 +118,25 @@ export class SyncManager {
     return this.storage?.getItem(SYNC_STORAGE_KEYS.TOKEN) ?? null;
   }
 
+  /**
+   * 会话模式：
+   * - `cookie`：服务端已下发 HttpOnly 会话 cookie，本机没有 token 也能同步；
+   * - `bearer`：本机保存了 device token，按 Bearer 认证。
+   */
+  get sessionMode() {
+    return this.storage?.getItem(SYNC_STORAGE_KEYS.SESSION) === 'cookie' ? 'cookie' : 'bearer';
+  }
+
+  markCookieSession() {
+    this.storage?.setItem(SYNC_STORAGE_KEYS.SESSION, 'cookie');
+  }
+
   #client() {
     return createSyncClient({
       baseUrl: this.baseUrl,
       deviceToken: this.deviceToken,
       fetchImpl: this.fetchImpl,
+      credentials: 'same-origin',
     });
   }
 
@@ -131,7 +148,11 @@ export class SyncManager {
 
   /** @param {{bootstrapCode?: string, projectId?: string, pairingCode?: string, userName?: string, deviceName?: string}} input */
   async enroll(input) {
-    const client = createSyncClient({ baseUrl: this.baseUrl, fetchImpl: this.fetchImpl });
+    const client = createSyncClient({
+      baseUrl: this.baseUrl,
+      fetchImpl: this.fetchImpl,
+      credentials: 'same-origin',
+    });
     const result = await client.enroll(input);
     this.storage?.setItem(SYNC_STORAGE_KEYS.BASE_URL, this.baseUrl);
     this.storage?.setItem(SYNC_STORAGE_KEYS.TOKEN, result.deviceToken);
@@ -149,7 +170,7 @@ export class SyncManager {
    * @returns {Promise<{state: string, revision: number|null}>}
    */
   async syncOnce() {
-    if (!this.configured) {
+    if (!this.configured && !(await this.#detectCookieSession())) {
       this.#setStatus('unconfigured');
       return { state: 'unconfigured', revision: null };
     }
@@ -188,6 +209,38 @@ export class SyncManager {
       return { state: 'offline', revision: null };
     } finally {
       this.syncing = false;
+    }
+  }
+
+  /**
+   * 探测本机是否已有服务端下发的 HttpOnly 会话 cookie。
+   * 没有 device token 时调用：成功则切到 cookie 会话模式，之后不再依赖本机 token。
+   * @returns {Promise<boolean>}
+   */
+  async detectSession() {
+    return this.#detectCookieSession();
+  }
+
+  /**
+   * 本机没有 device token 时，试一次 `/v1/me`：
+   * 服务端若下发了 HttpOnly 会话 cookie，这里能成功并切到 cookie 会话模式，
+   * 从此不再依赖本机保存的 token。失败返回 false（不抛错）。
+   * @returns {Promise<boolean>}
+   */
+  async #detectCookieSession() {
+    if (this.storage?.getItem(SYNC_STORAGE_KEYS.SESSION) === 'cookie') return true;
+    if (this.deviceToken) return false;
+    try {
+      const client = createSyncClient({
+        baseUrl: this.baseUrl,
+        fetchImpl: this.fetchImpl,
+        credentials: 'same-origin',
+      });
+      await client.me();
+      this.markCookieSession();
+      return true;
+    } catch {
+      return false;
     }
   }
 

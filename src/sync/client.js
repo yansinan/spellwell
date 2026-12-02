@@ -24,10 +24,16 @@ export class SyncHttpError extends Error {
  * @param {{
  *   baseUrl: string,
  *   deviceToken?: string|null,
- *   fetchImpl?: typeof fetch
+ *   fetchImpl?: typeof fetch,
+ *   credentials?: RequestCredentials
  * }} options
  */
-export function createSyncClient({ baseUrl, deviceToken = null, fetchImpl = globalThis.fetch }) {
+export function createSyncClient({
+  baseUrl,
+  deviceToken = null,
+  fetchImpl = globalThis.fetch,
+  credentials = 'same-origin',
+}) {
   if (typeof baseUrl !== 'string' || baseUrl.length === 0) throw new TypeError('baseUrl is required');
   if (typeof fetchImpl !== 'function') throw new TypeError('fetch is not available');
   const base = baseUrl.replace(/\/+$/, '');
@@ -40,6 +46,7 @@ export function createSyncClient({ baseUrl, deviceToken = null, fetchImpl = glob
     const response = await fetchImpl(`${base}${path}`, {
       method,
       headers,
+      credentials,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await response.text();
