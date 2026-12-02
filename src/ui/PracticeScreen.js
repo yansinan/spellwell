@@ -18,6 +18,7 @@ import { buildCompletionSummary } from './completionSummary.js';
 import { selectPrompt, selectRecallPrompt } from './promptSelector.js';
 import { createSpeechService } from './speech.js';
 import { addSpeedRecord, bestSpeed, formatElapsed, formatPace } from './speedStats.js';
+import { syncBadgeMarkup } from './SyncStatus.js';
 
 const TYPE_COPY = Object.freeze({
   'T-SEQUENCE': {
@@ -53,6 +54,7 @@ const SPEAKER_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" wi
 export class PracticeScreen {
   #root;
   #session;
+  #sync = null;
   #debug;
   #current = null;
   #mix = '';
@@ -97,7 +99,7 @@ export class PracticeScreen {
    *   buildRepairSpec?: ((input: {wordId: string, originalType: string, errorType?: string, seed?: number|string}) => Promise<import('../core/contracts.js').QuestionSpec|null>)|null
    * }} input
    */
-  constructor({ root, session, debug = false, onResult = null, loadReport = null, onNewPractice = null, onChangePractice = null, speedHistory = [], onSpeedRecord = null, buildRepairSpec = null }) {
+  constructor({ root, session, debug = false, onResult = null, loadReport = null, onNewPractice = null, onChangePractice = null, speedHistory = [], onSpeedRecord = null, buildRepairSpec = null, sync = null }) {
     if (!root) throw new Error('PracticeScreen needs a root element');
     if (!session) throw new Error('PracticeScreen needs a PracticeSession');
     if (onResult !== null && typeof onResult !== 'function') throw new Error('onResult must be a function');
@@ -116,6 +118,7 @@ export class PracticeScreen {
     this.#speedHistory = Array.isArray(speedHistory) ? speedHistory : [];
     this.#onSpeedRecord = onSpeedRecord;
     this.#buildRepairSpec = buildRepairSpec;
+    this.#sync = sync;
   }
 
   mount() {
@@ -328,6 +331,7 @@ export class PracticeScreen {
       <header class="sw-practice__header">
         <span class="sw-brand">SpellWell</span>
         <div class="sw-practice__tools">
+          ${syncBadgeMarkup(this.#sync?.status ?? null)}
           <span class="sw-timer" data-role="timer" aria-label="Elapsed time">0:00</span>
           <span class="sw-progress" aria-label="Progress">${progress}</span>
           ${this.#onChangePractice ? '<button type="button" class="sw-sound" data-action="units" aria-label="Change units">Units</button>' : ''}

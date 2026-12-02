@@ -30,6 +30,35 @@ test('快照合并：attempts 并集，状态取更新时间较新者', () => {
   assertEqual(merged.stores.meta.find((item) => item.key === 'speedHistory').value.items.length, 2);
 });
 
+test('快照合并：contentVersion 跟着内容来源走，不取两边最大值', () => {
+  const local = snapshot({
+    words: [{ id: 'w.a', text: 'old' }],
+    meta: [{ key: 'contentRevision', value: 0 }, { key: 'contentVersion', value: 12 }],
+  });
+  const remote = snapshot({
+    words: [{ id: 'w.a', text: 'new' }],
+    meta: [{ key: 'contentRevision', value: 0 }, { key: 'contentVersion', value: 13 }],
+  });
+  const merged = mergeSnapshots(local, remote);
+  // 两侧 revision 相同 → 内容取本地，版本号必须也是 12，否则会出现
+  // 「meta=13 但库里还是旧切分，启动时因版本相同跳过重导入」。
+  assertEqual(merged.stores.words[0].text, 'old');
+  assertEqual(merged.stores.meta.find((item) => item.key === 'contentVersion').value, 12);
+
+  const newerRemote = mergeSnapshots(
+    snapshot({
+      words: [{ id: 'w.a', text: 'old' }],
+      meta: [{ key: 'contentRevision', value: 1 }, { key: 'contentVersion', value: 12 }],
+    }),
+    snapshot({
+      words: [{ id: 'w.a', text: 'new' }],
+      meta: [{ key: 'contentRevision', value: 2 }, { key: 'contentVersion', value: 13 }],
+    }),
+  );
+  assertEqual(newerRemote.stores.words[0].text, 'new');
+  assertEqual(newerRemote.stores.meta.find((item) => item.key === 'contentVersion').value, 13);
+});
+
 test('快照合并：schema 不一致会拒绝', () => {
   let failed = false;
   try {

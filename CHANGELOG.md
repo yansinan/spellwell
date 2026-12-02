@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## [0.20.0] — 2026-12-02 · 同步时机修正、页眉状态与部署版本指纹
+
+- 首屏不再等同步：`createPracticeWorkspace` 先渲染，再后台 `syncOnce()`。
+- cookie 会话探测失败不再让整个页面会话失去同步：`start()` 未配置时每 8 秒重试（最多 4 次），
+  `requestSync()` 也照常记 pending。
+- 同步不再每 30 秒整库导出/导入/推送：远端 revision 未变且无待推改动时直接跳过；
+  同步期间又答题则立刻补一轮，避免被 `importAll` 覆盖。
+- `mergeMeta` 的 `contentVersion`/`contentRevision` 改为跟随内容来源，修掉
+  「meta=13 但库里旧切分、启动还跳过重导入」。
+- 页眉新增同步状态徽标（Syncing / Synced HH:MM / Offline / Local），状态变化就地更新。
+- 同步带回远端改动时，若停留在设计页且无输入焦点，自动重绘。
+- 新增 `tools/deploy-en.mjs`：从 HEAD 打包并注入 `<base href="/en/<release>/">`，
+  配合 nginx `/en/rNN/*` 前缀重写，让发版后客户端立即换到新模块 URL。
+- 新增 `tests/p12/syncStatus.test.js`（3 条）与两条同步回归测试；门禁 p12 301 passed。
+
 ## [0.19.1] — 2026-12-02 · 接入 HttpOnly cookie 会话并部署到 dewfor
 
 - 同步服务端已迁移到 dewfor（`100.66.66.210:4010`，经 `sync.z-core.cn` 反代），SpellWell 侧跟随其新协议。

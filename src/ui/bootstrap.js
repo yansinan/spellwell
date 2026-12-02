@@ -24,6 +24,7 @@ import { toDayKey } from '../core/time.js';
 import { unitProgress as computeUnitProgress } from './masteryProgress.js';
 import { addSpeedRecord, normalizeSpeedHistory } from './speedStats.js';
 import { SyncManager } from '../sync/SyncManager.js';
+import { updateSyncBadges } from './SyncStatus.js';
 
 export const P1_WORD_IDS = Object.freeze(['w.fish', 'w.ship', 'w.night']);
 
@@ -188,25 +189,27 @@ export async function createPracticeWorkspace() {
   const refresh = async () => {
     snapshot = await readContent(adapter);
   };
+  const syncListeners = new Set();
+  const notifySyncApplied = (result) => {
+    for (const listener of [...syncListeners]) {
+      try { listener(result); } catch (error) { console.error('[SpellWell] sync applied listener failed', error); }
+    }
+  };
   const sync = new SyncManager({
     adapter,
     timeoutMs: 2500,
-    onChange: (status) => {
-      if (status.state === 'synced') void refresh();
+    onChange: (status) => updateSyncBadges(status),
+    onApplied: (result) => {
+      // 先刷新内存快照，再通知页面：屏幕需要重新读一遍才能看到新进度。
+      void refresh().then(() => notifySyncApplied(result));
     },
   });
-  // 本机没有 device token 时，仍要探测一次 cookie 会话：
-  // 服务端可能已下发 HttpOnly 会话 cookie，这时无需本机保存 token 也能同步。
-  if (sync.configured || await sync.detectSession()) {
-    // 启动只同步一次；sync.start() 不再重复触发，避免多推一次快照。
-    try {
-      await sync.syncOnce();
-      await refresh();
-    } catch (error) {
-      console.warn('[SpellWell] initial sync failed; continuing offline', error);
-    }
-    sync.start();
-  }
+  // 首次同步不阻塞首屏：网络慢时先把练习设计页渲染出来，同步在后台跑。
+  void sync.syncOnce().catch((error) => {
+    console.warn('[SpellWell] initial sync failed; continuing offline', error);
+  });
+  // 本机没有 device token 时，start() 里会重试探测 cookie 会话。
+  sync.start();
 
   const startPractice = async ({ units = null, mode = null } = {}) => {
     // 下一轮练习开始前重新读内容；当前会话不会因为后台编辑而重建。
@@ -294,6 +297,12 @@ export async function createPracticeWorkspace() {
       return history;
     },
     refresh,
+    /** 订阅「同步把远端改动落到本地」的事件；返回取消订阅函数。 */
+    onSyncApplied(listener) {
+      if (typeof listener !== 'function') return () => {};
+      syncListeners.add(listener);
+      return () => syncListeners.delete(listener);
+    },
     startPractice,
     // 兼容旧调试引用：默认全单元、后台默认模式
     loadReport: async () => ({

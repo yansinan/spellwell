@@ -31,6 +31,66 @@
   gap: 8px;
 }
 
+.sw-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--sw-radius-pill);
+  border: 1px solid var(--sw-line);
+  background: var(--sw-surface);
+  color: var(--sw-ink-faint);
+  font-family: var(--sw-font-en);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.sw-sync::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.sw-sync[data-state='synced'] {
+  color: var(--sw-mint-deep);
+  background: var(--sw-mint-soft);
+  border-color: transparent;
+}
+
+.sw-sync[data-state='syncing'] {
+  color: var(--sw-sky-deep);
+  background: var(--sw-sky-soft);
+  border-color: transparent;
+}
+
+.sw-sync__at {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.sw-sync[data-state='syncing']::before {
+  animation: sw-sync-pulse 1s ease-in-out infinite;
+}
+
+@keyframes sw-sync-pulse {
+  50% { opacity: 0.15; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-sync[data-state='syncing']::before { animation: none; }
+}
+
+/* 窄屏优先保证 Units/Stats/Sound 三个按钮，同步状态只留状态词。 */
+@media (max-width: 560px) {
+  .sw-sync__at { display: none; }
+  .sw-sync { font-size: 11px; padding: 0 8px; }
+}
+
 .sw-sound {
   height: 32px;
   padding: 0 12px;

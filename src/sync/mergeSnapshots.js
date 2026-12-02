@@ -51,15 +51,12 @@ function mergeMeta(local, remote, contentSource) {
     if (!record || typeof record !== 'object' || typeof record.key !== 'string') continue;
     byKey.set(record.key, record);
   }
-  const localRevision = Number(metaValue(local, 'contentRevision') ?? 0);
-  const remoteRevision = Number(metaValue(remote, 'contentRevision') ?? 0);
-  const chosenRevision = Math.max(localRevision, remoteRevision);
+  // 版本号必须跟着「内容实际取自哪一侧」走，不能两边取大：
+  // 否则会出现 meta=13 但库里是旧切分，启动时又因版本相同跳过重导入。
+  const chosenRevision = Number(metaValue(contentSource, 'contentRevision') ?? 0);
   if (chosenRevision > 0) byKey.set('contentRevision', { key: 'contentRevision', value: chosenRevision });
-  const localVersion = Number(metaValue(local, 'contentVersion') ?? 0);
-  const remoteVersion = Number(metaValue(remote, 'contentVersion') ?? 0);
-  if (Math.max(localVersion, remoteVersion) > 0) {
-    byKey.set('contentVersion', { key: 'contentVersion', value: Math.max(localVersion, remoteVersion) });
-  }
+  const chosenVersion = Number(metaValue(contentSource, 'contentVersion') ?? 0);
+  if (chosenVersion > 0) byKey.set('contentVersion', { key: 'contentVersion', value: chosenVersion });
   const speeds = new Map();
   for (const source of [local, remote]) {
     const record = records(source, 'meta').find((item) => item.key === 'speedHistory');

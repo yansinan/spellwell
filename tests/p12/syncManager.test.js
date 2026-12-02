@@ -67,6 +67,56 @@ test('SyncManager：服务不可用时保持离线且不抛错', async () => {
   assertEqual(manager.status.state, 'offline');
 });
 
+test('SyncManager：远端没变化且无待推改动时不再整库推送', async () => {
+  const adapter = new MemoryAdapter();
+  await adapter.init();
+  await adapter.put('words', { id: 'w.a', text: 'a' });
+  const storage = storageWithToken();
+  let serverRevision = 0;
+  let puts = 0;
+  let pushes = 0;
+  const fetchImpl = async (url, options = {}) => {
+    if (url.endsWith('/v1/snapshots') && (!options.method || options.method === 'GET')) {
+      if (serverRevision === 0) return response(404, { error: 'not_found' });
+      return response(200, { revision: serverRevision, snapshot: payload(serverRevision) });
+    }
+    if (url.endsWith('/v1/snapshots') && options.method === 'PUT') {
+      serverRevision += 1;
+      puts += 1;
+      pushes += 1;
+      return response(201, { revision: serverRevision });
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  function payload() {
+    return {
+      schemaVersion: 1,
+      exportedAt: 'x',
+      stores: {
+        words: [{ id: 'w.a', text: 'a' }], graphemes: [], sentences: [], confusables: [],
+        wordStates: [], graphemeStates: [], attempts: [], meta: [],
+      },
+    };
+  }
+  const manager = new SyncManager({ adapter, storage, fetchImpl, timeoutMs: 1000 });
+  const first = await manager.syncOnce();
+  assertEqual(first.state, 'synced');
+  assertEqual(puts, 1);
+
+  // 第二轮：远端版本 == 上次同步版本，本地没有 pending → 不导库、不推送
+  const second = await manager.syncOnce();
+  assertEqual(second.state, 'synced');
+  assertEqual(second.changed, false);
+  assertEqual(puts, 1);
+
+  // 有本地写入（答题）时必须照常推送
+  manager.markPending();
+  const third = await manager.syncOnce();
+  assertEqual(third.changed, true);
+  assertEqual(puts, 2);
+  assertEqual(pushes, 2);
+});
+
 test('SyncManager：首次绑定以远端为准，成功后清除标记', async () => {
   const adapter = new MemoryAdapter();
   await adapter.init();

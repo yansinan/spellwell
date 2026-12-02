@@ -9,6 +9,7 @@
 
 import { visibleUnitProgress } from './unitProgress.js';
 import { bestSpeed, formatPace } from './speedStats.js';
+import { syncBadgeMarkup } from './SyncStatus.js';
 
 function escape(value) {
   return String(value)
@@ -102,6 +103,7 @@ export class PracticeSetupScreen {
         <header class="sw-practice__header">
           <span class="sw-brand">SpellWell</span>
           <div class="sw-practice__tools">
+            ${syncBadgeMarkup(this.workspace?.sync?.status ?? null)}
             <span class="sw-progress">${composition}</span>
             ${best ? `<span class="sw-progress sw-speed-best">Best ${formatPace(best)}</span>` : ''}
           </div>

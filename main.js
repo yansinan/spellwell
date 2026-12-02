@@ -19,6 +19,7 @@ if (!root) throw new Error('Missing #app root element');
 
 const params = new URLSearchParams(window.location.search);
 let showSetup = null;
+let currentView = 'setup';
 
 async function boot() {
   if (params.get('dev') === '1') {
@@ -44,9 +45,11 @@ async function boot() {
         loadReport,
       };
     }
+    currentView = 'practice';
     new PracticeScreen({
       root,
       session,
+      sync: workspace.sync,
       debug: params.get('debug') === '1',
       onResult: async (result) => {
         await scheduler.recordAttempt(result);
@@ -62,6 +65,7 @@ async function boot() {
   };
 
   showSetup = async () => {
+    currentView = 'setup';
     await workspace.refresh();
     new PracticeSetupScreen({
       root,
@@ -69,6 +73,15 @@ async function boot() {
       onStart: ({ session, scheduler, loadReport, speedHistory, recordSpeed }) => mountPractice({ session, scheduler, loadReport, speedHistory, recordSpeed }),
     }).mount();
   };
+
+  // 同步把远端改动落到本地后：只在设计页时重绘，避免打断正在做的题。
+  // 用户正点在某个控件上时不重绘，等下一轮。
+  workspace.onSyncApplied(() => {
+    if (currentView !== 'setup') return;
+    const active = document.activeElement;
+    if (active && active !== document.body && typeof active.closest === 'function' && active.closest('.sw-setup')) return;
+    void showSetup();
+  });
 
   // 保留练习设计页；默认按记忆周期自动勾选单元，由孩子点 Start。
   await showSetup();

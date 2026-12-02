@@ -55,16 +55,18 @@ export class SyncManager {
    *   baseUrl?: string,
    *   fetchImpl?: typeof fetch,
    *   timeoutMs?: number,
-   *   onChange?: ((status: {state: string, lastSyncAt: number|null, error: string|null}) => void)|null
+   *   onChange?: ((status: {state: string, lastSyncAt: number|null, error: string|null}) => void)|null,
+   *   onApplied?: ((result: {state: string, revision: number|null, changed?: boolean}) => void)|null
    * }} input
    */
-  constructor({ adapter, storage = null, baseUrl = null, fetchImpl = globalThis.fetch, timeoutMs = 8000, onChange = null }) {
+  constructor({ adapter, storage = null, baseUrl = null, fetchImpl = globalThis.fetch, timeoutMs = 8000, onChange = null, onApplied = null }) {
     if (!adapter) throw new TypeError('SyncManager needs a StorageAdapter');
     this.adapter = adapter;
     this.storage = safeStorage(storage);
     this.baseUrl = baseUrl ?? this.storage?.getItem(SYNC_STORAGE_KEYS.BASE_URL) ?? DEFAULT_BASE_URL;
     this.fetchImpl = withTimeout(fetchImpl, timeoutMs);
     this.onChange = onChange;
+    this.onApplied = onApplied;
     this.syncing = false;
     this.interval = null;
     this.retryTimer = null;
@@ -72,6 +74,10 @@ export class SyncManager {
     this.visibilityHandler = null;
     this.pageHideHandler = null;
     this.status = { state: 'idle', lastSyncAt: null, error: null };
+    // 同步期间又有写入（答题/记录速度）时用来判断是否需要再跑一轮。
+    this.pendingSeq = 0;
+    this.detectBlockedUntil = 0;
+    this.detectTimer = null;
   }
 
   /** 有 device token，或已确认使用 cookie 会话时才算已配置。 */
@@ -93,7 +99,12 @@ export class SyncManager {
   }
 
   markPending() {
+    this.pendingSeq += 1;
     this.storage?.setItem(SYNC_STORAGE_KEYS.PENDING, '1');
+  }
+
+  #touchSynced() {
+    this.storage?.setItem(SYNC_STORAGE_KEYS.LAST_SYNC_AT, String(Date.now()));
   }
 
   #markSynced(revision) {
@@ -172,10 +183,11 @@ export class SyncManager {
   async syncOnce() {
     if (!this.configured && !(await this.#detectCookieSession())) {
       this.#setStatus('unconfigured');
-      return { state: 'unconfigured', revision: null };
+      return { state: 'unconfigured', revision: null, changed: false };
     }
     if (this.syncing) return { state: 'busy', revision: null };
     this.syncing = true;
+    const seqAtStart = this.pendingSeq;
     this.#setStatus('syncing');
     try {
       const client = this.#client();
@@ -183,17 +195,36 @@ export class SyncManager {
       for (let attempt = 0; attempt <= MAX_CONFLICT_RETRIES; attempt += 1) {
         try {
           const remote = await client.pull();
+          const remoteRevision = remote?.revision ?? 0;
+          // 远端没变、本地也没有待推改动时，不再整库导出/导入/推送：
+          // 既省掉每 30 秒一次的全量写库，也缩小覆盖并发写入的窗口。
+          if (remoteRevision === this.lastRevision && remoteRevision > 0
+              && !this.pending && this.pendingSeq === seqAtStart && !this.firstBind) {
+            this.#touchSynced();
+            this.#setStatus('synced');
+            return { state: 'synced', revision: remoteRevision, changed: false };
+          }
+          const hadLocalChanges = this.pending;
+          const remoteChanged = remoteRevision !== this.lastRevision;
           const local = await this.adapter.exportAll();
           const merged = mergeSnapshots(local, remote?.snapshot ?? null, { preferRemote: this.firstBind });
           await this.adapter.importAll(merged);
           const pushed = await client.push({
-            baseRevision: remote?.revision ?? 0,
+            baseRevision: remoteRevision,
             snapshot: merged,
           });
           this.clearFirstBind();
           this.#markSynced(pushed.revision);
+          // 同步过程中孩子又答了题：不要把那一次写入留在 pending 里等 30 秒。
+          if (this.pendingSeq !== seqAtStart) this.requestSync(0);
           this.#setStatus('synced');
-          return { state: 'synced', revision: pushed.revision };
+          const applied = {
+            state: 'synced',
+            revision: pushed.revision,
+            changed: hadLocalChanges || remoteChanged,
+          };
+          try { this.onApplied?.(applied); } catch (err) { console.error('[SpellWell] sync applied listener failed', err); }
+          return applied;
         } catch (error) {
           lastError = error;
           if (error instanceof SyncHttpError && error.status === 409 && attempt < MAX_CONFLICT_RETRIES) {
@@ -230,6 +261,8 @@ export class SyncManager {
   async #detectCookieSession() {
     if (this.storage?.getItem(SYNC_STORAGE_KEYS.SESSION) === 'cookie') return true;
     if (this.deviceToken) return false;
+    // 探测失败后 60 秒内不再重试，避免未绑定设备的定时同步反复打 /v1/me。
+    if (Date.now() < this.detectBlockedUntil) return false;
     try {
       const client = createSyncClient({
         baseUrl: this.baseUrl,
@@ -238,15 +271,18 @@ export class SyncManager {
       });
       await client.me();
       this.markCookieSession();
+      this.detectBlockedUntil = 0;
       return true;
     } catch {
+      this.detectBlockedUntil = Date.now() + 60000;
       return false;
     }
   }
 
   /** 防抖请求一次同步；失败不抛出。 */
   requestSync(delayMs = 800) {
-    if (!this.configured) return;
+    // 未配置时也记 pending：cookie 会话可能在本轮稍后才探测成功，
+    // 早期直接 return 会让「页面开着但一直不同步」。
     this.markPending();
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = setTimeout(() => {
@@ -255,22 +291,53 @@ export class SyncManager {
     }, Math.max(0, delayMs));
   }
 
-  /** 启动定时同步；网络恢复时再触发一次。 */
+  /**
+   * 启动同步：定时轮询 + 网络恢复/页面隐藏时补一次。
+   * 没配置时不再直接退出——先小步重试探测 cookie 会话，
+   * 否则一次探测失败会让整个页面会话都不同步。
+   */
   start({ intervalMs = 30000 } = {}) {
     this.stop();
-    if (!this.configured) return;
-    this.interval = setInterval(() => { void this.syncOnce(); }, Math.max(5000, intervalMs));
-    if (typeof globalThis.addEventListener === 'function') {
-      this.onlineHandler = () => { void this.syncOnce(); };
-      globalThis.addEventListener('online', this.onlineHandler);
-      // 页面被切走或关闭前，把待同步的改动刷一次，避免最后一题没上传。
-      this.visibilityHandler = () => {
-        if (globalThis.document?.visibilityState === 'hidden') this.flush();
-      };
-      this.pageHideHandler = () => this.flush();
-      globalThis.document?.addEventListener('visibilitychange', this.visibilityHandler);
-      globalThis.addEventListener('pagehide', this.pageHideHandler);
-    }
+    this.intervalMs = Math.max(5000, intervalMs);
+    this.#attachLifecycle();
+    if (this.configured) this.#ensureInterval();
+    else this.#retryDetect();
+  }
+
+  #attachLifecycle() {
+    if (typeof globalThis.addEventListener !== 'function') return;
+    this.onlineHandler = () => { void this.syncOnce(); };
+    globalThis.addEventListener('online', this.onlineHandler);
+    // 页面被切走或关闭前，把待同步的改动刷一次，避免最后一题没上传。
+    this.visibilityHandler = () => {
+      if (globalThis.document?.visibilityState === 'hidden') this.flush();
+    };
+    this.pageHideHandler = () => this.flush();
+    globalThis.document?.addEventListener('visibilitychange', this.visibilityHandler);
+    globalThis.addEventListener('pagehide', this.pageHideHandler);
+  }
+
+  #ensureInterval() {
+    if (this.interval || !this.configured) return;
+    this.interval = setInterval(() => { void this.syncOnce(); }, this.intervalMs ?? 30000);
+  }
+
+  /** 未配置时的探测重试：8 秒一轮，最多 4 次；一旦成功接管为定时同步。 */
+  #retryDetect(attempt = 0) {
+    const MAX_ATTEMPTS = 4;
+    if (typeof setTimeout !== 'function') return;
+    if (this.detectTimer) clearTimeout(this.detectTimer);
+    this.detectTimer = setTimeout(async () => {
+      this.detectTimer = null;
+      if (this.configured) { this.#ensureInterval(); return; }
+      const ok = await this.#detectCookieSession();
+      if (ok) {
+        this.#ensureInterval();
+        void this.syncOnce();
+        return;
+      }
+      if (attempt + 1 < MAX_ATTEMPTS) this.#retryDetect(attempt + 1);
+    }, 8000);
   }
 
   /**
@@ -291,6 +358,8 @@ export class SyncManager {
   stop() {
     if (this.interval) clearInterval(this.interval);
     this.interval = null;
+    if (this.detectTimer) clearTimeout(this.detectTimer);
+    this.detectTimer = null;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
     if (this.onlineHandler && typeof globalThis.removeEventListener === 'function') {

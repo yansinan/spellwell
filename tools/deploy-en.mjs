@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+/**
+ * @layer tools
+ * @doc §5.3 存储层平移策略
+ *
+ * 部署英语站到 dewfor 的 /en 目录。
+ *
+ * 为什么需要它：
+ *   站点没有构建步骤，模块 URL 不带内容指纹；nginx 即使把 js/css 设成
+ *   no-cache，已经缓存了旧响应的客户端在过期前也不会重新请求。
+ *   这里给三个入口 HTML 注入 `<base href="/en/<release>/">`，
+ *   让整棵模块图换到新的 URL 空间，旧缓存自然失效。
+ *
+ * nginx 侧需要一条前缀重写（一次性配置）：
+ *   location ~ ^/en/r[A-Za-z0-9._-]+/(.*)$ {
+ *       root /usr/share/nginx/html/amberHomework;
+ *       expires 30d;
+ *       rewrite ^/en/r[A-Za-z0-9._-]+/(.*)$ /en/$1 break;
+ *   }
+ *
+ * 用法：
+ *   node tools/deploy-en.mjs --release r13-1
+ *   node tools/deploy-en.mjs --release r13-1 --dry-run
+ */
+
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+function arg(name, fallback = null) {
+  const index = process.argv.indexOf(`--${name}`);
+  return index >= 0 && process.argv[index + 1] ? process.argv[index + 1] : fallback;
+}
+const has = (name) => process.argv.includes(`--${name}`);
+
+const release = arg('release');
+const host = arg('host', 'dr@100.66.66.210');
+const remoteDir = arg('dir', '~/workspace/amberHomework/en');
+const dryRun = has('dry-run');
+
+if (!release) {
+  console.error('缺少 --release，例如：--release r13-1');
+  process.exit(1);
+}
+if (!/^[A-Za-z0-9._-]+$/.test(release)) {
+  console.error('release 只能包含字母、数字、点、下划线、连字符');
+  process.exit(1);
+}
+
+const base = `/en/${release}/`;
+const html = [
+  { path: 'index.html', mode: 'insert' },
+  { path: 'src/admin/index.html', mode: 'replace', from: '<base href="/src/admin/" />', to: `<base href="${base}src/admin/" />` },
+  { path: 'src/sync/setup.html', mode: 'replace', from: '<base href="/src/sync/" />', to: `<base href="${base}src/sync/" />` },
+];
+
+const work = mkdtempSync(join(tmpdir(), 'spellwell-deploy-'));
+const tarball = join(tmpdir(), `spellwell-${release}.tgz`);
+
+function run(command, label) {
+  const result = spawnSync('bash', ['-lc', command], { cwd: root, stdio: 'inherit' });
+  if (result.status !== 0) {
+    console.error(`\n失败：${label}`);
+    process.exit(result.status ?? 1);
+  }
+}
+
+try {
+  // 1) 只部署已提交的内容，避免把工作区里的半成品带上线
+  run(`git archive HEAD index.html main.js src styles migration | tar -x -C ${JSON.stringify(work)}`, 'git archive');
+
+  // 2) 注入版本化 base
+  for (const item of html) {
+    const file = join(work, item.path);
+    let source = readFileSync(file, 'utf8');
+    if (item.mode === 'insert') {
+      if (source.includes('<base ')) throw new Error(`${item.path} 已有 base，脚本不再猜`);
+      source = source.replace(/<head>/i, `<head>\n    <base href="${base}" />`);
+    } else {
+      if (!source.includes(item.from)) throw new Error(`${item.path} 找不到 ${item.from}`);
+      source = source.replace(item.from, item.to);
+    }
+    writeFileSync(file, source);
+    console.log(`base → ${item.path}`);
+  }
+
+  // 3) 打包
+  run(`tar -czf ${JSON.stringify(tarball)} -C ${JSON.stringify(work)} .`, 'tar');
+  if (dryRun) {
+    console.log(`\n[dry-run] ${tarball}`);
+    process.exit(0);
+  }
+
+  // 4) 上传并解包
+  run(`scp -o BatchMode=yes ${JSON.stringify(tarball)} ${host}:/tmp/`, 'scp');
+  run(
+    `ssh -o BatchMode=yes ${host} 'tar -xzf /tmp/${`spellwell-${release}.tgz`} -C ${remoteDir} && rm -f /tmp/${`spellwell-${release}.tgz`}'`,
+    'ssh extract',
+  );
+
+  console.log(`\n已部署 ${release} → ${host}:${remoteDir}`);
+  console.log(`验证：curl -s https://wx.z-core.cn/en/src/storage/contentImport.js | grep CONTENT_VERSION`);
+  console.log(`      curl -s https://wx.z-core.cn${base}src/storage/contentImport.js | grep CONTENT_VERSION`);
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}

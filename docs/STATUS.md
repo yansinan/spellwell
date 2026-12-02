@@ -84,12 +84,15 @@ src/content/confusables.json
 SpellWell SYNC_SERVER_URL=https://sync.z-core.cn + SYNC_KEEP_PREFIX=1
 ```
 
-同步时点（ADR-0048）：
+同步时点（ADR-0048 / ADR-0050）：
 
 ```text
-启动同步一次 · 答题后防抖 · 记录速度 · 30 秒轮询 · online 事件
-页面隐藏/关闭 flush · 后台写入后主动同步 · 后台「立即同步」按钮
+启动同步一次（不阻塞首屏）· 答题后防抖 · 记录速度 · 30 秒轮询（无变化则只 GET）
+online 事件 · 页面隐藏/关闭 flush · 后台写入后主动同步
 ```
+
+页眉显示实时状态：`Syncing` / `Synced HH:MM` / `Offline` / `Local`；
+同步带回远端改动时，设计页自动重绘（正在做题时不动）。
 
 认证两种模式：HttpOnly cookie 会话（`ss_device`）或本机 bearer token；
 本机不保存 token 也能同步。详见 [SYNC](SYNC.md)。
