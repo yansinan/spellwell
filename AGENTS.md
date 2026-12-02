@@ -192,6 +192,8 @@ node tools/serve.mjs
 - 后台可经 `LearningStateService` 设置 unstarted/reviewing/mastered；单元状态派生；见 ADR-0038。
 - 所有例句必须有中文 `translation`；T-CLOZE 显示中文翻译；见 CONTENT_SPEC。
 - 同步服务为 P12 接入：浏览器 IndexedDB + `/sync` 代理 + 快照 merge；固定 projectId 见 `src/sync/config.js`；首次 Pairing 远端优先，之后设备平等；配对面板/版本状态见 `SyncAdmin`；见 ADR-0041。
+- 同步时点：启动同步一次、答题后防抖、30 秒轮询、online 事件、页面隐藏/关闭 flush、后台写入后主动同步；见 ADR-0048。
+- 同步上游：经 nginx 域名用 `SYNC_SERVER_URL=https://sync.z-core.cn` + `SYNC_KEEP_PREFIX=1`；直连 IP:端口要去掉 /sync 前缀；见 ADR-0048。
 - 未到期词不 filler 补题；未 mastered 进度封顶（learning 88/reviewing 92/probe 96）；见 ADR-0039。
 - 单元选择按年级/学期分组，每个序列以最后一个已练单元推导下一个新单元；未启动序列不显示；序列练到末尾时激活下一学期；见 ADR-0039。
 - 首次错词在本轮后半段换题型强化一次；不额外写状态；见 ADR-0040。

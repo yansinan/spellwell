@@ -14,6 +14,7 @@ import {
   readPracticeSettings,
   savePracticeSettings,
 } from '../storage/practiceSettings.js';
+import { SyncManager } from '../sync/SyncManager.js';
 
 function escape(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -25,6 +26,8 @@ function escape(value) {
 export async function mountPracticeSettings(root) {
   const adapter = new IndexedDBAdapter();
   await adapter.init();
+  // 练习设置也是本机数据：保存后立即请求一次同步，不等 30 秒轮询。
+  const syncManager = new SyncManager({ adapter });
   let settings;
   try {
     settings = await readPracticeSettings(adapter);
@@ -66,6 +69,7 @@ export async function mountPracticeSettings(root) {
           defaultMode: String(new FormData(form).get('mode')),
         });
         settings = await savePracticeSettings(adapter, next);
+        syncManager.requestSync();
         if (typeof BroadcastChannel === 'function') {
           const channel = new BroadcastChannel('spellwell-content');
           channel.postMessage({ type: 'content-updated', settings: true });

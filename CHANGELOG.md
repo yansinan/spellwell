@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## [0.19.0] — 2026-12-01 · 同步时点收敛
+
+- 配置与现实对齐：`docker-compose.yml` 改为 `SYNC_SERVER_URL=https://sync.z-core.cn` + `SYNC_KEEP_PREFIX=1`；`docs/SYNC.md` 更新实际部署与「同步时点」清单（ADR-0048）。
+- 启动只同步一次：`SyncManager.start()` 不再重复触发一次同步。
+- 新增 `SyncManager.flush()`：页面隐藏（visibilitychange）或关闭（pagehide）时立刻上传待同步改动，不再等 30 秒轮询。
+- 后台写入后主动同步：内容保存、单元/单词学习状态、教材切换、练习设置保存后立即请求同步。
+- 修复后台与同步设置页的 `base href`：改回 `/src/admin/`、`/src/sync/`，避免 `AdminApp.js` 404 导致后台白屏。
+- 新增 `tests/p12/syncFlush.test.js` 回归测试（4 条）。
+
 ## [0.18.2] — 2026-11-19 · 运行中自适应队列定为下一阶段（P13，方案 B）
 
 - 所有者决定：P13「运行中自适应队列」提前到 P12 之前，采用**方案 B**（丢弃后续新词后补等量复习题，题量不变）；当前不实施。

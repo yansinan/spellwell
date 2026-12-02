@@ -16,7 +16,10 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.PORT ?? 4173);
 const host = process.env.HOST ?? '0.0.0.0';
-const syncServer = process.env.SYNC_SERVER_URL ?? 'http://helix:4010';
+const syncServer = process.env.SYNC_SERVER_URL ?? 'http://127.0.0.1:4010';
+// 直连服务(http://IP:4010) 需要去掉 /sync 前缀；
+// 经 nginx 域名(https://sync.z-core.cn) 必须保留 /sync 前缀
+const syncKeepPrefix = process.env.SYNC_KEEP_PREFIX === '1';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -57,7 +60,7 @@ const server = createServer(async (request, response) => {
   if (pathname === '/sync' || pathname.startsWith('/sync/')) {
     const search = new URL(request.url ?? '/', 'http://localhost').search;
     const target = new URL(syncServer);
-    const targetPath = `${pathname.slice('/sync'.length) || '/'}${search}`;
+    const targetPath = `${(syncKeepPrefix ? pathname : pathname.slice('/sync'.length)) || '/'}${search}`;
     const transport = target.protocol === 'https:' ? httpsRequest : httpRequest;
     const upstream = transport({
       protocol: target.protocol,

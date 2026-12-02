@@ -16,8 +16,8 @@ IndexedDB A                       IndexedDB B
     │                                 │
     └──── /sync 同源代理 ──────────────┘
                    │
-          http://helix:4010
-          indexDB-snapshot-sync
+         https://sync.z-core.cn
+         （nginx → 同步服务）
 ```
 
 - 调度、题型、判定仍然全部在浏览器；
@@ -35,23 +35,36 @@ node tools/serve.mjs
 # http://localhost:4173
 ```
 
-同步服务已由另一台主机运行：
-
-```text
-http://helix:4010
-```
-
-`tools/serve.mjs` 默认代理：
-
-```text
-/sync/* → http://helix:4010/*
-```
-
-也可覆盖：
+容器部署：
 
 ```bash
-SYNC_SERVER_URL=http://127.0.0.1:4010 node tools/serve.mjs
+sudo docker compose up -d
 ```
+
+`tools/serve.mjs` 的上游由环境变量决定：
+
+| 变量 | 默认 | 含义 |
+|---|---|---|
+| `SYNC_SERVER_URL` | `http://127.0.0.1:4010` | 同步服务地址 |
+| `SYNC_KEEP_PREFIX` | 未设置 | 设为 `1` 时转发保留 `/sync` 前缀 |
+| `PORT` / `HOST` | `4173` / `0.0.0.0` | 静态服务监听 |
+
+**前缀规则**：
+
+```text
+直连 IP:端口（http://100.66.66.210:4010）→ 去掉 /sync 前缀
+经 nginx 域名（https://sync.z-core.cn）→ 保留 /sync 前缀（SYNC_KEEP_PREFIX=1）
+```
+
+当前生产配置（`docker-compose.yml`）：
+
+```text
+SYNC_SERVER_URL=https://sync.z-core.cn
+SYNC_KEEP_PREFIX=1
+```
+
+同步服务实际运行在 `dewfor`（tailscale `100.66.66.210:4010`），由 `sync.z-core.cn` 的 nginx 反代；
+`helix` 上不再运行 indexDB-snapshot-sync。
 
 ## 固定项目
 
@@ -174,16 +187,38 @@ enroll / pairing → 返回一次 deviceToken
 - 409 revision conflict 最多重试 3 次；
 - 任何同步错误只记录状态，不写入学习状态。
 
+## 同步时点
+
+一次 `syncOnce()` 固定是「先拉后推」：
+
+```text
+GET /v1/snapshots → exportAll → mergeSnapshots → importAll → PUT /v1/snapshots
+```
+
+| 时点 | 上传 | 下载 | 位置 |
+|---|---|---|---|
+| 应用启动（有 deviceToken 时） | ✅ | ✅ | `bootstrap.js` 初始同步 |
+| 每答完一题 | ✅ | ✅ | 800ms 防抖，一轮 20 题合并成 1—2 次 |
+| 记录速度 | ✅ | ✅ | `bootstrap.js` recordSpeed |
+| 定时轮询（30 秒） | ✅ | ✅ | 即使无改动也会全量上传 |
+| 网络恢复（online 事件） | ✅ | ✅ | `SyncManager` |
+| 页面隐藏 / 关闭前 | ✅ | ✅ | `visibilitychange` / `pagehide` 触发 flush |
+| 后台改内容 / 学习状态 / 设置 | ✅ | ✅ | 后台写入后主动请求同步 |
+| 后台「立即同步」按钮 | ✅ | ✅ | 之后额外 pull 一次刷新远端 revision |
+| 后台打开同步面板 | ❌ | 仅读远端 revision | 用于显示版本 |
+
+不触发的写入：以上未列出的写入不会主动同步；等待下一次轮询或手动同步。
+
 ## 生产部署
 
 浏览器所在静态站点需要把 `/sync/*` 反向代理到同步服务；
-否则浏览器会因为跨域无法直接访问 `helix:4010`。
+否则浏览器会因为跨域无法直接访问上游。
 
 示例 Nginx：
 
 ```nginx
 location /sync/ {
-  proxy_pass http://helix:4010/;
+  proxy_pass http://127.0.0.1:4010/;
   proxy_set_header Host $host;
 }
 ```

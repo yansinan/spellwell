@@ -198,6 +198,7 @@ export async function createPracticeWorkspace() {
     },
   });
   if (sync.configured) {
+    // 启动只同步一次；sync.start() 不再重复触发，避免多推一次快照。
     try {
       await sync.syncOnce();
       await refresh();

@@ -26,6 +26,7 @@ import { autoSegment, parseBatch } from './WordImporter.js';
 import { ADMIN_LEARNING_STATUSES, LearningStateService, deriveUnitStatus } from './LearningStateService.js';
 import { mountSyncAdmin } from './SyncAdmin.js';
 import { buildHistoryAnalytics, renderHistoryAnalytics } from './HistoryAnalytics.js';
+import { SyncManager } from '../sync/SyncManager.js';
 
 async function load(name) {
   const response = await fetch(new URL(`../content/${name}.json`, import.meta.url));
@@ -135,6 +136,10 @@ export async function mountAdmin(root) {
     }
   }
   const learningService = adapter ? new LearningStateService(adapter) : null;
+  // 后台写入后主动同步一次，避免内容/学习状态要等 30 秒轮询才上传。
+  const syncManager = adapter ? new SyncManager({ adapter }) : null;
+  /** 后台改完本机数据后请求一次同步；未启用同步时是空操作。 */
+  const requestSync = () => { syncManager?.requestSync(); };
   let learningStates = new Map();
   if (learningService) learningStates = await learningService.load();
   const selectedUnit = content.words.items.find((item) => item.id === selectedWordId)?.unitId;
@@ -187,6 +192,7 @@ export async function mountAdmin(root) {
       channel.postMessage({ type: 'content-updated', revision });
       channel.close();
     }
+    requestSync();
     return true;
   };
 
@@ -489,6 +495,7 @@ export async function mountAdmin(root) {
           const states = await learningService.setUnitStatus(unit.items, status);
           for (const state of states) learningStates.set(String(state.wordId), state);
           notice = `已将「${unit.label}」设为「${label}」。`;
+          requestSync();
         } catch (error) {
           notice = `学习状态保存失败：${String(error.message ?? error)}`;
         }
@@ -504,6 +511,7 @@ export async function mountAdmin(root) {
           const state = await learningService.setWordStatus(word.id, status);
           learningStates.set(String(state.wordId), state);
           notice = `已将 ${word.text} 设为「${learningLabel(status)}」。`;
+          requestSync();
         } catch (error) {
           notice = `学习状态保存失败：${String(error.message ?? error)}`;
         }
@@ -537,6 +545,7 @@ export async function mountAdmin(root) {
       searchQuery = '';
       unitPage = 0;
       if (adapter) await saveActiveTextbook(adapter, activeTextbook);
+      requestSync();
       selectedWordId = activeWords()[0]?.id ?? null;
       collapsedLevels.clear();
       for (const word of activeWords()) {

@@ -67,6 +67,9 @@ export class SyncManager {
     this.syncing = false;
     this.interval = null;
     this.retryTimer = null;
+    this.onlineHandler = null;
+    this.visibilityHandler = null;
+    this.pageHideHandler = null;
     this.status = { state: 'idle', lastSyncAt: null, error: null };
   }
 
@@ -207,8 +210,29 @@ export class SyncManager {
     if (typeof globalThis.addEventListener === 'function') {
       this.onlineHandler = () => { void this.syncOnce(); };
       globalThis.addEventListener('online', this.onlineHandler);
+      // 页面被切走或关闭前，把待同步的改动刷一次，避免最后一题没上传。
+      this.visibilityHandler = () => {
+        if (globalThis.document?.visibilityState === 'hidden') this.flush();
+      };
+      this.pageHideHandler = () => this.flush();
+      globalThis.document?.addEventListener('visibilitychange', this.visibilityHandler);
+      globalThis.addEventListener('pagehide', this.pageHideHandler);
     }
-    this.requestSync(0);
+  }
+
+  /**
+   * 立即把待同步的改动刷一次，不等防抖。
+   * 页面隐藏/关闭时调用；没有待同步内容时直接跳过。
+   */
+  flush() {
+    if (!this.configured) return false;
+    if (!this.pending) return false;
+    if (this.retryTimer) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = null;
+    }
+    void this.syncOnce();
+    return true;
   }
 
   stop() {
@@ -220,5 +244,13 @@ export class SyncManager {
       globalThis.removeEventListener('online', this.onlineHandler);
     }
     this.onlineHandler = null;
+    if (this.visibilityHandler && typeof globalThis.document?.removeEventListener === 'function') {
+      globalThis.document.removeEventListener('visibilitychange', this.visibilityHandler);
+    }
+    this.visibilityHandler = null;
+    if (this.pageHideHandler && typeof globalThis.removeEventListener === 'function') {
+      globalThis.removeEventListener('pagehide', this.pageHideHandler);
+    }
+    this.pageHideHandler = null;
   }
 }

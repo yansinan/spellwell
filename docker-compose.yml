@@ -10,7 +10,9 @@
 #   - 源码 bind mount 到 /app（只读），改代码刷新页面即生效
 #   - 纯静态前端，无运行时数据，不挂载任何状态目录
 #   - 以宿主机 uid 1000 运行；HOME=/tmp 避免任何 ~/.cache 外溢
-#   - /sync 反代到宿主 :4010（indexDB-snapshot-sync），helix 经 host-gateway 解析
+#   - /sync 反代到同步服务；上游地址由 SYNC_SERVER_URL 决定
+#     直连 IP:端口（http://100.66.66.210:4010）→ 不保留 /sync 前缀
+#     经 nginx 域名（https://sync.z-core.cn）→ 必须保留 /sync 前缀，用 SYNC_KEEP_PREFIX=1
 #   - 最小权限：cap_drop ALL（非特权端口，无需任何 cap）
 
 services:
@@ -28,9 +30,12 @@ services:
     environment:
       - HOME=/tmp
       - TZ=Asia/Shanghai
-      - SYNC_SERVER_URL=http://helix:4010
+      # 经 nginx 域名访问：sync.z-core.cn 把 /sync/* 转发到同步服务，所以保留前缀。
+      - SYNC_SERVER_URL=https://sync.z-core.cn
+      - SYNC_KEEP_PREFIX=1
     extra_hosts:
       - "helix:host-gateway"
+      - "dewfor:host-gateway"
     cap_drop:
       - ALL
     healthcheck:
