@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [0.21.10] — 2026-12-03 · 更正考试模块上线状态
+
+- 更正 STATUS.md：P13 考试模块**已上线**（此前误记为「未部署」）。
+  核实方式：dewfor 上 `/en/` 目录含 `ExamSetupScreen.js` / `ExamDueScreen.js` / `ExamPlanBuilder.js`，
+  与本地 HEAD 的 sha256 完全一致；公网 `https://wx.z-core.cn/en/` 浏览器实测可打开「考试 · 错题回顾」并进入范围选择。
+- 补充说明：`index.html` 的 `base href` 里的 release id 只是 URL 版本标记（nginx 会把 `/en/rNN/*` 重写回 `/en/*`），
+  判断线上功能要看文件内容，不能只看 base 里的版本号。
+
 ## [0.21.9] — 2026-12-03 · 进度同步与死代码清理
 
 - `docs/STATUS.md` 对齐实际：门禁数字改为 P10 251 / P11 255，线上版本 r14-6，ADR 上限 0054，部署示例 r14-7。
