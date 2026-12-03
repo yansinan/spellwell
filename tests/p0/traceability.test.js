@@ -72,7 +72,7 @@ test('AGENTS 是执行入口：必读顺序、门禁命令、完成定义都在'
   assertMatch(agents, /docs\/DESIGN\.md/);
   assertMatch(agents, /docs\/TRACEABILITY\.md/);
   assertMatch(agents, /docs\/ROADMAP\.md/);
-  assertMatch(agents, /node tests\/runTests\.js --phase=p12/);
+  assertMatch(agents, /node tests\/runTests\.js --phase=p13/);
   assertMatch(agents, /完成定义/);
   assertMatch(agents, /不新增依赖/);
   assertMatch(agents, /P14 未 PASS 不进入 P12/);

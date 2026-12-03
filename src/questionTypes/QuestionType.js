@@ -10,7 +10,7 @@
  */
 
 import { ERROR_TYPES } from '../core/contracts.js';
-import { ContractError, NotImplementedError } from '../core/errors.js';
+import { ContractError } from '../core/errors.js';
 
 export const QUESTION_TYPE_CONTRACT_VERSION = 1;
 
@@ -72,23 +72,4 @@ export function defineQuestionType(definition) {
     contractVersion: QUESTION_TYPE_CONTRACT_VERSION,
   });
   return Object.freeze({ meta, build, judge });
-}
-
-/**
- * P0 骨架：meta 已冻结，build/judge 明确抛错，防止“看似可用”。
- * P1/P4/P5/P6 实现时改用 defineQuestionType。
- * @param {{id: string, phase: string, task: string, repairs: string[]}} definition
- * @returns {{meta: QuestionTypeMeta, build: Function, judge: Function}}
- */
-export function createStubType(definition) {
-  const { id, phase } = definition;
-  return defineQuestionType({
-    ...definition,
-    build() {
-      throw new NotImplementedError(phase, `${id}.build`);
-    },
-    judge() {
-      throw new NotImplementedError(phase, `${id}.judge`);
-    },
-  });
 }

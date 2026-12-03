@@ -157,7 +157,7 @@
 | R-SCHED-06 | 到期词不足时按“最久未练且今天没练过”补足题量（可跨已学单元） | `Scheduler.buildDailyQueue` + ADR-0044/0046 | `tests/p12/repairAndPadding.test.js` + `queueComposition.test.js` | P12 | ✅ |
 | R-SCHED-07 | 新词数量按复习缺口与正确率增补（缺口≥8 按挑战上限；否则 0..模式上限；首次按目标题量） | `practiceLimits` + `Scheduler` + ADR-0046 | `tests/p12/queueComposition.test.js` | P12 | ✅ |
 | R-SCHED-08 | 题量不足时练习前自动加入下一个新单元（无开关） | `selectAutoUnits` + `bootstrap` + ADR-0046 | `tests/p12/queueComposition.test.js` + 浏览器 | P12 | ✅ |
-| R-SCHED-09 | 运行中自适应队列：答错达标即停新词并换复习题 | 计划：`PracticeSession.replaceUpcoming` + Scheduler + PracticeScreen + ADR-0047 | 待 P13 实现 | P13 | ⏳ |
+| R-SCHED-09 | 运行中自适应队列：答错达标即停新词并换复习题 | 计划：`PracticeSession.replaceUpcoming` + Scheduler + PracticeScreen + ADR-0047 | 待 P14 实现 | P14 | ⏳ |
 | R-REPAIR-01 | 错题强化回放孩子真实错误（含插入/漏写分类） | `ErrorReplay` + `QuestionSpecBuilder` + `buildRepairSpec` + ADR-0045 | `tests/p12/repairAndPadding.test.js` | P12 | ✅ |
 | R-SPEECH-01 | 原生单词/例句朗读 | `src/ui/speech.js` + PracticeScreen | `tests/p12/speech.test.js` | P12 | ✅ |
 | R-SPEECH-02 | 所有题型自动朗读 | `PracticeScreen` 自动朗读 | 浏览器 | P12 | ✅ |

@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [0.21.9] — 2026-12-03 · 进度同步与死代码清理
+
+- `docs/STATUS.md` 对齐实际：门禁数字改为 P10 251 / P11 255，线上版本 r14-6，ADR 上限 0054，部署示例 r14-7。
+- `docs/STATUS.md` 补记两条已知限制：P13 考试模块代码已合入但线上仍是 r14-6（考试前），考试结果与日常练习进度分开记录。
+- `docs/TRACEABILITY.md`：R-SCHED-09 的阶段由 P13 修正为 P14（考试模块插入导致的编号顺延）。
+- `AGENTS.md`：门禁命令改为 `--phase=p13`，P14 启动提示词改为先建 `tests/p14/`。
+- `docs/decisions/0047-adaptive-queue.md`：标题与验收标准里的阶段号由 P13 修正为 P14。
+- 删除死代码：`createStubType`（P0 骨架，9 个题型全部实现后已无引用）、`errorsForType`，及随之无用的 `NotImplementedError` 导入。
+- 门禁：p13 343 passed。
+
 ## [0.21.8] — 2026-12-02 · 设置页「本次练习」与真实队列同源
 
 - 预览数字改由 `previewPractice` 计算，与开练共用 `buildQueueFor`，不再估算（ADR-0054）。

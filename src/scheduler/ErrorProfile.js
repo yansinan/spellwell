@@ -87,15 +87,6 @@ export function primaryError(list) {
 }
 
 /**
- * @param {import('../core/contracts.js').ErrorProfile[]} list
- * @param {string} type
- * @returns {import('../core/contracts.js').ErrorProfile[]}
- */
-export function errorsForType(list, type) {
-  return list.filter((item) => item.type === type);
-}
-
-/**
  * 家长端短句：具体到“哪个词的哪个块”，而不是正确率。
  * @param {import('../core/contracts.js').ErrorProfile} profile
  * @param {{wordText?: string, focusText?: string}} [context]

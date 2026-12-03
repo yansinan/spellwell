@@ -1,6 +1,6 @@
 # SpellWell 当前工程状态
 
-> 更新时间：2026-12-02 · contentVersion 13 · P13 考试模块完成 · 线上 r14-5 · P14 下一步
+> 更新时间：2026-12-03 · contentVersion 13 · P13 考试模块完成 · 线上 r14-6 · P14 下一步
 
 ## 1. 阶段
 
@@ -15,7 +15,7 @@
 
 ```bash
 node tests/runTests.js --phase=p13
-# P9 249 · P10 250 · P11 254 · P12 303 · P13 343
+# P9 249 · P10 251 · P11 255 · P12 303 · P13 343
 ```
 
 编号调整（2026-12-02）：考试模块插入为 P13，原 P13「自适应队列」顺延为 P14，
@@ -110,7 +110,7 @@ sudo docker compose up -d      # 容器 spellwell，源码 bind mount 只读
 英语站上线到 dewfor（`wx.z-core.cn/en/`）：
 
 ```bash
-node tools/deploy-en.mjs --release r13-3   # 每次发版必须换 release
+node tools/deploy-en.mjs --release r14-7   # 每次发版必须换 release
 ```
 
 脚本从 HEAD 打包（不带工作区未提交改动），给 `index.html`、后台、同步设置页注入
@@ -132,7 +132,7 @@ node tools/deploy-en.mjs --release r13-3   # 每次发版必须换 release
 | [SEGMENTATION_AUDIT](SEGMENTATION_AUDIT.md) | 分词审计 |
 | [PEP_VOCAB_BASE](PEP_VOCAB_BASE.md) | 人教词库来源 |
 | [FLTRP_VOCAB_BASE](FLTRP_VOCAB_BASE.md) | 外研词库来源 |
-| [decisions/](decisions/) | ADR-0001—0049 |
+| [decisions/](decisions/) | ADR-0001—0054 |
 
 ## 7. 已知限制
 
@@ -153,4 +153,6 @@ node tools/deploy-en.mjs --release r13-3   # 每次发版必须换 release
 15. **后台访问控制缺失**：`/admin` 能改内容与学习状态，且服务绑定 `0.0.0.0`；
 16. 语音用原生 `speechSynthesis`，不同设备音色不同；同形异音词可能读错；
 17. 152 个 grapheme 没有预生成音频，孤立组合发音依赖系统语音引擎；
-18. 本轮题目在开始时预计算，答差不会中途停新词（属 P13）。
+18. 本轮题目在开始时预计算，答差不会中途停新词（属 P14）；
+19. **考试模块未部署**：P13 代码已合入并过门禁，但线上版本仍是 r14-6（考试前），需发版后才可见；
+20. 考试场次不写学习状态（ADR-0052），考试结果与日常练习进度分开记录。

@@ -45,8 +45,8 @@
 ## 2. 命令
 
 ```bash
-# 阶段门禁（唯一验收标准；tests/p13 建好后改成 --phase=p13）
-node tests/runTests.js --phase=p12
+# 阶段门禁（唯一验收标准；P14 建好后改成 --phase=p14）
+node tests/runTests.js --phase=p13
 
 # 本地预览（必须 HTTP）
 node tools/serve.mjs
@@ -147,7 +147,7 @@ node tools/serve.mjs
 
 > 只做 P14（运行中自适应队列，方案 B），不提前做 P12 Node adapter。先读 `AGENTS.md`、`docs/ROADMAP.md` 文首与 §15、`docs/decisions/0047-adaptive-queue.md`、`docs/TRACEABILITY.md` 的 R-SCHED-09。
 > 实现 `Scheduler.buildReplacementSpecs`、`PracticeSession.removeUpcoming/replaceUpcoming`、`PracticeScreen` 触发与构成刷新，不改题型层与仓库层接口。
-> 每步运行 `node tests/runTests.js --phase=p13`（先建 `tests/p13/`），最后更新 TRACEABILITY、ROADMAP、CHANGELOG。
+> 每步运行 `node tests/runTests.js --phase=p14`（先建 `tests/p14/`），最后更新 TRACEABILITY、ROADMAP、CHANGELOG。
 
 ---
 

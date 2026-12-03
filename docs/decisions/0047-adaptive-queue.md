@@ -1,7 +1,8 @@
-# ADR-0047：运行中自适应队列（P13，先于 P12）
+# ADR-0047：运行中自适应队列（P14，先于 P12）
 
 - **状态**：Accepted（2026-11-19；**尚未实现**，下一阶段实施）
-- **执行顺序**：P13 提前到 P12 之前，P12（Node 平移准备）顺延
+- **执行顺序**：P14 提前到 P12 之前，P12（Node 平移准备）顺延
+  （原编号 P13，因考试模块插入为 P13 而顺延为 P14，见 ADR-0052）
 - **影响条款**：DESIGN §2.1、§3.3
 - **相关**：`Scheduler.buildDailyQueue`、`PracticeSession`、`PracticeScreen`、ADR-0044、ADR-0046
 
@@ -62,7 +63,7 @@
 - 进度、完成页题数、速度记录三者一致；
 - 强化题插入位置仍在当前题之后、不插到已答题目之前；
 - 题量构成显示随调整更新；
-- `node tests/runTests.js --phase=p13` PASS，低阶段无回退。
+- `node tests/runTests.js --phase=p14` PASS，低阶段无回退。
 
 ### 需要改的文件
 
