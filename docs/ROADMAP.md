@@ -26,9 +26,8 @@ node tests/runTests.js
 node tools/serve.mjs
 ```
 
-> 若系统 PATH 中没有 `node`，在 DSH 环境可用
-> `/Users/Dr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node`
-> 执行上述命令。项目本身不绑定该路径。
+> 若系统 PATH 中没有 `node`，把上文的 `node` 换成实际的 Node 可执行文件路径即可
+> （需 Node 18+）。项目本身不绑定任何绝对路径。
 
 ---
 

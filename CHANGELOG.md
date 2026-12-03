@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## [0.22.0] — 2026-12-03 · 迁移准备：文档与脚本对齐
+
+为迁到新主机开发做准备，修正仓库内所有与真实状态脱节的地方：
+
+- `README.md`：当前阶段改为 P13 完成 / P14 下一步；快速开始门禁 `--phase=p9` → `--phase=p13`；「下一步」章节由 P10 任务书改为 P14（方案 B）说明。
+- `package.json`：`version` 0.10.0 → 0.22.0；`scripts` 补齐 `test:p10`—`test:p13`，新增 `deploy` 入口（`tools/deploy-en.mjs`）。
+- 文档去机器绑定：`AGENTS.md`、`docs/ROADMAP.md`、`README.md` 里的 macOS 专用 Node 路径改为通用写法，不再写死绝对路径。
+- 追溯守卫同步：`package.json` 版本改为跟随 `CHANGELOG` 最新条目（不再写死），README 门禁命令断言改为 `--phase=p13`。
+- `feat/p13-exam-module` 分支推送到远端，换主机 clone 后仍可检出。
+
+门禁：p13 343 passed。
+
 ## [0.21.10] — 2026-12-03 · 更正考试模块上线状态
 
 - 更正 STATUS.md：P13 考试模块**已上线**（此前误记为「未部署」）。

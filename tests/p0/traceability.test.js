@@ -162,17 +162,20 @@ test('视觉 token：DESIGN §6.2 的核心颜色/圆角/动效均存在', () =>
   assertMatch(tokens, /#444444/i);
 });
 
-test('零依赖与阶段版本：package.json 无 dependencies，版本 0.10.0', () => {
+test('零依赖与阶段版本：package.json 无 dependencies，版本与 CHANGELOG 最新条目一致', () => {
   assertEqual(packageJson.dependencies, undefined);
   assertEqual(packageJson.devDependencies, undefined);
   assertEqual(packageJson.type, 'module');
-  assertEqual(packageJson.version, '0.10.0');
+  // 版本不写死：跟随 CHANGELOG 第一条 `## [x.y.z]`，两者不一致时门禁失败。
+  const latest = /^## \[(\d+\.\d+\.\d+)\]/m.exec(changelog);
+  assert(latest, 'CHANGELOG missing a `## [x.y.z]` heading');
+  assertEqual(packageJson.version, latest[1]);
   assertEqual(packageJson.scripts['test:p0'], 'node tests/runTests.js --phase=p0');
 });
 
 test('README 与 CHANGELOG 交代当前阶段与运行方式', () => {
   assertMatch(readme, /P0/);
-  assertMatch(readme, /node tests\/runTests\.js --phase=p9/);
+  assertMatch(readme, /node tests\/runTests\.js --phase=p13/);
   assertMatch(readme, /docs\/DESIGN\.md/);
   assertMatch(changelog, /P0/);
   assertMatch(changelog, /2026-11-11/);

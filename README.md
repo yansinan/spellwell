@@ -4,7 +4,7 @@
 不做听力、不做选择题（判断+改错除外）、不做图片配对、不做积分/排行榜。
 
 - **定位**：纯前端 ES Modules，无构建、无框架、无运行时依赖；后期可平移 Node 后端。
-- **当前阶段**：**P10/P11 已完成 ✅**；下一步 P12 平移准备。
+- **当前阶段**：**P13 已完成 ✅**（考试模块）；下一步 **P14 运行中自适应队列**，P12 Node 平移准备顺延。
 - **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.2）。
 
 ---
@@ -14,8 +14,8 @@
 需要 Node 18+（仅用于测试与本地静态服务器，应用本身跑在浏览器）。
 
 ```bash
-# P9 阶段门禁（累计 P0..P9）
-node tests/runTests.js --phase=p9
+# 阶段门禁（累计 P0..P13）
+node tests/runTests.js --phase=p13
 
 # 本地预览：ESM 不能走 file://，必须用 HTTP
 node tools/serve.mjs
@@ -26,9 +26,8 @@ npm test
 npm start
 ```
 
-> 若系统 PATH 中没有 `node`，在 DSH 环境可用
-> `/Users/Dr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node`
-> 执行上述命令。项目本身不绑定该路径。
+> 若系统 PATH 中没有 `node`，把上文的 `node` 换成你的实际 Node 可执行文件路径即可；
+> 项目本身不绑定任何绝对路径。
 
 打开预览页会进入学习端：题量由后台设置，默认 20，按所选单元实际词数封顶。
 `?dev=1` 仍可查看 P0 开发状态页；`?debug=1` 会在学习端显示 AttemptResult 调试面板并暴露 `__SPELLWELL_DEBUG__`（含 scheduler）。
@@ -235,6 +234,12 @@ tools/serve.mjs   零依赖静态服务器
 
 ## 下一步
 
-P10：抽取 Pointer/Keyboard 输入适配器，完成鼠标/触摸/键盘双端一致与移动端体验；
-不新增依赖，不提前做挑战模式。
+**P14：运行中自适应队列（方案 B）**——本轮答错达标后立刻停止推新词，并把剩余新词换成复习题，题量不变。
+
+- 触发：本轮已答 ≥ 5 题，且（累计答错 ≥ 2 次 或 正确率 < 70%），每轮最多触发一次；
+- 实现：`Scheduler.buildReplacementSpecs` + `PracticeSession.removeUpcoming/replaceUpcoming` + `PracticeScreen` 触发与构成刷新；
+- 不改题型层与仓库层接口。
+
+P12（Node adapter / 调度层 Node 运行）顺延到 P14 之后。
+方案与验收标准见 [`ADR-0047`](docs/decisions/0047-adaptive-queue.md) 与 [`TRACEABILITY`](docs/TRACEABILITY.md) 的 R-SCHED-09；
 任务书与启动提示词见 [`docs/ROADMAP.md`](docs/ROADMAP.md) 与 [`AGENTS.md`](AGENTS.md)。

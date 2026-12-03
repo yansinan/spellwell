@@ -53,8 +53,8 @@ node tools/serve.mjs
 # → http://127.0.0.1:4173
 ```
 
-若 PATH 无 `node`，DSH 环境可使用：
-`/Users/Dr/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/node/bin/node`。
+若系统 PATH 中没有 `node`，把上文的 `node` 换成实际的 Node 可执行文件路径即可
+（需 Node 18+）；项目本身不绑定任何绝对路径。
 
 输出最后一行必须是 `PASS  pN gate · N passed · 0 failed`；退出码 0 才算过。
 

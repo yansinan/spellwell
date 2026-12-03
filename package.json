@@ -1,6 +1,6 @@
 {
   "name": "spellwell",
-  "version": "0.10.0",
+  "version": "0.22.0",
   "private": true,
   "type": "module",
   "description": "小学 1—2 年级英文拼写记忆工具：只做拼写输出，纯前端 ES Modules，无构建无依赖。",
@@ -10,7 +10,6 @@
   "scripts": {
     "test": "node tests/runTests.js",
     "test:p0": "node tests/runTests.js --phase=p0",
-    "start": "node tools/serve.mjs",
     "test:p1": "node tests/runTests.js --phase=p1",
     "test:p2": "node tests/runTests.js --phase=p2",
     "test:p3": "node tests/runTests.js --phase=p3",
@@ -19,6 +18,12 @@
     "test:p6": "node tests/runTests.js --phase=p6",
     "test:p7": "node tests/runTests.js --phase=p7",
     "test:p8": "node tests/runTests.js --phase=p8",
-    "test:p9": "node tests/runTests.js --phase=p9"
+    "test:p9": "node tests/runTests.js --phase=p9",
+    "test:p10": "node tests/runTests.js --phase=p10",
+    "test:p11": "node tests/runTests.js --phase=p11",
+    "test:p12": "node tests/runTests.js --phase=p12",
+    "test:p13": "node tests/runTests.js --phase=p13",
+    "start": "node tools/serve.mjs",
+    "deploy": "node tools/deploy-en.mjs"
   }
 }
