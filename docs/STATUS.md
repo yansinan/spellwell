@@ -101,11 +101,21 @@ online 事件 · 页面隐藏/关闭 flush · 后台写入后主动同步
 
 ## 5. 部署
 
-本机预览（helix 容器，bind mount 只读）：
+内网部署（x1tablet 容器，bind mount 只读，`restart: unless-stopped` 随主机自启）：
 
 ```bash
-sudo docker compose up -d      # 容器 spellwell，源码 bind mount 只读
+docker compose up -d           # 容器 spellwell，端口 4173，源码 bind mount 只读
 ```
+
+对外经 serverhome 的 nginx 泛域名路由（`conf.d/00-http-common.conf` 的 map）：
+
+```text
+spellwell.z-core.cn          → x1tablet:4173   （本站）
+math.z-core.cn / psm.z-core.cn → x1tablet:4003 （小学数学）
+easy-tts.z-core.cn           → x1tablet:4011   （Easy TTS）
+```
+
+这些是 serverhome 上的部署配置，不随本仓库发布；写在这里只为了定位服务在哪个主机。
 
 英语站上线到 dewfor（`wx.z-core.cn/en/`）：
 

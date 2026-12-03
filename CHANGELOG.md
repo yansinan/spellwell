@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [0.22.1] — 2026-12-03 · 部署主机迁到 x1tablet，容器随主机自启
+
+- `docker-compose.yml`：`restart: on-failure:10` → `restart: unless-stopped`。SpellWell 现在经
+  serverhome 的 nginx 泛域名（`spellwell.z-core.cn`）对外提供，主机重启后必须自动拉起；
+  `on-failure` 在正常重启时不会启动容器。
+- `docs/STATUS.md` §5：部署说明由「本机预览（helix 容器）」改为 x1tablet，并记录
+  `spellwell` / `math`(psm) / `easy-tts` 三个泛域名路由的落点。
+- helix 上的旧 `spellwell` 容器与其 compose 网络已停止并删除；源码副本按迁移计划保留 7 天。
+- 门禁：p13 343 passed（本次只有配置与文档改动，无代码变更）。
+
 ## [0.22.0] — 2026-12-03 · 迁移准备：文档与脚本对齐
 
 为迁到新主机开发做准备，修正仓库内所有与真实状态脱节的地方：
