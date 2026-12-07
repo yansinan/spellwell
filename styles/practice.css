@@ -357,6 +357,7 @@
 .sw-sound:focus-visible,
 .sw-text-button:focus-visible,
 .sw-check:focus-visible,
+.sw-dont-know:focus-visible,
 .sw-type-input:focus-visible {
   outline: none;
   box-shadow: var(--sw-focus-ring);
@@ -456,6 +457,38 @@
 }
 
 .sw-check:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+
+/* 显式放弃：提示色、次级按钮，和绿色 Check 并排但不抢主操作。 */
+.sw-dont-know {
+  min-width: 118px;
+  height: 52px;
+  padding: 0 18px;
+  border: 1px solid var(--sw-sky);
+  border-radius: var(--sw-radius-button);
+  background: var(--sw-sky-soft);
+  color: var(--sw-ink-soft);
+  font-family: var(--sw-font-en);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform var(--sw-motion-tap) var(--sw-ease-bounce),
+    border-color var(--sw-motion-tap) var(--sw-ease-out);
+}
+
+.sw-dont-know:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--sw-sky-deep);
+}
+
+.sw-dont-know:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.sw-dont-know:disabled {
   opacity: 0.45;
   cursor: default;
   transform: none;

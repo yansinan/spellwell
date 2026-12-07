@@ -164,3 +164,62 @@ test('PracticeSession：答错后可重试，session 只记录第一次结果', 
   session.advance();
   assertEqual(session.currentIndex, 1);
 });
+
+test('PracticeSession：preview 只判定不记录，填满但错误不会锁死提交', () => {
+  const session = createSession();
+  const { spec, renderModel, bundle } = session.buildCurrent();
+  const correct = correctEvents({
+    typeId: 'T-SEQUENCE',
+    spec,
+    renderModel,
+    word: /** @type {any} */ (bundle.word),
+  });
+  // 填满全部槽位，但顺序错误：UI 自动确认前必须能预览到 false。
+  const wrong = correct.map((event, index) => ({
+    ...event,
+    unitId: correct[(index + 1) % correct.length].unitId,
+  }));
+
+  const wrongPreview = session.preview(wrong);
+  assertEqual(wrongPreview.wordCorrect, false);
+  assertEqual(session.results.length, 0);
+  assertEqual(session.currentIndex, 0);
+
+  const correctPreview = session.preview(correct);
+  assertEqual(correctPreview.wordCorrect, true);
+  assertEqual(session.results.length, 0);
+
+  // 预览不占用提交机会：仍然可以正常硬判定并记录。
+  const result = session.submit(wrong);
+  assertEqual(result.wordCorrect, false);
+  assertEqual(session.results.length, 1);
+});
+
+test('PracticeSession：T-FILL 填满错误空位时 preview 为 false，可继续修改', () => {
+  const source = createSession();
+  const fillSpec = source.specs.find((spec) => spec.typeId === 'T-FILL');
+  assert(fillSpec, 'practice session should contain a T-FILL spec');
+  const session = new PracticeSession({
+    bundles,
+    specs: [/** @type {any} */ (fillSpec)],
+    now: () => FIXED_NOW,
+  });
+  const { spec, renderModel, bundle } = session.buildCurrent();
+  const word = /** @type {any} */ (bundle.word);
+  const blankIndex = Number(spec.params?.blankUnitIndex);
+  const wrongUnit = renderModel.units.find((unit) => unit.text !== word.units[blankIndex].text);
+  assert(wrongUnit, 'T-FILL should offer at least one wrong unit');
+
+  const wrong = [{ kind: 'tap-unit', unitId: wrongUnit.unitId, slotIndex: blankIndex }];
+  const preview = session.preview(/** @type {any} */ (wrong));
+  assertEqual(preview.wordCorrect, false);
+  assertEqual(session.results.length, 0);
+
+  const correct = correctEvents({
+    typeId: 'T-FILL',
+    spec,
+    renderModel,
+    word,
+  });
+  assertEqual(session.preview(correct).wordCorrect, true);
+});

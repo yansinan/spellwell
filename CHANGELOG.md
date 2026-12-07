@@ -1,5 +1,33 @@
 # CHANGELOG
 
+## [0.22.3] — 2026-12-07 · 用提示色 “Don't know” 取代 Check
+
+- 所有题型移除 Check，操作区只保留提示色 `Don't know`（可清空题型仍有 Clear）。
+  正确回答仍自动确认；错误/不会做由 Don't know 显式提交为错误。
+- 新增 `src/ui/giveUp.js` 的 `buildGiveUpEvents()`：按题型构造必定被 judge 判错的语义事件；
+  不伪造 AttemptResult，最终仍由题型层判定。
+- 样式走 `styles/practice.css`：`--sw-sky-soft` 背景、`--sw-sky` 描边，学习端英文文案。
+- 输入框 Enter 只确认已经正确的输入；错误答案不因回车判错；IME composition 期间仍不提交。
+- T-JUDGE-FIX 未选择 Correct/Wrong 时也可直接 Don't know；T-TYPE 即使输入框里已是正确词，
+  点 Don't know 仍按错误记录。
+- T-MATCH 提示与键盘说明不再指向 Check；焦点不会自动送到 Don't know，避免误放弃。
+- 新增 `tests/p1/giveUp.test.js` 覆盖 9 个题型、`tests/p1/architecture.test.js` 守卫“不再渲染 Check”；见 ADR-0056。
+- 门禁：p13 360 passed。
+
+## [0.22.2] — 2026-12-07 · 自动确认只判对，错误留给孩子修改
+
+- 修复 T-SEQUENCE / T-FILL 填满后无条件自动提交的问题：答案不对时不再立刻判错，
+  孩子可以继续修改；只有题型判定为正确时才自动确认。
+- 新增 `PracticeSession.preview()` 与 `src/ui/autoSubmit.js` 的 `shouldAutoConfirm()`：
+  自动提交前先跑一次纯判定预览，只确认 `wordCorrect === true`；预览不写 results、不占提交机会，
+  异常时按“不自动提交”处理。
+- T-FILL 允许点击已填空位清空重选；T-SEQUENCE 的既有改答行为保留。
+- T-JUDGE-FIX 的 Correct / 改正输入只在结果会正确时自动提交；判断与 claim 矛盾时不再自动判错。
+- T-TYPE/T-CLOZE 不再依赖模板里的固定 disabled Check；Enter 只确认正确输入。
+- T-REORDER/T-SEGMENT/T-MATCH 的自动提交统一经过 preview 守卫，避免边界情况下自动判错。
+- 新增 `tests/p1/autoSubmit.test.js` 与 `preview` 回归测试；见 ADR-0055。
+- 门禁：p13 348 passed。
+
 ## [0.22.1] — 2026-12-03 · 部署主机迁到 x1tablet，容器随主机自启
 
 - `docker-compose.yml`：`restart: on-failure:10` → `restart: unless-stopped`。SpellWell 现在经

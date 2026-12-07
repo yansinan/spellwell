@@ -197,16 +197,27 @@ export class PracticeSession {
   }
 
   /**
+   * 只调用题型 judge，不记录结果、不标记已提交。
+   * UI 用它判断“当前答案是否已经正确”，从而只在正确时自动确认；
+   * 错误答案不自动判错，留给 Don't know 显式放弃。
    * @param {import('../core/contracts.js').InputEvent[]} events
    * @returns {import('../core/contracts.js').AttemptResult}
    */
-  submit(events, { record = true } = {}) {
+  preview(events) {
     if (this.isComplete) {
       throw new ContractError('PRACTICE_COMPLETE', 'the practice session is complete');
     }
     if (this.#submittedIndex === this.#index) {
       throw new ContractError('PRACTICE_ALREADY_SUBMITTED', 'this question was already submitted');
     }
+    return this.#judge(events);
+  }
+
+  /**
+   * @param {import('../core/contracts.js').InputEvent[]} events
+   * @returns {import('../core/contracts.js').AttemptResult}
+   */
+  #judge(events) {
     const current = this.buildCurrent();
     const { judge } = getQuestionType(current.spec.typeId);
     const result = judge({
@@ -217,6 +228,21 @@ export class PracticeSession {
       now: this.#now(),
     });
     validateAttemptResult(result);
+    return result;
+  }
+
+  /**
+   * @param {import('../core/contracts.js').InputEvent[]} events
+   * @returns {import('../core/contracts.js').AttemptResult}
+   */
+  submit(events, { record = true } = {}) {
+    if (this.isComplete) {
+      throw new ContractError('PRACTICE_COMPLETE', 'the practice session is complete');
+    }
+    if (this.#submittedIndex === this.#index) {
+      throw new ContractError('PRACTICE_ALREADY_SUBMITTED', 'this question was already submitted');
+    }
+    const result = this.#judge(events);
     if (record) this.#results.push(result);
     this.#submittedIndex = this.#index;
     return result;

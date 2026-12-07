@@ -43,6 +43,23 @@
 | [0037](0037-type-variety.md) | 同阶段题型轮转 | Accepted | 强复习 T-TYPE/T-FILL 交替；新词穿插 T-FILL；会话种子变化 |
 | [0038](0038-admin-learning-state.md) | 后台受控维护学习状态 | Accepted | unstarted/reviewing/mastered；服务写入；单元状态派生 |
 | [0039](0039-review-spacing-and-progress-cap.md) | 复习间隔优先/进度封顶 | Accepted | 未到期不 filler；未 mastered 不显示 100% |
+| [0040](0040-in-session-repair.md) | 当次练习后半段的错题强化 | Accepted | 首次错词换题型强化一次；不额外写状态 |
+| [0041](0041-snapshot-sync.md) | 浏览器 IndexedDB + 自建快照同步 | Accepted | /sync 代理；快照 merge；离线容错 |
+| [0042](0042-tmatch-select-all.md) | T-MATCH 必须选全，提示必须明确 | Accepted | 选全正确词；提示/反馈明确 |
+| [0043](0043-keyboard-operability.md) | 全键盘操作与焦点恢复 | Accepted | Enter/Space、焦点恢复、focus ring |
+| [0044](0044-queue-padding.md) | 题量补足与当天去重 | Accepted | 到期不足补到目标；排除当天已练 |
+| [0045](0045-error-replay.md) | 错题强化回放真实错误 | Accepted | 只用孩子真实错误；插入/漏写/替换分开记 |
+| [0046](0046-rolling-units-and-new-word-cap.md) | 滚动教学、新词上限与跨单元补足 | Accepted | 新词上限随复习缺口/正确率；自动带下一单元 |
+| [0047](0047-adaptive-queue.md) | 运行中自适应队列（P14，先于 P12） | Accepted | 答错达标停新词、换复习题 |
+| [0048](0048-sync-trigger-consolidation.md) | 同步时点收敛 | Accepted | 启动/答题后/轮询/隐藏 flush |
+| [0049](0049-cookie-session-and-dewfor-deploy.md) | cookie 会话与部署到 dewfor | Accepted | HttpOnly cookie；本机不存 token |
+| [0050](0050-sync-timing-and-release-versioning.md) | 同步时机修正、页眉状态与版本指纹 | Accepted | 状态图标；无变化不整库推 |
+| [0051](0051-setup-screen-chinese.md) | 练习设计页统一中文，模式改名「简单 / 挑战」 | Accepted | 学习端仍英文；设计页中文 |
+| [0052](0052-exam-module.md) | 考试模块（P13，先于自适应队列） | Accepted | 错题/单元/学期；不写学习状态 |
+| [0053](0053-progress-page.md) | 学习进度页（只读分析）与后台设置页修复 | Accepted | 只读分析；后台四页拆分 |
+| [0054](0054-setup-preview.md) | 练习设置页「本次练习」与真实队列同源 | Accepted | previewPractice；模式/单元即时联动 |
+| [0055](0055-auto-confirm-only-correct.md) | 自动确认只判对，错误留给孩子修改 | Accepted（D3 由 0056 取代） | 自动提交先 preview；错误可改；不再有 Check |
+| [0056](0056-dont-know-button.md) | 用 Don't know 取代 Check | Accepted（临时入口） | 提示色按钮；必判错；Enter 只确认正确；复用错误/重试/考试流程 |
 | [0040](0040-in-session-repair.md) | 当次错题后半段换题型强化 | Accepted | 首次错词插入同词不同题型；最多一次 |
 | [0041](0041-snapshot-sync.md) | 浏览器 IndexedDB 快照同步 | Accepted | /sync 代理；浏览器 merge；离线容错 |
 | [0042](0042-tmatch-select-all.md) | T-MATCH 必须选全并明确提示 | Accepted | 选中全部正确词；提示/反馈明确 |

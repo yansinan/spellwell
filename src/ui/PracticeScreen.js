@@ -10,6 +10,8 @@
  */
 
 import { findNearestSlot } from './dragGeometry.js';
+import { shouldAutoConfirm } from './autoSubmit.js';
+import { buildGiveUpEvents } from './giveUp.js';
 import { nextFocusKey } from './focusNavigation.js';
 import { insertUnit, insertionIndexForPoint, previewInsertUnit } from './sequenceOrder.js';
 import { createSoundPlayer } from './sound.js';
@@ -30,7 +32,7 @@ const TYPE_COPY = Object.freeze({
   'T-REORDER': { title: 'Put the sounds in order', hint: 'Tap two sounds to swap.' },
   'T-EDIT': { title: 'Fix the word', hint: '' },
   'T-SEGMENT': { title: 'Mark the sounds', hint: 'Tap the gaps.' },
-  'T-MATCH': { title: 'Find the sound', hint: 'Select every word with the target sound, then Check.' },
+  'T-MATCH': { title: 'Find the sound', hint: 'Select every word with the target sound.' },
   'T-JUDGE-FIX': { title: 'Judge the spelling', hint: '' },
   'T-CLOZE': { title: 'Finish the sentence', hint: '' },
 });
@@ -150,12 +152,6 @@ export class PracticeScreen {
       if (retry) {
         event.preventDefault();
         retry.click();
-        return;
-      }
-      const check = /** @type {HTMLButtonElement|null} */ (this.#root.querySelector('[data-action="check"]'));
-      if (check && !check.disabled) {
-        event.preventDefault();
-        check.click();
       }
     });
     // 答案控件的 Enter/Space 由我们统一激活，避免浏览器差异或全局 Enter 抢走。
@@ -207,7 +203,9 @@ export class PracticeScreen {
     this.#clearAutoTimer();
     this.#autoTimer = setTimeout(() => {
       this.#autoTimer = null;
-      this.#submit();
+      // 自动提交只负责“确认正确”；答案不完整或错误时不判错，
+      // 留给孩子继续修改，或点 Don't know 显式放弃。
+      this.#submit({ auto: true });
     }, delay);
   }
 
@@ -215,9 +213,8 @@ export class PracticeScreen {
     return input.value.trim().toLowerCase() === this.#current.bundle.word.text.toLowerCase();
   }
 
-  #bindTypingAutoCheck(input, button, { focus = false } = {}) {
+  #bindTypingAutoCheck(input, { focus = false } = {}) {
     const sync = () => {
-      if (button) button.disabled = input.value.trim().length === 0;
       if (this.#typedMatchesWord(input)) this.#scheduleAutoSubmit();
       else this.#clearAutoTimer();
     };
@@ -228,7 +225,8 @@ export class PracticeScreen {
       if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Enter') {
         event.preventDefault();
-        this.#submit();
+        // Enter 只负责立即确认“已经正确”的输入；错误答案不因回车被判错。
+        this.#submit({ auto: true });
       }
     });
     sync();
@@ -405,14 +403,8 @@ export class PracticeScreen {
     const clear = isType || isEdit || isJudge || isCloze
       ? ''
       : `<button type="button" class="sw-text-button" data-action="clear" ${this.#events.length === 0 ? 'disabled' : ''}>Clear</button>`;
-    const showCheck = ['T-TYPE', 'T-EDIT', 'T-SEQUENCE', 'T-REORDER', 'T-SEGMENT', 'T-MATCH', 'T-JUDGE-FIX', 'T-CLOZE'].includes(spec.typeId);
-    const checkDisabled = spec.typeId === 'T-TYPE'
-      || spec.typeId === 'T-CLOZE'
-      || (spec.typeId === 'T-JUDGE-FIX' && !this.#judgeDecision)
-      || (spec.typeId === 'T-SEQUENCE' && !this.#allSlotsFilled());
-    const check = showCheck
-      ? `<button type="button" class="sw-check" data-action="check" ${checkDisabled ? 'disabled' : ''}>Check</button>`
-      : '';
+    // 正确输入会自动确认；错误/不会做只有 Don't know 一个主动提交入口。
+    const giveUp = '<button type="button" class="sw-dont-know" data-action="dont-know">Don\'t know</button>';
 
     return `
       <div class="sw-practice" data-type="${escapeHtml(spec.typeId)}" data-word-id="${escapeHtml(bundle.word.id)}">
@@ -434,7 +426,7 @@ export class PracticeScreen {
 
           <div class="sw-actions">
             ${clear}
-            ${check}
+            ${giveUp}
           </div>
 
           ${this.#debug ? '<pre class="sw-debug" data-role="debug">DEV · attempt log</pre>' : ''}
@@ -569,7 +561,7 @@ export class PracticeScreen {
     return `
       <div class="sw-match" data-role="match">
         <p class="sw-match__focus">Select <strong>every</strong> word with <strong>${focusText}</strong>.</p>
-        <p class="sw-match__help">Use ← → to move, Enter/Space to choose, then Tab to Check.</p>
+        <p class="sw-match__help">Use ← → to move, Enter/Space to choose. Correct picks confirm automatically.</p>
         <p class="sw-match__count">${selected.size} selected</p>
         <div class="sw-match__options">
           ${this.#current.renderModel.units.map((unit) => {
@@ -667,6 +659,18 @@ export class PracticeScreen {
       }
     }
 
+    if (spec.typeId === 'T-FILL') {
+      // 填满后如果答案不对，自动确认不会提交；点已填空位可以清空重选。
+      for (const slot of this.#root.querySelectorAll('[data-slot-index]')) {
+        const index = Number(/** @type {HTMLElement} */ (slot).dataset.slotIndex);
+        slot.addEventListener('click', () => {
+          if (this.#locked) return;
+          if (!this.#eventForSlot(index)) return;
+          this.#clearSlot(index);
+        });
+      }
+    }
+
     if (spec.typeId === 'T-REORDER') {
       for (const button of this.#root.querySelectorAll('[data-reorder-index]')) {
         button.addEventListener('click', () => {
@@ -693,11 +697,7 @@ export class PracticeScreen {
 
     const editInput = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="edit-input"]'));
     if (editInput) {
-      this.#bindTypingAutoCheck(
-        editInput,
-        /** @type {HTMLButtonElement|null} */ (this.#root.querySelector('[data-action="check"]')),
-        { focus: true },
-      );
+      this.#bindTypingAutoCheck(editInput, { focus: true });
     }
 
     if (spec.typeId === 'T-JUDGE-FIX') {
@@ -710,16 +710,14 @@ export class PracticeScreen {
         });
       }
       const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="judge-input"]'));
-      const check = /** @type {HTMLButtonElement|null} */ (this.#root.querySelector('[data-action="check"]'));
-      if (input && check) {
-        this.#bindTypingAutoCheck(input, check, { focus: true });
+      if (input) {
+        this.#bindTypingAutoCheck(input, { focus: true });
       }
     }
 
     if (spec.typeId === 'T-CLOZE') {
       const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="cloze-input"]'));
-      const check = /** @type {HTMLButtonElement|null} */ (this.#root.querySelector('[data-action="check"]'));
-      if (input && check) this.#bindTypingAutoCheck(input, check, { focus: true });
+      if (input) this.#bindTypingAutoCheck(input, { focus: true });
     }
 
     const clear = this.#root.querySelector('[data-action="clear"]');
@@ -732,8 +730,9 @@ export class PracticeScreen {
       this.#renderCurrent();
     });
 
-    const check = this.#root.querySelector('[data-action="check"]');
-    check?.addEventListener('click', () => this.#submit());
+    this.#root.querySelector('[data-action="dont-know"]')?.addEventListener('click', () => {
+      this.#submit({ giveUp: true });
+    });
     this.#root.querySelector('[data-action="units"]')?.addEventListener('click', () => {
       this.#onChangePractice?.();
     });
@@ -743,11 +742,7 @@ export class PracticeScreen {
 
     const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="type-input"]'));
     if (input) {
-      this.#bindTypingAutoCheck(
-        input,
-        /** @type {HTMLButtonElement|null} */ (this.#root.querySelector('[data-action="check"]')),
-        { focus: true },
-      );
+      this.#bindTypingAutoCheck(input, { focus: true });
     }
   }
 
@@ -1227,8 +1222,8 @@ export class PracticeScreen {
       target = this.#root.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`);
     }
     if (focusKey?.startsWith('tile:') || !target || /** @type {HTMLButtonElement} */ (target).disabled) {
+      // 不要把焦点自动送到 Don't know：避免最后一块点完按 Enter 误放弃。
       target = this.#root.querySelector('[data-focus-key^="tile:"]:not(:disabled)')
-        ?? this.#root.querySelector('[data-action="check"]:not(:disabled)')
         ?? this.#root.querySelector('[data-focus-key]:not(:disabled)');
     }
     target?.focus?.({ preventScroll: true });
@@ -1348,40 +1343,44 @@ export class PracticeScreen {
     });
   }
 
-  async #submit() {
+  async #submit({ auto = false, giveUp = false } = {}) {
     if (this.#locked || this.#session.isComplete) return;
     const { spec } = this.#current;
-    let events = this.#events;
+    let events = giveUp ? buildGiveUpEvents(this.#current) : this.#events;
 
-    if (spec.typeId === 'T-TYPE') {
-      const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="type-input"]'));
-      const text = input?.value ?? '';
-      if (text.trim().length === 0) return;
-      events = [{ kind: 'key-text', text }];
-    } else if (spec.typeId === 'T-JUDGE-FIX') {
-      if (!this.#judgeDecision) return;
-      events = [{ kind: 'tap-unit', unitId: `judge:${this.#judgeDecision}` }];
-      if (this.#judgeDecision === 'wrong') {
-        const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="judge-input"]'));
+    if (!giveUp) {
+      if (spec.typeId === 'T-TYPE') {
+        const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="type-input"]'));
         const text = input?.value ?? '';
         if (text.trim().length === 0) return;
-        events.push({ kind: 'edit', text });
+        events = [{ kind: 'key-text', text }];
+      } else if (spec.typeId === 'T-JUDGE-FIX') {
+        if (!this.#judgeDecision) return;
+        events = [{ kind: 'tap-unit', unitId: `judge:${this.#judgeDecision}` }];
+        if (this.#judgeDecision === 'wrong') {
+          const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="judge-input"]'));
+          const text = input?.value ?? '';
+          if (text.trim().length === 0) return;
+          events.push({ kind: 'edit', text });
+        }
+      } else if (spec.typeId === 'T-CLOZE') {
+        const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="cloze-input"]'));
+        const text = input?.value ?? '';
+        if (text.trim().length === 0) return;
+        events = [{ kind: 'key-text', text }];
+      } else if (spec.typeId === 'T-EDIT') {
+        const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="edit-input"]'));
+        const text = input?.value ?? '';
+        if (text.trim().length === 0) return;
+        events = [{ kind: 'edit', text }];
+      } else if (spec.typeId === 'T-FILL' && !this.#allFillBlanksFilled()) {
+        return;
+      } else if (spec.typeId === 'T-SEQUENCE' && !this.#allSlotsFilled()) {
+        return;
       }
-    } else if (spec.typeId === 'T-CLOZE') {
-      const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="cloze-input"]'));
-      const text = input?.value ?? '';
-      if (text.trim().length === 0) return;
-      events = [{ kind: 'key-text', text }];
-    } else if (spec.typeId === 'T-EDIT') {
-      const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="edit-input"]'));
-      const text = input?.value ?? '';
-      if (text.trim().length === 0) return;
-      events = [{ kind: 'edit', text }];
-    } else if (spec.typeId === 'T-FILL' && !this.#allFillBlanksFilled()) {
-      return;
-    } else if (spec.typeId === 'T-SEQUENCE' && !this.#allSlotsFilled()) {
-      return;
     }
+
+    if (auto && !shouldAutoConfirm(this.#session, events)) return;
 
     this.#locked = true;
     this.#clearTimers();

@@ -153,6 +153,8 @@
 | R-P5-04 | T-MATCH 必须选全并明确提示 | `TMatch.js` + `PracticeScreen` | `tests/p5/match.test.js` + 浏览器 | P5 | ✅ |
 | R-UI-04 | 全键盘操作/焦点恢复 | `PracticeScreen.js` + CSS | 浏览器键盘实测 | P12 | ✅ |
 | R-UI-06 | 设置页「本次练习」数字 = 真实队列，模式/单元变化即时刷新 | `src/ui/PracticeSetupScreen.js` + `src/ui/bootstrap.js`（`previewPractice`） | `tests/p13/setupPreview.test.js` + 浏览器实测 | P13 | ✅ |
+| R-UI-07 | §2.1/§6.2 自动确认只判对；填满/输入错误不自动判错，可修改；T-FILL 可改答 | `src/ui/autoSubmit.js` + `PracticeSession.preview` + `PracticeScreen.js`（ADR-0055） | `tests/p1/autoSubmit.test.js` + `tests/p1/session.test.js` | P1/P13 | ✅ |
+| R-UI-08 | §2.1/§6.2 用提示色 Don't know 取代 Check：显式放弃一律按错误记录，Enter 只确认正确输入 | `src/ui/giveUp.js` + `PracticeScreen.js` + `styles/practice.css`（ADR-0056） | `tests/p1/giveUp.test.js` + `tests/p1/architecture.test.js` + 浏览器实测 | P1/P13 | ✅ |
 | R-UI-05 | 方向键在焦点丢失/无答案控件时仍可移动 | `focusNavigation` + `PracticeScreen` | `tests/p12/focusNavigation.test.js` + 浏览器 | P12 | ✅ |
 | R-SCHED-06 | 到期词不足时按“最久未练且今天没练过”补足题量（可跨已学单元） | `Scheduler.buildDailyQueue` + ADR-0044/0046 | `tests/p12/repairAndPadding.test.js` + `queueComposition.test.js` | P12 | ✅ |
 | R-SCHED-07 | 新词数量按复习缺口与正确率增补（缺口≥8 按挑战上限；否则 0..模式上限；首次按目标题量） | `practiceLimits` + `Scheduler` + ADR-0046 | `tests/p12/queueComposition.test.js` | P12 | ✅ |

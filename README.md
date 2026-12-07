@@ -109,7 +109,7 @@ tools/serve.mjs   零依赖静态服务器
 - `T-SEQUENCE`：按序点选单位，支持鼠标/触摸拖拽；靠近槽位 64px 吸附，未命中 240ms 弹回待选区；已到位块可拖拽重排，按目标块左右半边插前/插后并顺移；拖拽中其他块实时侧滑让位并显示缺口；点击已填槽位可取消；已使用的灰色待选项禁用；错误定位到 `OMISSION` / `SUBSTITUTION` / `EXTRA` / `TRANSPOSITION`。
 - `T-FILL`：骨架已给、只填空位，候选池含干扰组合。
 - `T-TYPE`：整词输入，按 grapheme unit 定位错误。
-- `PracticeScreen`：纯英文学习端，点选/拖拽/键盘输入、显式 Check、温和反馈、`?debug=1` 调试面板。
+- `PracticeScreen`：纯英文学习端，点选/拖拽/键盘输入、正确自动确认、不会做时 `Don't know`、温和反馈、`?debug=1` 调试面板。
 - 互动音效：Web Audio 合成轻提示音（选中/拾取/吸附/取消/返回/对/错/完成），Header 有 Sound/Muted 开关。
 - 3 词 × 3 题型完整闭环；同 `spec.seed` 渲染稳定；P1 行为保持不回退。
 
@@ -143,7 +143,7 @@ tools/serve.mjs   零依赖静态服务器
 - `T-EDIT`：按错误类型预填错词（OMISSION/EXTRA/TRANSPOSITION/SUBSTITUTION），输入修错后判定。
 - `T-SEGMENT`：逐字母 + 间隙点；区分过度切分、切分不足、位置错。
 - Scheduler 错误映射：TRANSPOSITION→T-REORDER、SUBSTITUTION→T-EDIT、BOUNDARY_*→T-SEGMENT。
-- 三种交互均支持 Check/清空，结果继续写入 P3 的 wordStates/attempts。
+- 三种交互均支持清空；正确时自动确认，不会做时用 `Don't know` 显式放弃；结果继续写入 P3 的 wordStates/attempts。
 
 ![P4 顺序修复](docs/p4-preview.png)
 
@@ -155,7 +155,7 @@ tools/serve.mjs   零依赖静态服务器
 - 组合独立状态：`intervalIndex`、`consecutiveCorrect`、`wordsPassed`、`dueDate`、`status`。
 - 跨 2 个不同词、连续 3 次正确 → `probe` 候选。
 - 每日最多 1 个 T-MATCH 强化包；队列不超过 8。
-- 学习端 T-MATCH 多选/Check/Clear，结果继续写入 P3 状态。
+- 学习端 T-MATCH 多选/清空，选中全部正确词后自动确认；结果继续写入 P3 状态。
 
 ![P5 组合分类](docs/p5-preview.png)
 

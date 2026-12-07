@@ -1,6 +1,6 @@
 # ADR-0028：输入体验：高亮目标词、自动判定、IME 与焦点
 
-- **状态**：Accepted
+- **状态**：Accepted（D3 由 ADR-0055 修订；Check/Enter 入口由 ADR-0056 取代）
 - **日期**：2026-11-12
 - **影响条款**：DESIGN §2.1
 - **相关**：`PracticeScreen.js`

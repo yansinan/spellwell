@@ -51,3 +51,10 @@ test('P1 学习端：PracticeScreen 不出现中文字符串', () => {
     .replace(/\/\/.*$/gm, '');
   assert(!/[\u4e00-\u9fff]/.test(withoutComments), 'PracticeScreen must stay English-only');
 });
+
+test('P1 UI：答案操作区只有 Don\'t know，不再保留 Check', () => {
+  const screen = sources.get('src/ui/PracticeScreen.js');
+  assert(!screen.includes('data-action="check"'), 'question UI must not render a Check action');
+  assert(!screen.includes('then Check'), 'question copy must not point at Check');
+  assert(screen.includes('data-action="dont-know"'), 'question UI must keep the give-up action');
+});
