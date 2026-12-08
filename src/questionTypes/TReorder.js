@@ -66,7 +66,8 @@ function buildType(spec, bundle) {
  */
 function judgeReorder({ spec, renderModel, events, bundle, now = Date.now() }) {
   const word = getWord(bundle);
-  const target = renderUnitsForWord(word).map((unit) => unit.unitId);
+  const targetTexts = word.units.map((unit) => unit.text);
+  const textByUnitId = new Map(renderModel.units.map((unit) => [unit.unitId, unit.text]));
   const initial = renderModel.slots.map((slot) => slot.unitId);
   if (initial.some((unitId) => typeof unitId !== 'string')) {
     throw new Error('T-REORDER slots must be filled with unit ids');
@@ -84,21 +85,22 @@ function judgeReorder({ spec, renderModel, events, bundle, now = Date.now() }) {
     [order[from], order[to]] = [order[to], order[from]];
   }
 
-  const wordCorrect = order.every((unitId, index) => unitId === target[index]);
+  // 多个槽位可能显示同一个字母（如 dad 的两个 d）。孩子看到并交换的是文本，
+  // 因此判定必须按可见文本，不能强迫交换两个无法区分的 unitId。
+  const orderTexts = order.map((unitId) => textByUnitId.get(unitId) ?? '');
+  const wordCorrect = orderTexts.every((text, index) => text === targetTexts[index]);
   const focusIndexes = focusUnitIndexes(word, spec.focus);
   const focusCorrect = spec.focus
-    ? focusIndexes.every((index) => order[index] === target[index])
+    ? focusIndexes.every((index) => orderTexts[index] === targetTexts[index])
     : undefined;
 
   if (wordCorrect) {
     return makeAttempt({ spec, wordCorrect: true, focusCorrect, firstError: null, now });
   }
 
-  const mismatch = order.findIndex((unitId, index) => unitId !== target[index]);
+  const mismatch = orderTexts.findIndex((text, index) => text !== targetTexts[index]);
   const position = mismatch < 0 ? 0 : mismatch;
-  const actualText = order[position]
-    ? renderUnitsForWord(word).find((unit) => unit.unitId === order[position])?.text ?? ''
-    : '';
+  const actualText = orderTexts[position] ?? '';
   return makeAttempt({
     spec,
     wordCorrect: false,

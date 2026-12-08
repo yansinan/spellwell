@@ -222,6 +222,7 @@
   position: relative;
   z-index: 1;
   appearance: none;
+  touch-action: manipulation;
   padding: 0;
   display: grid;
   place-items: center;
@@ -330,6 +331,11 @@
   opacity: 0.25;
 }
 
+/* T-FILL 不拖拽，允许浏览器立即生成点击/焦点反馈。 */
+.sw-practice[data-type="T-FILL"] .sw-tile {
+  touch-action: manipulation;
+}
+
 .sw-drag-ghost {
   position: fixed;
   z-index: 1000;
@@ -414,6 +420,7 @@
 .sw-text-button {
   border: 0;
   background: transparent;
+  touch-action: manipulation;
   color: var(--sw-ink-soft);
   font-family: var(--sw-font-cn);
   font-size: 14px;
@@ -430,6 +437,7 @@
 .sw-check {
   min-width: 130px;
   height: 52px;
+  touch-action: manipulation;
   padding: 0 26px;
   border: 0;
   border-radius: var(--sw-radius-button);
@@ -466,6 +474,7 @@
 .sw-dont-know {
   min-width: 118px;
   height: 52px;
+  touch-action: manipulation;
   padding: 0 18px;
   border: 1px solid var(--sw-sky);
   border-radius: var(--sw-radius-button);
@@ -625,6 +634,7 @@
 
 .sw-gap {
   appearance: none;
+  touch-action: manipulation;
   width: 18px;
   height: 62px;
   padding: 0;
@@ -680,6 +690,7 @@
 
 .sw-match__option {
   appearance: none;
+  touch-action: manipulation;
   min-width: 84px;
   padding: 14px 18px;
   border: 2px solid var(--sw-line);
@@ -717,6 +728,7 @@
 
 .sw-judge__choice {
   appearance: none;
+  touch-action: manipulation;
   min-width: 96px;
   padding: 12px 18px;
   border: 2px solid var(--sw-line);

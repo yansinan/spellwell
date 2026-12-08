@@ -58,3 +58,11 @@ test('P1 UI：答案操作区只有 Don\'t know，不再保留 Check', () => {
   assert(!screen.includes('then Check'), 'question copy must not point at Check');
   assert(screen.includes('data-action="dont-know"'), 'question UI must keep the give-up action');
 });
+
+test('P1 UI：答案事件委托只归属当前 screen，Don\'t know 可键盘聚焦', () => {
+  const screen = sources.get('src/ui/PracticeScreen.js');
+  assert(screen.includes('__swPracticeOwner'), 'root listeners must forward to the current screen only');
+  assert(screen.includes('#onAnswerPointerUp'), 'touch answers must be handled on pointerup');
+  assert(screen.includes('buildAnswerEvents'), 'auto-confirm and submit must share one event builder');
+  assert(screen.includes('data-focus-key="action:dont-know"'), 'give-up must join the focus ring');
+});

@@ -60,6 +60,7 @@
 | [0054](0054-setup-preview.md) | 练习设置页「本次练习」与真实队列同源 | Accepted | previewPractice；模式/单元即时联动 |
 | [0055](0055-auto-confirm-only-correct.md) | 自动确认只判对，错误留给孩子修改 | Accepted（D3 由 0056 取代） | 自动提交先 preview；错误可改；不再有 Check |
 | [0056](0056-dont-know-button.md) | 用 Don't know 取代 Check | Accepted（临时入口） | 提示色按钮；必判错；Enter 只确认正确；复用错误/重试/考试流程 |
+| [0057](0057-answer-events-touch-focus.md) | 自动确认同源、触摸即时处理与焦点环修复 | Accepted | 统一答案事件；重复字母按文本；pointerup 委托；当前 screen 监听；操作按钮焦点环 |
 | [0040](0040-in-session-repair.md) | 当次错题后半段换题型强化 | Accepted | 首次错词插入同词不同题型；最多一次 |
 | [0041](0041-snapshot-sync.md) | 浏览器 IndexedDB 快照同步 | Accepted | /sync 代理；浏览器 merge；离线容错 |
 | [0042](0042-tmatch-select-all.md) | T-MATCH 必须选全并明确提示 | Accepted | 选中全部正确词；提示/反馈明确 |

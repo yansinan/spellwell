@@ -188,6 +188,7 @@ node tools/serve.mjs
 - T-JUDGE-FIX 只在该词有历史错误时出现，claim 回放自己的错误；没有历史用 T-TYPE；见 ADR-0034。
 - 输入：T-TYPE 只用语义/音标回忆，不显示目标词；句子提示留给 T-CLOZE；IME composition 回车不提交；自动提交只在答案正确时确认，填满/输入错误不自动判错、可继续修改；不会做点提示色 `Don't know`（已取代 Check）；输入框自动聚焦；见 ADR-0028、ADR-0055、ADR-0056。
 - `Don't know` 是唯一的主动放弃入口：不要求当前答案完整/正确，一律按错误记录并复用既有反馈、重试与考试流程；输入框 Enter 只确认正确输入；见 ADR-0056。
+- 所有题型的自动确认与提交共用 `buildAnswerEvents` + `PracticeSession.preview`；T-REORDER 重复字母按可见文本判定；触摸在 `pointerup` 即时处理，root 监听只归属当前 screen；`Don't know` / `Clear` 必须进入焦点环；见 ADR-0057。
 - 视觉：提示只显示内容（中文 + IPA），不显示 Meaning/Sounds 标签；主按钮绿色圆角；后台入口 `/admin`；见 ADR-0035。
 - 记忆周期旧单元在设置页只读自动复习；只有下一个新单元可复选；见 ADR-0036。
 - 强复习题型 T-TYPE/T-FILL 轮转；会话种子随 attempts 变化；见 ADR-0037。

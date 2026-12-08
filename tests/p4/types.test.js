@@ -59,6 +59,35 @@ test('T-REORDER：初始顺序打乱，交换到正确顺序判对', () => {
   }
 });
 
+test('T-REORDER：重复字母按可见文本判定，不要求交换同字母的 unitId', () => {
+  const repeatedWord = words.items.find((item) => item.id === 'w.dad');
+  const repeatedBundle = { word: repeatedWord, graphemes: graphemeMap };
+  const repeatedSpec = spec('T-REORDER', {
+    seed: 1,
+    target: { kind: 'word', id: repeatedWord.id },
+    focus: { kind: 'grapheme', id: repeatedWord.units[0].graphemeId },
+    resourceHints: {
+      wordIds: [repeatedWord.id],
+      graphemeIds: repeatedWord.units.map((unit) => unit.graphemeId),
+    },
+  });
+  const model = TReorder.build(repeatedSpec, repeatedBundle);
+  const initial = model.slots.map((slot) => slot.unitId);
+  assertDeepEqual(initial, ['w.dad#2', 'w.dad#0', 'w.dad#1']);
+
+  // dda -> dad：第二个槽位（d）与第三个槽位（a）交换。
+  // 此时文本已经正确，但 unitId 顺序是 #2/#1/#0；孩子没有理由再交换两个不可区分的 d。
+  const result = TReorder.judge({
+    spec: repeatedSpec,
+    renderModel: model,
+    events: [{ kind: 'reorder', fromIndex: 1, toIndex: 2 }],
+    bundle: repeatedBundle,
+    now: 100,
+  });
+  assertEqual(result.wordCorrect, true);
+  assertEqual(result.firstError, null);
+});
+
 test('T-EDIT：预填错词，编辑为正确词判对；少字母定位 OMISSION', () => {
   const model = TEdit.build(spec('T-EDIT', { params: { initialText: 'fihs' } }), bundle);
   assertEqual(model.layout, 'edit');

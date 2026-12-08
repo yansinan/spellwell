@@ -11,6 +11,7 @@
 
 import { findNearestSlot } from './dragGeometry.js';
 import { shouldAutoConfirm } from './autoSubmit.js';
+import { buildAnswerEvents } from './answerEvents.js';
 import { buildGiveUpEvents } from './giveUp.js';
 import { nextFocusKey } from './focusNavigation.js';
 import { insertUnit, insertionIndexForPoint, previewInsertUnit } from './sequenceOrder.js';
@@ -77,6 +78,7 @@ export class PracticeScreen {
   #judgeDecision = null;
   #composing = false;
   #autoTimer = null;
+  #lastPointerAt = 0;
   #speedHistory;
   #onSpeedRecord;
   #buildRepairSpec;
@@ -142,28 +144,51 @@ export class PracticeScreen {
     rootEl.__swArrowOwner = (event) => this.#onGlobalArrow(event);
     // 本轮构成在开始时算一次，避免中途插入强化题后数字跳动。
     this.#mix = this.#buildMixLabel();
-    this.#root.addEventListener('pointerdown', () => this.#sound.unlock(), { once: true, capture: true });
-    this.#root.addEventListener('keydown', () => this.#sound.unlock(), { once: true, capture: true });
-    this.#root.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
-      const target = /** @type {HTMLElement} */ (event.target);
-      if (target instanceof Element && target.closest('button, a, input, textarea, select, [contenteditable="true"], [role="button"]')) return;
-      const retry = this.#root.querySelector('[data-action="retry"]');
-      if (retry) {
+    // 所有 root 级监听只安装一次，并转发给当前 PracticeScreen。
+    // 否则从练习/考试反复进入时，旧 screen 的监听会残留，造成重复提交和焦点被旧视图抢走。
+    if (!rootEl.__swPracticeClickHandler) {
+      rootEl.__swPracticePointerDownHandler = (event) => {
+        const owner = rootEl.__swPracticeOwner;
+        if (!owner) return;
+        owner.#sound.unlock();
+        if (event.pointerType === 'mouse') owner.#lastPointerAt = 0;
+      };
+      rootEl.__swPracticePointerUpHandler = (event) => {
+        rootEl.__swPracticeOwner?.#onAnswerPointerUp(event);
+      };
+      rootEl.__swPracticeKeyDownHandler = (event) => {
+        const owner = rootEl.__swPracticeOwner;
+        if (!owner) return;
+        owner.#sound.unlock();
+        if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+        const target = /** @type {HTMLElement} */ (event.target);
+        if (target instanceof Element && target.closest('button, a, input, textarea, select, [contenteditable="true"], [role="button"]')) return;
+        const retry = rootEl.querySelector('[data-action="retry"]');
+        if (retry) {
+          event.preventDefault();
+          retry.click();
+        }
+      };
+      rootEl.__swPracticeControlKeyHandler = (event) => {
+        const owner = rootEl.__swPracticeOwner;
+        if (!owner) return;
+        if ((event.key !== 'Enter' && event.key !== ' ') || event.isComposing || event.keyCode === 229) return;
+        const target = /** @type {HTMLElement} */ (event.target);
+        const control = target instanceof Element ? target.closest('[data-focus-key]') : null;
+        if (!control || /** @type {HTMLButtonElement} */ (control).disabled) return;
         event.preventDefault();
-        retry.click();
-      }
-    });
-    // 答案控件的 Enter/Space 由我们统一激活，避免浏览器差异或全局 Enter 抢走。
-    this.#root.addEventListener('keydown', (event) => {
-      if ((event.key !== 'Enter' && event.key !== ' ') || event.isComposing || event.keyCode === 229) return;
-      const target = /** @type {HTMLElement} */ (event.target);
-      const control = target instanceof Element ? target.closest('[data-focus-key]') : null;
-      if (!control || /** @type {HTMLButtonElement} */ (control).disabled) return;
-      event.preventDefault();
-      /** @type {HTMLButtonElement} */ (control).click();
-    });
-    // ← → 由 document 级入口统一处理（见 #onGlobalArrow），这里不再重复挂载。
+        /** @type {HTMLButtonElement} */ (control).click();
+      };
+      rootEl.__swPracticeClickHandler = (event) => {
+        rootEl.__swPracticeOwner?.#onAnswerClick(event);
+      };
+      rootEl.addEventListener('pointerdown', rootEl.__swPracticePointerDownHandler, { capture: true });
+      rootEl.addEventListener('pointerup', rootEl.__swPracticePointerUpHandler);
+      rootEl.addEventListener('keydown', rootEl.__swPracticeKeyDownHandler);
+      rootEl.addEventListener('keydown', rootEl.__swPracticeControlKeyHandler);
+      rootEl.addEventListener('click', rootEl.__swPracticeClickHandler);
+    }
+    rootEl.__swPracticeOwner = this;
     this.#renderCurrent();
     this.#startClock();
   }
@@ -209,15 +234,8 @@ export class PracticeScreen {
     }, delay);
   }
 
-  #typedMatchesWord(input) {
-    return input.value.trim().toLowerCase() === this.#current.bundle.word.text.toLowerCase();
-  }
-
   #bindTypingAutoCheck(input, { focus = false } = {}) {
-    const sync = () => {
-      if (this.#typedMatchesWord(input)) this.#scheduleAutoSubmit();
-      else this.#clearAutoTimer();
-    };
+    const sync = () => this.#scheduleAutoSubmit();
     input.addEventListener('input', sync);
     input.addEventListener('compositionstart', () => { this.#composing = true; this.#clearAutoTimer(); });
     input.addEventListener('compositionend', () => { this.#composing = false; sync(); });
@@ -305,11 +323,6 @@ export class PracticeScreen {
 
   #eventForSlot(slotIndex) {
     return this.#events.find((event) => event.slotIndex === slotIndex);
-  }
-
-  #allSlotsFilled() {
-    const slots = this.#current?.renderModel.slots ?? [];
-    return slots.length > 0 && slots.every((slot) => Boolean(this.#eventForSlot(slot.index)));
   }
 
   #selectedTexts() {
@@ -402,9 +415,9 @@ export class PracticeScreen {
       : '';
     const clear = isType || isEdit || isJudge || isCloze
       ? ''
-      : `<button type="button" class="sw-text-button" data-action="clear" ${this.#events.length === 0 ? 'disabled' : ''}>Clear</button>`;
+      : `<button type="button" class="sw-text-button" data-action="clear" data-focus-key="action:clear" ${this.#events.length === 0 ? 'disabled' : ''}>Clear</button>`;
     // 正确输入会自动确认；错误/不会做只有 Don't know 一个主动提交入口。
-    const giveUp = '<button type="button" class="sw-dont-know" data-action="dont-know">Don\'t know</button>';
+    const giveUp = '<button type="button" class="sw-dont-know" data-action="dont-know" data-focus-key="action:dont-know">Don\'t know</button>';
 
     return `
       <div class="sw-practice" data-type="${escapeHtml(spec.typeId)}" data-word-id="${escapeHtml(bundle.word.id)}">
@@ -625,19 +638,96 @@ export class PracticeScreen {
     `;
   }
 
+  #onAnswerClick(event) {
+    if (this.#locked || this.#suppressClick) return;
+    const target = /** @type {Element|null} */ (event.target instanceof Element ? event.target : null);
+    const button = target?.closest('button');
+    if (!button || !this.#root.contains(button)) return;
+    // 触摸/触控笔已在 pointerup 处理；忽略随后到来的合成 click。
+    if (/** @type {MouseEvent} */ (event).detail !== 0 && Date.now() - this.#lastPointerAt < 800) return;
+    // T-SEQUENCE 的指针路径由拖拽处理负责（含点击落块/取消），这里只接键盘 click。
+    if (this.#current.spec.typeId === 'T-SEQUENCE'
+      && (button.hasAttribute('data-unit-id') || button.hasAttribute('data-slot-index'))
+      && /** @type {MouseEvent} */ (event).detail !== 0) return;
+    if (/** @type {MouseEvent} */ (event).detail !== 0) button.focus({ preventScroll: true });
+    this.#activateAnswerButton(button);
+  }
+
+  #onAnswerPointerUp(event) {
+    if (event.pointerType === 'mouse' || this.#locked || this.#drag) return;
+    const target = /** @type {Element|null} */ (event.target instanceof Element ? event.target : null);
+    const button = target?.closest('button');
+    if (!button || !this.#root.contains(button) || /** @type {HTMLButtonElement} */ (button).disabled) return;
+    // T-SEQUENCE 的 tile/slot 由 #bindDrag 的 pointerup 处理，避免拖拽与点选双触发。
+    if (this.#current.spec.typeId === 'T-SEQUENCE'
+      && (button.hasAttribute('data-unit-id') || button.hasAttribute('data-slot-index'))) return;
+    if (!this.#isAnswerButton(button)) return;
+    event.preventDefault();
+    button.focus({ preventScroll: true });
+    this.#lastPointerAt = Date.now();
+    this.#activateAnswerButton(button);
+  }
+
+  #isAnswerButton(button) {
+    return button.hasAttribute('data-unit-id')
+      || button.hasAttribute('data-slot-index')
+      || button.hasAttribute('data-reorder-index')
+      || button.hasAttribute('data-gap-index')
+      || button.hasAttribute('data-match-id')
+      || button.hasAttribute('data-judge')
+      || button.dataset.action === 'dont-know'
+      || button.dataset.action === 'clear';
+  }
+
+  #activateAnswerButton(button) {
+    if (this.#locked || /** @type {HTMLButtonElement} */ (button).disabled) return;
+    const spec = this.#current.spec;
+    if (button.hasAttribute('data-unit-id')) {
+      this.#activateTile(/** @type {HTMLElement} */ (button).dataset.unitId ?? '');
+      return;
+    }
+    if (button.hasAttribute('data-slot-index')) {
+      const index = Number(/** @type {HTMLElement} */ (button).dataset.slotIndex);
+      if (this.#eventForSlot(index)) this.#clearSlot(index);
+      return;
+    }
+    if (button.hasAttribute('data-reorder-index')) {
+      this.#onReorderTap(Number(/** @type {HTMLElement} */ (button).dataset.reorderIndex));
+      return;
+    }
+    if (button.hasAttribute('data-gap-index')) {
+      this.#toggleGap(Number(/** @type {HTMLElement} */ (button).dataset.gapIndex));
+      return;
+    }
+    if (button.hasAttribute('data-match-id')) {
+      this.#toggleMatch(/** @type {HTMLElement} */ (button).dataset.matchId ?? '');
+      return;
+    }
+    if (button.hasAttribute('data-judge')) {
+      this.#judgeDecision = /** @type {HTMLElement} */ (button).dataset.judge ?? null;
+      this.#sound.tap();
+      this.#afterSelectionChange();
+      this.#scheduleAutoSubmit(180);
+      return;
+    }
+    if (button.dataset.action === 'dont-know') {
+      this.#submit({ giveUp: true });
+      return;
+    }
+    if (button.dataset.action === 'clear') {
+      this.#clearTimers();
+      this.#clearDrag();
+      if (this.#events.length > 0) this.#sound.cancel();
+      this.#events = [];
+      this.#renderCurrent();
+    }
+  }
+
   #bindQuestion() {
     const spec = this.#current.spec;
     for (const button of this.#root.querySelectorAll('[data-unit-id]')) {
       if (/** @type {HTMLButtonElement} */ (button).disabled) continue;
       const unitId = /** @type {HTMLElement} */ (button).dataset.unitId ?? '';
-      button.addEventListener('click', (event) => {
-        // 鼠标/触摸由 pointerup 处理；detail=0 是键盘触发的 click。
-        if (spec.typeId === 'T-SEQUENCE') {
-          if (this.#suppressClick) return;
-          if (/** @type {MouseEvent} */ (event).detail !== 0) return;
-        }
-        this.#activateTile(unitId);
-      });
       if (spec.typeId === 'T-SEQUENCE') this.#bindDrag(/** @type {HTMLElement} */ (button), unitId, { sourceKind: 'tile' });
     }
 
@@ -645,11 +735,6 @@ export class PracticeScreen {
       for (const slot of this.#root.querySelectorAll('[data-slot-index]')) {
         const index = Number(/** @type {HTMLElement} */ (slot).dataset.slotIndex);
         const slotEvent = this.#eventForSlot(index);
-        slot.addEventListener('click', () => {
-          if (this.#locked || this.#suppressClick) return;
-          if (!this.#eventForSlot(index)) return;
-          this.#clearSlot(index);
-        });
         if (slotEvent) {
           this.#bindDrag(/** @type {HTMLElement} */ (slot), slotEvent.unitId, {
             sourceKind: 'slot',
@@ -659,56 +744,12 @@ export class PracticeScreen {
       }
     }
 
-    if (spec.typeId === 'T-FILL') {
-      // 填满后如果答案不对，自动确认不会提交；点已填空位可以清空重选。
-      for (const slot of this.#root.querySelectorAll('[data-slot-index]')) {
-        const index = Number(/** @type {HTMLElement} */ (slot).dataset.slotIndex);
-        slot.addEventListener('click', () => {
-          if (this.#locked) return;
-          if (!this.#eventForSlot(index)) return;
-          this.#clearSlot(index);
-        });
-      }
-    }
-
-    if (spec.typeId === 'T-REORDER') {
-      for (const button of this.#root.querySelectorAll('[data-reorder-index]')) {
-        button.addEventListener('click', () => {
-          this.#onReorderTap(Number(/** @type {HTMLElement} */ (button).dataset.reorderIndex));
-        });
-      }
-    }
-
-    if (spec.typeId === 'T-SEGMENT') {
-      for (const gap of this.#root.querySelectorAll('[data-gap-index]')) {
-        gap.addEventListener('click', () => {
-          this.#toggleGap(Number(/** @type {HTMLElement} */ (gap).dataset.gapIndex));
-        });
-      }
-    }
-
-    if (spec.typeId === 'T-MATCH') {
-      for (const button of this.#root.querySelectorAll('[data-match-id]')) {
-        button.addEventListener('click', () => {
-          this.#toggleMatch(/** @type {HTMLElement} */ (button).dataset.matchId ?? '');
-        });
-      }
-    }
-
     const editInput = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="edit-input"]'));
     if (editInput) {
       this.#bindTypingAutoCheck(editInput, { focus: true });
     }
 
     if (spec.typeId === 'T-JUDGE-FIX') {
-      for (const button of this.#root.querySelectorAll('[data-judge]')) {
-        button.addEventListener('click', () => {
-          this.#judgeDecision = /** @type {HTMLElement} */ (button).dataset.judge ?? null;
-          this.#sound.tap();
-          this.#afterSelectionChange();
-          if (this.#judgeDecision === 'correct') this.#scheduleAutoSubmit(180);
-        });
-      }
       const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="judge-input"]'));
       if (input) {
         this.#bindTypingAutoCheck(input, { focus: true });
@@ -720,19 +761,6 @@ export class PracticeScreen {
       if (input) this.#bindTypingAutoCheck(input, { focus: true });
     }
 
-    const clear = this.#root.querySelector('[data-action="clear"]');
-    clear?.addEventListener('click', () => {
-      if (this.#locked) return;
-      this.#clearTimers();
-      this.#clearDrag();
-      if (this.#events.length > 0) this.#sound.cancel();
-      this.#events = [];
-      this.#renderCurrent();
-    });
-
-    this.#root.querySelector('[data-action="dont-know"]')?.addEventListener('click', () => {
-      this.#submit({ giveUp: true });
-    });
     this.#root.querySelector('[data-action="units"]')?.addEventListener('click', () => {
       this.#onChangePractice?.();
     });
@@ -1075,6 +1103,7 @@ export class PracticeScreen {
     }));
     this.#sound.drop();
     this.#afterSelectionChange();
+    this.#scheduleAutoSubmit();
     return true;
   }
 
@@ -1100,9 +1129,7 @@ export class PracticeScreen {
     this.#reorderSelected = null;
     this.#sound.tap();
     this.#afterSelectionChange();
-    if (this.#reorderOrder.map((id) => this.#unitText(id)).join('') === this.#current.bundle.word.text) {
-      this.#scheduleAutoSubmit();
-    }
+    this.#scheduleAutoSubmit();
   }
 
   #toggleMatch(unitId) {
@@ -1114,12 +1141,7 @@ export class PracticeScreen {
     else this.#events.push({ kind: 'tap-unit', unitId });
     this.#sound.tap();
     this.#afterSelectionChange();
-    const options = this.#current.spec.params?.options ?? [];
-    const correct = new Set(options.filter((option) => option.correct === true).map((option) => option.wordId));
-    const selected = new Set(this.#events.filter((event) => event.kind === 'tap-unit').map((event) => event.unitId));
-    if (correct.size === selected.size && [...correct].every((id) => selected.has(id))) {
-      this.#scheduleAutoSubmit();
-    }
+    this.#scheduleAutoSubmit();
   }
 
   #toggleGap(gapIndex) {
@@ -1131,15 +1153,7 @@ export class PracticeScreen {
     else this.#events.push({ kind: 'tap-gap', gapIndex });
     this.#sound.tap();
     this.#afterSelectionChange();
-    const target = [];
-    let cursor = 0;
-    for (let index = 0; index < this.#current.bundle.word.units.length - 1; index += 1) {
-      const unit = this.#current.bundle.word.units[index];
-      cursor += (unit.letters ?? unit.text).length;
-      target.push(cursor);
-    }
-    const selected = this.#events.filter((event) => event.kind === 'tap-gap').map((event) => event.gapIndex).sort((a, b) => a - b);
-    if (JSON.stringify(target) === JSON.stringify(selected)) this.#scheduleAutoSubmit();
+    this.#scheduleAutoSubmit();
   }
 
   #activateTile(unitId) {
@@ -1157,7 +1171,7 @@ export class PracticeScreen {
         slotIndex: this.#events.length,
       });
       this.#afterSelectionChange();
-      if (this.#allSlotsFilled()) this.#scheduleAutoSubmit();
+      this.#scheduleAutoSubmit();
       return;
     }
 
@@ -1168,9 +1182,7 @@ export class PracticeScreen {
       this.#sound.tap();
       this.#events = [...this.#events, { kind: 'tap-unit', unitId, slotIndex: nextBlank }];
       this.#afterSelectionChange();
-      if (this.#allFillBlanksFilled()) {
-        this.#scheduleAutoSubmit(320);
-      }
+      this.#scheduleAutoSubmit();
     }
   }
 
@@ -1181,10 +1193,6 @@ export class PracticeScreen {
       return [...new Set(params.blankUnitIndices)];
     }
     return [Number(params.blankUnitIndex)];
-  }
-
-  #allFillBlanksFilled() {
-    return this.#blankIndexes().every((index) => Boolean(this.#eventForSlot(index)));
   }
 
   #clearSlot(slotIndex) {
@@ -1343,43 +1351,31 @@ export class PracticeScreen {
     });
   }
 
+  #currentAnswerEvents() {
+    const { spec } = this.#current;
+    let inputText = '';
+    if (spec.typeId === 'T-TYPE') {
+      inputText = this.#root.querySelector('[data-role="type-input"]')?.value ?? '';
+    } else if (spec.typeId === 'T-CLOZE') {
+      inputText = this.#root.querySelector('[data-role="cloze-input"]')?.value ?? '';
+    } else if (spec.typeId === 'T-EDIT') {
+      inputText = this.#root.querySelector('[data-role="edit-input"]')?.value ?? '';
+    } else if (spec.typeId === 'T-JUDGE-FIX') {
+      inputText = this.#root.querySelector('[data-role="judge-input"]')?.value ?? '';
+    }
+    return buildAnswerEvents({
+      spec,
+      events: this.#events,
+      judgeDecision: this.#judgeDecision,
+      inputText,
+    });
+  }
+
   async #submit({ auto = false, giveUp = false } = {}) {
     if (this.#locked || this.#session.isComplete) return;
     const { spec } = this.#current;
-    let events = giveUp ? buildGiveUpEvents(this.#current) : this.#events;
-
-    if (!giveUp) {
-      if (spec.typeId === 'T-TYPE') {
-        const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="type-input"]'));
-        const text = input?.value ?? '';
-        if (text.trim().length === 0) return;
-        events = [{ kind: 'key-text', text }];
-      } else if (spec.typeId === 'T-JUDGE-FIX') {
-        if (!this.#judgeDecision) return;
-        events = [{ kind: 'tap-unit', unitId: `judge:${this.#judgeDecision}` }];
-        if (this.#judgeDecision === 'wrong') {
-          const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="judge-input"]'));
-          const text = input?.value ?? '';
-          if (text.trim().length === 0) return;
-          events.push({ kind: 'edit', text });
-        }
-      } else if (spec.typeId === 'T-CLOZE') {
-        const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="cloze-input"]'));
-        const text = input?.value ?? '';
-        if (text.trim().length === 0) return;
-        events = [{ kind: 'key-text', text }];
-      } else if (spec.typeId === 'T-EDIT') {
-        const input = /** @type {HTMLInputElement|null} */ (this.#root.querySelector('[data-role="edit-input"]'));
-        const text = input?.value ?? '';
-        if (text.trim().length === 0) return;
-        events = [{ kind: 'edit', text }];
-      } else if (spec.typeId === 'T-FILL' && !this.#allFillBlanksFilled()) {
-        return;
-      } else if (spec.typeId === 'T-SEQUENCE' && !this.#allSlotsFilled()) {
-        return;
-      }
-    }
-
+    const events = giveUp ? buildGiveUpEvents(this.#current) : this.#currentAnswerEvents();
+    if (!events) return;
     if (auto && !shouldAutoConfirm(this.#session, events)) return;
 
     this.#locked = true;

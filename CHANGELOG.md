@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## [0.22.4] — 2026-12-08 · 自动确认同源、触摸与焦点修复
+
+- 新增 `src/ui/answerEvents.js`：所有题型的预览与提交共用同一份 InputEvent；
+  每次点选、拖拽、交换、切分、分类、判断、输入都安排 preview，不再依赖各题型 UI 启发式。
+- 修复 T-SEQUENCE“最后一块用拖拽、答案正确却不自动确认”。
+- 修复 T-REORDER 重复字母题：`dad` 等词按孩子可见的文本序列判定，不要求交换无法区分的同字母 unitId。
+- 答案按钮改为 root 事件委托，触摸/触控笔在 `pointerup` 即时处理，忽略随后 800ms 的合成 click；
+  非拖拽按钮增加 `touch-action: manipulation`。
+- root 点击/指针/键盘监听只安装一次并归属当前 PracticeScreen，修复反复进入练习/考试后旧 screen 残留处理。
+- `Don't know` 与 `Clear` 加入 `data-focus-key` 焦点环，可方向键/Tab 到达并用 Enter/Space 激活。
+- 新增 `tests/p1/answerEvents.test.js`、T-REORDER 重复字母回归与事件委托/焦点守卫；见 ADR-0057。
+- 验证：Chrome 真实触摸/拖拽覆盖 9 题型，鼠标与键盘回归通过；p13 门禁 365 passed。
+
 ## [0.22.3] — 2026-12-07 · 用提示色 “Don't know” 取代 Check
 
 - 所有题型移除 Check，操作区只保留提示色 `Don't know`（可清空题型仍有 Clear）。

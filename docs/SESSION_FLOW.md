@@ -73,6 +73,9 @@
 - 操作区只有提示色 `Don't know`（不再有 Check）：显式放弃，不管当前答案是否完整/正确，一律按错误记录并显示答案；
 - 输入框 Enter 只确认已经正确的输入；错误答案不因回车判错；IME composition 期间不会提交；
 - Enter 在反馈区仍可触发 Try again，不替代正在自动推进的下一题。
+- 所有题型（含拖拽、交换、分类、切分）的自动确认都经同一 `preview` 判定；T-REORDER 重复字母按可见文本判对；
+- 触摸在 `pointerup` 即时处理，不等待合成 click；root 监听只归属当前练习视图；
+- `Don't know` / `Clear` 在焦点环内，可方向键/Tab 到达并用 Enter/Space 激活。
 
 ## 7. 结束页
 
