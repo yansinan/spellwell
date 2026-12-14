@@ -119,17 +119,55 @@ test('安装守卫：触摸/手势/滚轮监听全部非 passive，卸载后清�
   view.dispatch('wheel', plainWheel);
   assertEqual(plainWheel.prevented, false, '普通滚轮不挡');
 
-  const firstTap = touchEvent({ changed: [point(40, 60)], time: 1000 });
-  target.dispatch('touchend', firstTap);
-  assertEqual(firstTap.prevented, false, '单次轻点不挡');
-
-  const secondTap = touchEvent({ changed: [point(42, 61)], time: 1120 });
-  target.dispatch('touchend', secondTap);
-  assertEqual(secondTap.prevented, true, '第二次轻点要挡，避免双击缩放');
-
   detach();
   assertEqual(target.count(), 0);
   assertEqual(view.count(), 0);
+});
+
+/** 一次真实轻点必须是 touchstart + touchend 成对出现。 */
+function tap(target, x, y, time) {
+  target.dispatch('touchstart', touchEvent({ touches: [point(x, y)], time }));
+  const end = touchEvent({ changed: [point(x, y)], time: time + 40 });
+  target.dispatch('touchend', end);
+  return end;
+}
+
+test('双击守卫：真实 start/end 序列，拖动与捏合不算轻点', () => {
+  const target = new FakeTarget();
+  const view = new FakeTarget();
+  const detach = installViewportLock({ target, view });
+
+  const first = tap(target, 40, 60, 1000);
+  assertEqual(first.prevented, false, '第一次轻点不能挡');
+  const second = tap(target, 42, 61, 1120);
+  assertEqual(second.prevented, true, '第二次轻点要挡（回归：touchstart 不能清掉上一击）');
+  const third = tap(target, 42, 61, 1180);
+  assertEqual(third.prevented, false, '一次双击只挡一次');
+
+  // 拖动过的手指不能当成双击的前一半
+  target.dispatch('touchstart', touchEvent({ touches: [point(10, 10)], time: 2000 }));
+  target.dispatch('touchmove', touchEvent({ touches: [point(10, 200)], time: 2030 }));
+  const dragged = touchEvent({ changed: [point(10, 200)], time: 2060 });
+  target.dispatch('touchend', dragged);
+  assertEqual(dragged.prevented, false, '拖动结束不是轻点');
+  const afterDrag = tap(target, 10, 200, 2120);
+  assertEqual(afterDrag.prevented, false, '滚动后紧接着的单点不算双击');
+
+  // 捏合结束也不能留下“上一击”
+  target.dispatch('touchstart', touchEvent({ touches: [point(100, 100), point(200, 100)], time: 3000 }));
+  target.dispatch('touchend', touchEvent({ touches: [point(200, 100)], changed: [point(100, 100)], time: 3040 }));
+  const pinchEnd = touchEvent({ changed: [point(200, 100)], time: 3080 });
+  target.dispatch('touchend', pinchEnd);
+  assertEqual(pinchEnd.prevented, false, '捏合结束不是双击');
+  const afterPinch = tap(target, 100, 100, 3120);
+  assertEqual(afterPinch.prevented, false, '捏合后单点不算双击');
+
+  // 捏合结束后双击守卫仍然工作
+  tap(target, 50, 50, 4000);
+  const afterPinchDouble = tap(target, 50, 50, 4100);
+  assertEqual(afterPinchDouble.prevented, true, '捏合后双击仍然要挡');
+
+  detach();
 });
 
 test('页面声明：viewport 锁缩放，html/body 带 sw-kiosk', async () => {

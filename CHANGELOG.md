@@ -5,11 +5,14 @@
 - 学习端 viewport 增加 `maximum-scale=1, user-scalable=no`；iOS Safari 忽略该值，另加手势守卫。
 - 新增 `src/ui/viewportLock.js`：挡住双指捏合、双击缩放、Safari `gesture*`、触控板 Ctrl+滚轮；
   单指纵向滚动、点选、拖拽、输入照常；`/?zoom=1` 可解除，供家长/无障碍放大。
+  双击守卫按真实 `touchstart`+`touchend` 序列记录上一击；触摸起点移动超过 28px 或双指捏合后
+  不再把这一指当成双击候选。
 - `styles/app.css` 增加 `sw-kiosk` 视口锁：`touch-action: pan-y`、`overscroll-behavior: none`、
   横向 `clip`、禁止选择/长按菜单（输入框例外）；只作用于学习端，后台/家长页不变。
-- 新增 `tests/p10/viewportLock.test.js`（7 项）；见 ADR-0058。
-- 门禁：p13 372 passed。Chrome 有头（Xvfb）+ CDP 触摸实测：解锁基线捏合 scale 1→4，
-  锁定后保持 1；横向拖动 `scrollX` 恒 0；短视口单指上滑仍滚动（0→135）；
+- 新增 `tests/p10/viewportLock.test.js`（8 项）；见 ADR-0058。
+- 门禁：p13 373 passed。Chrome 有头（Xvfb）+ CDP 触摸实测（768×1024 / 768×600 mobile 仿真）：
+  解锁基线捏合 scale 1→5，锁定后保持 1；锁定双击第一次 `touchend` 不挡、第二次挡；
+  横向拖动 `scrollX` 恒 0；短视口单指上滑仍滚动（0→135）；
   触摸 Start 与字母块点选正常，题块 `touch-action` 仍为 `none`。
 
 ## [0.22.4] — 2026-12-08 · 自动确认同源、触摸与焦点修复

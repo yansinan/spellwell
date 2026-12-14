@@ -77,12 +77,14 @@ width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no
 
 ## 验证
 
-- `tests/p10/viewportLock.test.js`：双击/捏合判定、监听注册与卸载、`?zoom=1`、静态声明；
-- `node tests/runTests.js --phase=p13` → `PASS p13 gate · 372 passed · 0 failed`；
-- Chrome 有头（Xvfb）+ CDP 触摸，mobile 仿真 768×1024 / 768×600：
-  - 解锁基线 `/?zoom=1` 捏合：`visualViewport.scale` 1 → 4，证明测试链路确实能触发浏览器缩放；
+- `tests/p10/viewportLock.test.js`：双击/捏合判定、真实 touchstart+touchend 序列、拖动/捏合取消
+  双击候选、监听注册与卸载、`?zoom=1`、静态声明；
+- `node tests/runTests.js --phase=p13` → `PASS p13 gate · 373 passed · 0 failed`；
+- Chrome 有头（Xvfb）+ CDP 触摸，`Emulation.setDeviceMetricsOverride` 显式 mobile 仿真：
+  - 解锁基线 `/?zoom=1` 捏合（768×1024）：`visualViewport.scale` 1 → 5，证明测试链路确实能触发缩放；
   - 锁定 `/` 捏合：scale 保持 1，双指 `touchmove` 的 `defaultPrevented` 全为 `true`；
-  - 横向拖动：`scrollX` 保持 0；短视口单指上滑：`scrollY` 0 → 135，纵向滚动保留；
+  - 锁定 `/` 双击：第一次 `touchend` 为 `defaultPrevented=false`，第二次为 `true`；scale 保持 1；
+  - 横向拖动：`scrollX` 保持 0；768×600 短视口单指上滑：`scrollY` 0 → 135，纵向滚动保留；
   - 触摸 Start 进入练习、点字母块填空（已填槽位 0 → 1）均正常，题块 `touch-action` 仍为 `none`；
-  - 双击缩放：桌面 Chrome 仿真下基线本身不触发双击缩放，无法做前后对比；该路径由
-    `isDoubleTapZoom` 与 touchend 守卫的单元测试覆盖，仍需 iOS Safari 真机复核。
+  - 桌面 Chrome 仿真下基线本身不触发双击缩放（scale 1 → 1），网页层效果无法在此对比；
+    双击路径由守卫的 `defaultPrevented` 证据 + 单元测试覆盖，浏览器层仍需 iOS Safari 真机复核。

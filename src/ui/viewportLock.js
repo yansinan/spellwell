@@ -45,6 +45,10 @@ export function isPinchTouch(touches) {
 export function installViewportLock({ target = document, view = window } = {}) {
   /** @type {{x: number, y: number, time: number}|null} */
   let lastTap = null;
+  /** @type {{x: number, y: number}|null} */
+  let touchOrigin = null;
+  let touchMoved = false;
+  let pinching = false;
   /** @type {[EventTarget, string, EventListener, AddEventListenerOptions][]} */
   const installed = [];
 
@@ -62,18 +66,48 @@ export function installViewportLock({ target = document, view = window } = {}) {
 
   /** @param {any} event */
   const onTouchStart = (event) => {
-    lastTap = null;
-    if (isPinchTouch(event.touches)) event.preventDefault();
+    if (isPinchTouch(event.touches)) {
+      // 双指开始不是轻点：清掉双击候选，并标记整段手势是捏合。
+      pinching = true;
+      lastTap = null;
+      touchOrigin = null;
+      event.preventDefault();
+      return;
+    }
+    const touch = event.touches?.[0];
+    touchMoved = false;
+    touchOrigin = touch ? { x: touch.clientX, y: touch.clientY } : null;
   };
 
   /** @param {any} event */
   const onTouchMove = (event) => {
-    if (isPinchTouch(event.touches)) event.preventDefault();
+    if (isPinchTouch(event.touches)) {
+      pinching = true;
+      lastTap = null;
+      event.preventDefault();
+      return;
+    }
+    const touch = event.touches?.[0];
+    if (!touch || !touchOrigin) return;
+    const moved = Math.hypot(touch.clientX - touchOrigin.x, touch.clientY - touchOrigin.y);
+    // 手指移动过就是在滚动/拖拽，这一指不能算双击的前一半。
+    if (moved > DOUBLE_TAP_SLOP) {
+      touchMoved = true;
+      lastTap = null;
+    }
   };
 
   /** @param {any} event */
   const onTouchEnd = (event) => {
     if ((event.touches?.length ?? 0) > 0) return;
+    const isTap = !touchMoved;
+    touchMoved = false;
+    touchOrigin = null;
+    if (pinching) {
+      pinching = false;
+      lastTap = null;
+      return;
+    }
     const touch = event.changedTouches?.[0];
     if (!touch) return;
     const tap = { x: touch.clientX, y: touch.clientY, time: event.timeStamp };
@@ -83,7 +117,8 @@ export function installViewportLock({ target = document, view = window } = {}) {
       lastTap = null;
       return;
     }
-    lastTap = tap;
+    // 拖动/滚动结束的位置不能当成下一次双击的前一半。
+    lastTap = isTap ? tap : null;
   };
 
   /** @param {any} event */
