@@ -124,7 +124,7 @@ easy-tts.z-core.cn           → x1tablet:4011   （Easy TTS）
 英语站上线到 dewfor（`wx.z-core.cn/en/`）：
 
 ```bash
-node tools/deploy-en.mjs --release r14-7   # 每次发版必须换 release
+node tools/deploy-en.mjs --release r14-10  # 每次发版必须换 release
 ```
 
 脚本从 HEAD 打包（不带工作区未提交改动），给 `index.html`、后台、同步设置页注入
@@ -133,7 +133,7 @@ node tools/deploy-en.mjs --release r14-7   # 每次发版必须换 release
 
 `base href` 里的 release id 只是**URL 版本标记**，用于让旧客户端的模块缓存失效；
 实际文件始终是同一份 `/en/` 目录。判断线上是否含某功能，要看文件内容而不是 base 里的
-版本号（例：线上 base 仍是 `r14-6`，但考试模块已在 2026-12-03 00:00 的部署里上线）。
+版本号（例：2026-12-14 上线的视口锁在 base `r14-10`；更早的考试模块曾在 base `r14-6` 时上线）。
 
 ## 6. 关键文档
 
