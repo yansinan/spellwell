@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## [0.22.5] — 2026-12-14 · 儿童端锁住缩放与整页拖动
+
+- 学习端 viewport 增加 `maximum-scale=1, user-scalable=no`；iOS Safari 忽略该值，另加手势守卫。
+- 新增 `src/ui/viewportLock.js`：挡住双指捏合、双击缩放、Safari `gesture*`、触控板 Ctrl+滚轮；
+  单指纵向滚动、点选、拖拽、输入照常；`/?zoom=1` 可解除，供家长/无障碍放大。
+- `styles/app.css` 增加 `sw-kiosk` 视口锁：`touch-action: pan-y`、`overscroll-behavior: none`、
+  横向 `clip`、禁止选择/长按菜单（输入框例外）；只作用于学习端，后台/家长页不变。
+- 新增 `tests/p10/viewportLock.test.js`（7 项）；见 ADR-0058。
+- 门禁：p13 372 passed。Chrome 有头（Xvfb）+ CDP 触摸实测：解锁基线捏合 scale 1→4，
+  锁定后保持 1；横向拖动 `scrollX` 恒 0；短视口单指上滑仍滚动（0→135）；
+  触摸 Start 与字母块点选正常，题块 `touch-action` 仍为 `none`。
+
 ## [0.22.4] — 2026-12-08 · 自动确认同源、触摸与焦点修复
 
 - 新增 `src/ui/answerEvents.js`：所有题型的预览与提交共用同一份 InputEvent；

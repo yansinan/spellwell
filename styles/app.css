@@ -23,6 +23,35 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* 儿童学习端视口锁（ADR-0058）。孩子误触捏合/双击会缩放，缩放后还能拖走整页。
+   pan-y 只放行纵向滚动；拖拽题块自己的 touch-action:none 与祖先取交集后仍然生效。
+   `?zoom=1` 会由 main.js 去掉 sw-kiosk，恢复普通网页行为。 */
+html.sw-kiosk,
+body.sw-kiosk {
+  overscroll-behavior: none;
+}
+
+html.sw-kiosk {
+  touch-action: pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body.sw-kiosk {
+  overflow-x: clip;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 输入框仍要能选中、移动光标。 */
+body.sw-kiosk input,
+body.sw-kiosk textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 code {
   font-family: "SFMono-Regular", "Menlo", "Consolas", monospace;
   font-size: 0.92em;

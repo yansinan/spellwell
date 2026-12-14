@@ -209,3 +209,4 @@ node tools/serve.mjs
 - 新词上限：复习缺口 ≥ 8 时按挑战上限 8 补足；缺口 < 8 时按最近 20 题正确率给 0..上限（简单 4 / 挑战 8，≤60% 为 0）；第一次练习按目标题量出题；见 ADR-0046。
 - 题量不足时练习开始前自动加入下一个新单元，不加开关；设计页与练习页只读显示本轮构成（`5 review · 4 new · 11 practice`）；见 ADR-0046。
 - 错题强化（T-EDIT/T-JUDGE-FIX）只能回放孩子真实错误，禁止用词表首项随机拼错词；插入/漏写/替换分开记；见 ADR-0045。
+- 儿童学习端锁视口：viewport `user-scalable=no` + `html/body.sw-kiosk` 的 `touch-action: pan-y`/`overscroll-behavior: none` + `viewportLock.js` 手势守卫；纵向滚动与拖拽题保留；后台/家长页不受影响，`?zoom=1` 是放大逃生口；见 ADR-0058。

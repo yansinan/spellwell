@@ -7,6 +7,7 @@
  * - `/`        → 练习设计页 → 学习端
  * - `/?dev=1`  → P0 骨架自检页
  * - `/?debug=1`→ 学习端 + 开发调试面板
+ * - `/?zoom=1` → 关闭儿童端视口锁（家长/无障碍放大用，ADR-0058）
  */
 
 import { mountApp } from './src/ui/App.js';
@@ -15,6 +16,7 @@ import { PracticeScreen } from './src/ui/PracticeScreen.js';
 import { PracticeSetupScreen } from './src/ui/PracticeSetupScreen.js';
 import { ExamSetupScreen } from './src/ui/ExamSetupScreen.js';
 import { ExamDueScreen } from './src/ui/ExamDueScreen.js';
+import { installViewportLock, unlockViewport } from './src/ui/viewportLock.js';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root element');
@@ -22,6 +24,11 @@ if (!root) throw new Error('Missing #app root element');
 const params = new URLSearchParams(window.location.search);
 let showSetup = null;
 let currentView = 'setup';
+
+// 儿童学习端：挡住捏合/双击/触控板缩放与整页拖动（ADR-0058）。
+// 家长需要放大页面时用 `?zoom=1`，恢复浏览器默认行为。
+if (params.get('zoom') === '1') unlockViewport();
+else installViewportLock();
 
 async function boot() {
   if (params.get('dev') === '1') {
