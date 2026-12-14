@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import {
   installViewportLock,
   isDoubleTapZoom,
+  isInteractiveTap,
   isPinchTouch,
   unlockViewport,
 } from '../../src/ui/viewportLock.js';
@@ -50,11 +51,12 @@ class FakeTarget {
   }
 }
 
-function touchEvent({ touches = [], changed = [], time = 0 } = {}) {
+function touchEvent({ touches = [], changed = [], time = 0, target = null } = {}) {
   return {
     touches,
     changedTouches: changed,
     timeStamp: time,
+    target,
     prevented: false,
     preventDefault() {
       this.prevented = true;
@@ -80,6 +82,15 @@ test('捏合判定：只有两根以上手指才算', () => {
   assertEqual(isPinchTouch([]), false);
   assertEqual(isPinchTouch([{}]), false);
   assertEqual(isPinchTouch([{}, {}]), true);
+});
+
+test('控件判定：按钮/输入等交互元素不吞第二击的 click', () => {
+  const button = { closest: (selector) => (selector.includes('button') ? { tagName: 'BUTTON' } : null) };
+  const background = { closest: () => null };
+  assertEqual(isInteractiveTap(button), true);
+  assertEqual(isInteractiveTap(background), false);
+  assertEqual(isInteractiveTap(null), false);
+  assertEqual(isInteractiveTap({}), false);
 });
 
 test('安装守卫：触摸/手势/滚轮监听全部非 passive，卸载后清空', () => {
@@ -125,9 +136,9 @@ test('安装守卫：触摸/手势/滚轮监听全部非 passive，卸载后清�
 });
 
 /** 一次真实轻点必须是 touchstart + touchend 成对出现。 */
-function tap(target, x, y, time) {
+function tap(target, x, y, time, eventTarget = null) {
   target.dispatch('touchstart', touchEvent({ touches: [point(x, y)], time }));
-  const end = touchEvent({ changed: [point(x, y)], time: time + 40 });
+  const end = touchEvent({ changed: [point(x, y)], time: time + 40, target: eventTarget });
   target.dispatch('touchend', end);
   return end;
 }
@@ -166,6 +177,24 @@ test('双击守卫：真实 start/end 序列，拖动与捏合不算轻点', () 
   tap(target, 50, 50, 4000);
   const afterPinchDouble = tap(target, 50, 50, 4100);
   assertEqual(afterPinchDouble.prevented, true, '捏合后双击仍然要挡');
+
+  detach();
+});
+
+test('双击守卫：按钮上的第二击保留 click，背景上的照旧吞掉', () => {
+  const target = new FakeTarget();
+  const view = new FakeTarget();
+  const detach = installViewportLock({ target, view });
+  const button = { closest: () => ({ tagName: 'BUTTON' }) };
+  const background = { closest: () => null };
+
+  tap(target, 10, 10, 1000, button);
+  const onButton = tap(target, 10, 10, 1100, button);
+  assertEqual(onButton.prevented, false, '同一按钮快速连点不能被吞掉');
+
+  tap(target, 20, 20, 2000, background);
+  const onBackground = tap(target, 20, 20, 2100, background);
+  assertEqual(onBackground.prevented, true, '背景双击仍要挡，防缩放');
 
   detach();
 });

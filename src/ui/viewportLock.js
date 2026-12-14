@@ -14,6 +14,7 @@
 
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_SLOP = 28;
+const INTERACTIVE_SELECTOR = 'button, a, input, textarea, select, label, [role="button"], [contenteditable="true"]';
 
 /**
  * 第二次轻点是否会被浏览器当成“双击缩放”。
@@ -35,6 +36,17 @@ export function isDoubleTapZoom(previous, current) {
  */
 export function isPinchTouch(touches) {
   return (touches?.length ?? 0) > 1;
+}
+
+/**
+ * 第二击是否落在可点控件上。落在控件上时不能吞掉浏览器合成的 click，
+ * 否则孩子快速连点同一个按钮会丢一次操作；控件上的双击缩放由祖先的
+ * `touch-action: pan-y` 兜住（见 styles/app.css）。
+ * @param {any} target
+ * @returns {boolean}
+ */
+export function isInteractiveTap(target) {
+  return Boolean(target && typeof target.closest === 'function' && target.closest(INTERACTIVE_SELECTOR));
 }
 
 /**
@@ -112,7 +124,8 @@ export function installViewportLock({ target = document, view = window } = {}) {
     if (!touch) return;
     const tap = { x: touch.clientX, y: touch.clientY, time: event.timeStamp };
     if (isDoubleTapZoom(lastTap, tap)) {
-      event.preventDefault();
+      // 控件上的第二击要保留 click；背景/文字上才吞掉，用来挡双击缩放。
+      if (!isInteractiveTap(event.target)) event.preventDefault();
       // 一次双击只挡一次，避免第三击又被当成新的“第二击”。
       lastTap = null;
       return;

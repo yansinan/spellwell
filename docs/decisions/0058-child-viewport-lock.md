@@ -45,6 +45,9 @@ width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no
 
 - `touchstart`/`touchmove`：两根以上手指时 `preventDefault()`（旧 WebView 忽略 `touch-action` 的情况）；
 - `touchend`：320ms、28px 内的第二击 `preventDefault()`，挡双击缩放；
+  但第二击落在 `button/a/input/textarea/select/label/[role=button]/[contenteditable]` 上时
+  **不**吞掉合成的 click——孩子快速连点同一个按钮时不能丢操作；这些控件上的双击缩放
+  由祖先的 `touch-action: pan-y` 兜住；
 - `gesturestart`/`gesturechange`/`gestureend`：Safari 专有手势，viewport meta 管不到；
 - `wheel`（Ctrl）：桌面触控板捏合等效 Ctrl+滚轮。
 
@@ -79,11 +82,14 @@ width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no
 
 - `tests/p10/viewportLock.test.js`：双击/捏合判定、真实 touchstart+touchend 序列、拖动/捏合取消
   双击候选、监听注册与卸载、`?zoom=1`、静态声明；
-- `node tests/runTests.js --phase=p13` → `PASS p13 gate · 373 passed · 0 failed`；
+- `node tests/runTests.js --phase=p13` → `PASS p13 gate · 375 passed · 0 failed`；
 - Chrome 有头（Xvfb）+ CDP 触摸，`Emulation.setDeviceMetricsOverride` 显式 mobile 仿真：
   - 解锁基线 `/?zoom=1` 捏合（768×1024）：`visualViewport.scale` 1 → 5，证明测试链路确实能触发缩放；
   - 锁定 `/` 捏合：scale 保持 1，双指 `touchmove` 的 `defaultPrevented` 全为 `true`；
-  - 锁定 `/` 双击：第一次 `touchend` 为 `defaultPrevented=false`，第二次为 `true`；scale 保持 1；
+  - 锁定 `/` 双击（背景/文字）：第一次 `touchend` 为 `defaultPrevented=false`，第二次为 `true`；
+    两次轻点只合成 1 次 click，scale 保持 1；
+  - 锁定 `/` 双击 Sound 按钮：两次 `touchend` 都不吞（`else` 分支跳过 preventDefault），
+    两次点击都生效（Sound → Muted），scale 保持 1；
   - 横向拖动：`scrollX` 保持 0；768×600 短视口单指上滑：`scrollY` 0 → 135，纵向滚动保留；
   - 触摸 Start 进入练习、点字母块填空（已填槽位 0 → 1）均正常，题块 `touch-action` 仍为 `none`；
   - 桌面 Chrome 仿真下基线本身不触发双击缩放（scale 1 → 1），网页层效果无法在此对比；
