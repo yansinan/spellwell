@@ -26,9 +26,10 @@ width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no
 
 只对学习端首页生效；后台（`/admin`）、家长页、迁移页的 viewport 不动。
 
-### D2：样式层锁住手势与整页拖动
+### D2：样式层锁住手势与整页拖动（作用域由 ADR-0059 收紧为触屏粗指针设备）
 
-学习端 `<html>`/`<body>` 加 `sw-kiosk` 类，`styles/app.css` 中：
+学习端 `<html>`/`<body>` 加 `sw-kiosk` 类，`styles/app.css` 中（ADR-0059 起整体包在
+`@media (hover: none) and (pointer: coarse)` 内，避免影响 PC 浏览器滚动）：
 
 - `html.sw-kiosk, body.sw-kiosk { overscroll-behavior: none; }`：去掉回弹与下拉刷新；
 - `touch-action: pan-y`：只放行纵向滚动，禁掉捏合缩放与横向拖动；

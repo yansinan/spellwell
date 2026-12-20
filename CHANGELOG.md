@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## [0.22.6] — 2026-12-20 · PC 滚动恢复、同步面板与配对后刷新
+
+- 修复 PC 浏览器页面不能滚动：ADR-0058 的 `sw-kiosk` 样式（`touch-action: pan-y`、
+  `overscroll-behavior: none`、`overflow-x: clip`、`user-select: none`）整体收进
+  `@media (hover: none) and (pointer: coarse)`，只对触屏设备生效；PC 浏览器恢复默认滚动。
+- 页眉右上角同步图标从 `span[role=img]` 改为 `<button type="button">`；点击弹出完整同步小面板
+  （复用 `SyncAdmin`：配对/创建用户/导入 token/同步状态/配对码/立即同步/清除 token），
+  支持关闭按钮、遮罩与 Esc 关闭，关闭时清理倒计时定时器；样式走 token。参考 easy-tts 的同步入口。
+- 新增 `pairAndSync()`：新设备用配对码 enroll 后立即做一次 first-bind 同步（远端优先），
+  成功后 `location.reload()` 整页刷新；同步失败不刷新，切到已注册面板可重试。
+- 同步弹窗只让内容区滚动：卡片 `overflow: hidden` + `grid-template-rows: auto minmax(0, 1fr)`，
+  标题/关闭按钮固定，滚动区域不再越出面板圆角。
+- 新增 `tests/p12/syncPanel.test.js`（5 项）与 p10 粗指针媒体查询断言；见 ADR-0059。
+- 门禁：p13 381 passed。
+
 ## [0.22.5] — 2026-12-14 · 儿童端锁住缩放与整页拖动
 
 - 学习端 viewport 增加 `maximum-scale=1, user-scalable=no`；iOS Safari 忽略该值，另加手势守卫。

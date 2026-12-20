@@ -112,6 +112,9 @@ BOOT-REV41qXQbBbxjxwnhBPAABdDrISGQ4Mm
 
 `/admin` 和 `/sync-setup` 使用同一个同步账户面板：
 
+学习端/练习设置页页眉右上角的同步图标也可点击，直接在弹窗里打开这套完整面板
+（配对已有用户、创建用户、导入 token、同步状态、配对码、解除绑定），支持 Esc/遮罩关闭。
+
 未注册：
 
 1. 配对已有用户：输入 Pairing Code；
@@ -157,7 +160,9 @@ enroll / pairing → 返回一次 deviceToken，并下发 HttpOnly 会话 cookie
 ## 第二台设备
 
 在第一台设备打开 `/sync-setup`，点击“生成配对码”，
-在第二台设备的 `/sync-setup` 使用该 Pairing Code。
+在第二台设备的 `/sync-setup`（或学习端页眉同步图标弹窗）使用该 Pairing Code。
+配对成功后客户端会立刻做一次首次绑定同步（远端优先），同步成功即整页刷新，
+避免页面继续显示配对前的旧内容。
 
 同一项目的新用户可使用 Project ID，但会获得独立用户命名空间。
 

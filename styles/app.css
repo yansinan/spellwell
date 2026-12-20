@@ -23,33 +23,37 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* 儿童学习端视口锁（ADR-0058）。孩子误触捏合/双击会缩放，缩放后还能拖走整页。
+/* 儿童学习端视口锁（ADR-0058 / ADR-0059）。孩子误触捏合/双击会缩放，缩放后还能拖走整页。
    pan-y 只放行纵向滚动；拖拽题块自己的 touch-action:none 与祖先取交集后仍然生效。
+   只在触屏（粗指针）设备生效：PC 浏览器用鼠标/触控板滚动完全不受影响，
+   也避开部分桌面浏览器把 `overflow-x: clip` + `overscroll-behavior: none` 当滚动锁的兼容问题。
    `?zoom=1` 会由 main.js 去掉 sw-kiosk，恢复普通网页行为。 */
-html.sw-kiosk,
-body.sw-kiosk {
-  overscroll-behavior: none;
-}
+@media (hover: none) and (pointer: coarse) {
+  html.sw-kiosk,
+  body.sw-kiosk {
+    overscroll-behavior: none;
+  }
 
-html.sw-kiosk {
-  touch-action: pan-y;
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-}
+  html.sw-kiosk {
+    touch-action: pan-y;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
 
-body.sw-kiosk {
-  overflow-x: clip;
-  touch-action: pan-y;
-  -webkit-touch-callout: none;
-  -webkit-user-select: none;
-  user-select: none;
-}
+  body.sw-kiosk {
+    overflow-x: clip;
+    touch-action: pan-y;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
 
-/* 输入框仍要能选中、移动光标。 */
-body.sw-kiosk input,
-body.sw-kiosk textarea {
-  -webkit-user-select: text;
-  user-select: text;
+  /* 输入框仍要能选中、移动光标。 */
+  body.sw-kiosk input,
+  body.sw-kiosk textarea {
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
 
 code {
@@ -1205,6 +1209,87 @@ code {
   font-size: 13px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+}
+
+/* 页眉同步图标点开的同步面板（ADR-0059）。 */
+.sw-sync-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.sw-sync-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(35, 42, 51, 0.42);
+}
+
+.sw-sync-modal__card {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  width: min(680px, 100%);
+  max-height: min(86vh, 760px);
+  overflow: hidden;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--sw-line);
+  border-radius: var(--sw-radius-card);
+  background: var(--sw-surface-strong);
+  box-shadow: var(--sw-shadow-card);
+}
+
+/* 只让面板内容区滚动：标题和关闭按钮留在原处，滚动内容不越出卡片圆角。 */
+.sw-sync-modal__body {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.sw-sync-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sw-sync-modal__head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.sw-sync-modal__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--sw-line);
+  border-radius: 50%;
+  background: var(--sw-surface);
+  color: var(--sw-ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sw-sync-modal__close:hover {
+  background: var(--sw-sky-soft);
+}
+
+.sw-sync-modal__close:focus-visible {
+  outline: 2px solid var(--sw-mint-deep);
+  outline-offset: 2px;
+}
+
+.sw-sync-modal__body > .sw-panel {
+  box-shadow: none;
+  border: 1px solid var(--sw-line);
 }
 
 /* P12 admin history analytics */

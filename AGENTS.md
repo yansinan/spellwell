@@ -210,3 +210,4 @@ node tools/serve.mjs
 - 题量不足时练习开始前自动加入下一个新单元，不加开关；设计页与练习页只读显示本轮构成（`5 review · 4 new · 11 practice`）；见 ADR-0046。
 - 错题强化（T-EDIT/T-JUDGE-FIX）只能回放孩子真实错误，禁止用词表首项随机拼错词；插入/漏写/替换分开记；见 ADR-0045。
 - 儿童学习端锁视口：viewport `user-scalable=no` + `html/body.sw-kiosk` 的 `touch-action: pan-y`/`overscroll-behavior: none` + `viewportLock.js` 手势守卫；纵向滚动与拖拽题保留；后台/家长页不受影响，`?zoom=1` 是放大逃生口；见 ADR-0058。
+- 视口锁只在触屏粗指针设备生效（`@media (hover: none) and (pointer: coarse)`），PC 滚动不受影响；页眉同步图标是按钮，点击弹出完整同步面板；配对码配对后首次同步成功即整页刷新；见 ADR-0059。

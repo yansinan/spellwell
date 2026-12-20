@@ -17,6 +17,7 @@ import { PracticeSetupScreen } from './src/ui/PracticeSetupScreen.js';
 import { ExamSetupScreen } from './src/ui/ExamSetupScreen.js';
 import { ExamDueScreen } from './src/ui/ExamDueScreen.js';
 import { installViewportLock, unlockViewport } from './src/ui/viewportLock.js';
+import { openSyncPanel } from './src/admin/SyncAdmin.js';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app root element');
@@ -40,6 +41,16 @@ async function boot() {
 
   document.documentElement.lang = 'en';
   const workspace = await createPracticeWorkspace();
+
+  // 右上角同步图标：点击弹出完整同步小面板（配对/状态/配对码/解除绑定，ADR-0059）。
+  // 同步图标会在各屏重绘，用 document 级委托，只装一次。
+  document.addEventListener('click', (event) => {
+    const target = event.target;
+    const badge = target && typeof target.closest === 'function' ? target.closest('[data-sync-badge]') : null;
+    if (!badge) return;
+    event.preventDefault();
+    openSyncPanel({ manager: workspace.sync, adapter: workspace.adapter, deviceName: '浏览器' });
+  });
 
   const mountPractice = ({ session, scheduler, loadReport, speedHistory, recordSpeed }) => {
     if (params.get('debug') === '1') {

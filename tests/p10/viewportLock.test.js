@@ -216,6 +216,14 @@ test('样式：pan-y + overscroll 锁住缩放与整页拖动，输入框仍可�
   assertMatch(css, /body\.sw-kiosk input[\s\S]*?user-select: text;/);
 });
 
+test('样式：视口锁只在触屏（粗指针）设备生效，PC 浏览器滚动不受影响', async () => {
+  const css = await read('styles/app.css');
+  const media = css.indexOf('@media (hover: none) and (pointer: coarse)');
+  const kiosk = css.indexOf('html.sw-kiosk,');
+  assert(media >= 0, 'kiosk 样式必须包在触屏媒体查询里');
+  assert(kiosk > media, '视口锁规则必须在媒体查询内部，不能无条件作用于桌面');
+});
+
 test('入口：main.js 默认安装守卫，?zoom=1 走逃生口', async () => {
   const source = await read('main.js');
   assertMatch(source, /import \{ installViewportLock, unlockViewport \} from '\.\/src\/ui\/viewportLock\.js';/);

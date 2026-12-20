@@ -1,6 +1,6 @@
 {
   "name": "spellwell",
-  "version": "0.22.5",
+  "version": "0.22.6",
   "private": true,
   "type": "module",
   "description": "小学 1—2 年级英文拼写记忆工具：只做拼写输出，纯前端 ES Modules，无构建无依赖。",

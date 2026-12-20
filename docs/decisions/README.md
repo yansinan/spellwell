@@ -62,6 +62,7 @@
 | [0056](0056-dont-know-button.md) | 用 Don't know 取代 Check | Accepted（临时入口） | 提示色按钮；必判错；Enter 只确认正确；复用错误/重试/考试流程 |
 | [0057](0057-answer-events-touch-focus.md) | 自动确认同源、触摸即时处理与焦点环修复 | Accepted | 统一答案事件；重复字母按文本；pointerup 委托；当前 screen 监听；操作按钮焦点环 |
 | [0058](0058-child-viewport-lock.md) | 儿童端锁住浏览器缩放与整页拖动 | Accepted | viewport meta + pan-y/overscroll + 手势守卫；`?zoom=1` 逃生口 |
+| [0059](0059-sync-panel-and-pc-scroll.md) | PC 滚动回归、同步面板与配对后整页刷新 | Accepted | 视口锁仅触屏生效；同步图标弹出完整面板；配对同步成功后 reload |
 | [0040](0040-in-session-repair.md) | 当次错题后半段换题型强化 | Accepted | 首次错词插入同词不同题型；最多一次 |
 | [0041](0041-snapshot-sync.md) | 浏览器 IndexedDB 快照同步 | Accepted | /sync 代理；浏览器 merge；离线容错 |
 | [0042](0042-tmatch-select-all.md) | T-MATCH 必须选全并明确提示 | Accepted | 选中全部正确词；提示/反馈明确 |

@@ -73,9 +73,10 @@ export function syncBadgeView(status) {
 export function syncBadgeMarkup(status = null) {
   const view = syncBadgeView(status);
   const label = `${view.text}${view.at ? ` ${view.at}` : ''}`;
-  return `<span class="sw-sync" data-sync-badge data-state="${view.state}" role="img"`
+  return `<button type="button" class="sw-sync" data-sync-badge data-sync-action="open-panel"`
+    + ` data-state="${view.state}" aria-haspopup="dialog"`
     + ` title="${escapeAttr(view.title)}" aria-label="${escapeAttr(`Sync: ${label}`)}">`
-    + `${iconSvg(view.state)}<span class="sw-sync__label">${escapeAttr(label)}</span></span>`;
+    + `${iconSvg(view.state)}<span class="sw-sync__label">${escapeAttr(label)}</span></button>`;
 }
 
 /** 状态变化时就地更新所有已挂载的徽标，不重绘整页。 */
