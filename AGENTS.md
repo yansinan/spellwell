@@ -204,10 +204,11 @@ node tools/serve.mjs
 - 朗读使用 `src/ui/speech.js` 的原生 speechSynthesis；所有题型自动朗读单词，首轮等待 voice 就绪；字母块点击朗读；按钮高对比；见 docs/SPEECH.md。
 - 后台做题分析只读 attempts/wordStates，不改状态；场次按 30 分钟间隔估算；练习场次可展开错误详情；见 `src/admin/HistoryAnalytics.js`。
 - T-MATCH 必须选全正确词，界面明确提示；全键盘使用方向键 + Enter/Space + 焦点恢复；见 ADR-0042/0043。
-- 方向键在焦点丢失/停在操作按钮上时仍可用：→ 落第一个答案控件，← 落最后一个；组内剩一个控件时退化为全控件循环；见 ADR-0043 补充。
+- 方向键在焦点丢失/停在操作按钮上时仍可用：→ 落第一个答案控件，← 落最后一个；组内剩一个控件时退化为全部答案控件循环（不进入 Clear / Don't know）；见 ADR-0043 补充与 ADR-0060。
 - 到期词不足目标题量时补足，但排除今天已练过的词；`plan.reason = padding`；补足可跨已学单元；见 ADR-0044/0046。
 - 新词上限：复习缺口 ≥ 8 时按挑战上限 8 补足；缺口 < 8 时按最近 20 题正确率给 0..上限（简单 4 / 挑战 8，≤60% 为 0）；第一次练习按目标题量出题；见 ADR-0046。
 - 题量不足时练习开始前自动加入下一个新单元，不加开关；设计页与练习页只读显示本轮构成（`5 review · 4 new · 11 practice`）；见 ADR-0046。
 - 错题强化（T-EDIT/T-JUDGE-FIX）只能回放孩子真实错误，禁止用词表首项随机拼错词；插入/漏写/替换分开记；见 ADR-0045。
 - 儿童学习端锁视口：viewport `user-scalable=no` + `html/body.sw-kiosk` 的 `touch-action: pan-y`/`overscroll-behavior: none` + `viewportLock.js` 手势守卫；纵向滚动与拖拽题保留；后台/家长页不受影响，`?zoom=1` 是放大逃生口；见 ADR-0058。
 - 视口锁只在触屏粗指针设备生效（`@media (hover: none) and (pointer: coarse)`），PC 滚动不受影响；页眉同步图标是按钮，点击弹出完整同步面板；配对码配对后首次同步成功即整页刷新；见 ADR-0059。
+- 点击优先（ADR-0060）：按点到抬起位移 ≤18px 仍算点击，按按下时控件生效；T-SEQUENCE 超过 18px 才启动拖拽与预览；答案控件 `touch-action: none`；同题选择重绘用 `sw-practice--static` 不重播入场动画；键盘激活忽略 repeat，T-FILL 空槽不进焦点环、填完聚焦刚填空位，重绘焦点按同组相邻控件恢复；操作按钮上 →/← 回到第一/最后一个答案控件。

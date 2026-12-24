@@ -1,5 +1,28 @@
 # CHANGELOG
 
+## [0.22.7] — 2026-12-24 · 点击优先、选择重绘不抖与键盘稳定
+
+- 新增 `src/ui/pointerGesture.js`：`TAP_SLOP = 18px`，按点到抬起位移 ≤18px 仍算点击；
+  非鼠标指针以 `pointerdown` 的答案控件为点击目标（漂到控件外抬起也算），窗口级 `pointerup` 兜底；
+  位移超限的抬起会记录时间屏蔽后续合成 click，不会被二次激活。
+- T-SEQUENCE 拖拽启动阈值从 8px 改为同一 18px：10px 级别的抖动/笔尖漂移不再触发拖拽预览与
+  最近槽位插入，点选按序追加，字母顺序与空位不会被误拖打乱；刻意拖拽（超过阈值）仍正常预览/吸附。
+- 选择类题型点击不再抖动：同题选择重绘使用 `sw-practice--static`，不重播 `sw-rise` 入场动画；
+  Clear / Try again / 进度返回也不重播，首次进入与新题保留入场动画。
+- 答案控件（字母块/槽位/间隙/匹配项/判断项）统一 `touch-action: none`，移除 T-FILL 的
+  `manipulation` 特例；字母块 hover 上浮只在 `@media (hover: hover)` 生效，去掉点击高亮闪动。
+- 键盘修复：Enter/Space 先 `preventDefault()` 再忽略 `event.repeat`，按住不再反复切换选择；
+  操作按钮上 →/← 回到第一/最后一个答案控件，单控件组只在答案控件间循环（不进入 Clear / Don't know）；
+  T-FILL 空槽 `tabindex=-1`、初始焦点落字母块，填完聚焦刚填空位，答错 Enter 即可清空重选；
+  重绘焦点由 `restoreFocusKey()` 按同组相邻可用控件恢复，不再跳回第一个字母块。
+- 新增 `tests/p1/pointerGesture.test.js`、`tests/p1/practiceStability.test.js`，
+  扩充 `tests/p12/focusNavigation.test.js`；见 ADR-0060（并修订 ADR-0043 补充）。
+- Chrome CDP 实测（headless + 笔事件）：10px 笔尖漂移点 f/i/sh 得到 `f,i,sh` 且无拖拽浮层；
+  在 T-MATCH 按钮右缘按下后漂移 12px 仍只选中按下项；T-FILL 初始焦点首个字母块、选错后焦点到
+  填空位、Enter 清空回字母块；4 次 repeat Enter 只切换一次；Clear + → 落第一答案、Don't know + ← 落最后答案；
+  同题选择后 `.sw-practice` 无 `sw-rise` 动画。
+- 门禁：p13 392 passed。
+
 ## [0.22.6] — 2026-12-20 · PC 滚动恢复、同步面板与配对后刷新
 
 - 修复 PC 浏览器页面不能滚动：ADR-0058 的 `sw-kiosk` 样式（`touch-action: pan-y`、

@@ -11,6 +11,11 @@
   animation: sw-rise var(--sw-motion-soft) var(--sw-ease-out) both;
 }
 
+/* 同一题内的选择更新不重播入场动画（ADR-0060）：否则每点一次整题都上移/淡入。 */
+.sw-practice--static {
+  animation: none;
+}
+
 .sw-practice__header {
   display: flex;
   align-items: center;
@@ -235,7 +240,8 @@
   position: relative;
   z-index: 1;
   appearance: none;
-  touch-action: manipulation;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
   padding: 0;
   display: grid;
   place-items: center;
@@ -301,6 +307,7 @@
 
 .sw-tile {
   touch-action: none;
+  -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
   min-width: 62px;
@@ -320,10 +327,16 @@
     background var(--sw-motion-tap) var(--sw-ease-out);
 }
 
-.sw-tile:hover:not(:disabled),
 .sw-tile:focus-visible:not(:disabled) {
-  transform: translateY(-2px);
   background: var(--sw-sky-soft);
+}
+
+/* 触屏没有稳定的 hover；只在支持悬停的设备上做上浮，避免轻点后粘住的位移抖动。 */
+@media (hover: hover) {
+  .sw-tile:hover:not(:disabled) {
+    transform: translateY(-2px);
+    background: var(--sw-sky-soft);
+  }
 }
 
 .sw-tile.is-used,
@@ -342,11 +355,6 @@
 
 .sw-tile.is-dragging {
   opacity: 0.25;
-}
-
-/* T-FILL 不拖拽，允许浏览器立即生成点击/焦点反馈。 */
-.sw-practice[data-type="T-FILL"] .sw-tile {
-  touch-action: manipulation;
 }
 
 .sw-drag-ghost {
@@ -647,7 +655,8 @@
 
 .sw-gap {
   appearance: none;
-  touch-action: manipulation;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
   width: 18px;
   height: 62px;
   padding: 0;
@@ -703,7 +712,8 @@
 
 .sw-match__option {
   appearance: none;
-  touch-action: manipulation;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
   min-width: 84px;
   padding: 14px 18px;
   border: 2px solid var(--sw-line);
@@ -741,7 +751,8 @@
 
 .sw-judge__choice {
   appearance: none;
-  touch-action: manipulation;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
   min-width: 96px;
   padding: 12px 18px;
   border: 2px solid var(--sw-line);

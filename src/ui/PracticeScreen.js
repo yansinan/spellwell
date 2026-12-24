@@ -13,7 +13,8 @@ import { findNearestSlot } from './dragGeometry.js';
 import { shouldAutoConfirm } from './autoSubmit.js';
 import { buildAnswerEvents } from './answerEvents.js';
 import { buildGiveUpEvents } from './giveUp.js';
-import { nextFocusKey } from './focusNavigation.js';
+import { nextFocusKey, restoreFocusKey } from './focusNavigation.js';
+import { isTapMovement } from './pointerGesture.js';
 import { insertUnit, insertionIndexForPoint, previewInsertUnit } from './sequenceOrder.js';
 import { createSoundPlayer } from './sound.js';
 import { buildReport, summarizeSession } from './analytics.js';
@@ -65,6 +66,8 @@ export class PracticeScreen {
   #locked = false;
   #timers = new Set();
   #drag = null;
+  #press = null;
+  #pendingFocusKey = null;
   #suppressClick = false;
   #previewGap = null;
   #previewKey = null;
@@ -151,15 +154,19 @@ export class PracticeScreen {
         const owner = rootEl.__swPracticeOwner;
         if (!owner) return;
         owner.#sound.unlock();
-        if (event.pointerType === 'mouse') owner.#lastPointerAt = 0;
+        owner.#onAnswerPointerDown(event);
       };
       rootEl.__swPracticePointerUpHandler = (event) => {
         rootEl.__swPracticeOwner?.#onAnswerPointerUp(event);
+      };
+      rootEl.__swPracticePointerCancelHandler = (event) => {
+        rootEl.__swPracticeOwner?.#onAnswerPointerCancel(event);
       };
       rootEl.__swPracticeKeyDownHandler = (event) => {
         const owner = rootEl.__swPracticeOwner;
         if (!owner) return;
         owner.#sound.unlock();
+        if (event.repeat) return;
         if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
         const target = /** @type {HTMLElement} */ (event.target);
         if (target instanceof Element && target.closest('button, a, input, textarea, select, [contenteditable="true"], [role="button"]')) return;
@@ -172,18 +179,23 @@ export class PracticeScreen {
       rootEl.__swPracticeControlKeyHandler = (event) => {
         const owner = rootEl.__swPracticeOwner;
         if (!owner) return;
-        if ((event.key !== 'Enter' && event.key !== ' ') || event.isComposing || event.keyCode === 229) return;
+        const activate = event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar' || event.code === 'Space';
+        if (!activate || event.isComposing || event.keyCode === 229) return;
         const target = /** @type {HTMLElement} */ (event.target);
         const control = target instanceof Element ? target.closest('[data-focus-key]') : null;
         if (!control || /** @type {HTMLButtonElement} */ (control).disabled) return;
+        // 必须始终 preventDefault：否则 repeat 事件会走浏览器原生 button 激活，把选择题反复切换。
         event.preventDefault();
+        if (event.repeat) return;
         /** @type {HTMLButtonElement} */ (control).click();
       };
       rootEl.__swPracticeClickHandler = (event) => {
         rootEl.__swPracticeOwner?.#onAnswerClick(event);
       };
       rootEl.addEventListener('pointerdown', rootEl.__swPracticePointerDownHandler, { capture: true });
-      rootEl.addEventListener('pointerup', rootEl.__swPracticePointerUpHandler);
+      // 指针可能在 root 外抬起（手抖、触控笔漂移）；窗口级监听按按下时的控件判定点击。
+      window.addEventListener('pointerup', rootEl.__swPracticePointerUpHandler);
+      window.addEventListener('pointercancel', rootEl.__swPracticePointerCancelHandler);
       rootEl.addEventListener('keydown', rootEl.__swPracticeKeyDownHandler);
       rootEl.addEventListener('keydown', rootEl.__swPracticeControlKeyHandler);
       rootEl.addEventListener('click', rootEl.__swPracticeClickHandler);
@@ -264,9 +276,11 @@ export class PracticeScreen {
     return timer;
   }
 
-  #renderCurrent() {
+  #renderCurrent({ animate = true } = {}) {
     this.#clearTimers();
     this.#clearDrag();
+    this.#press = null;
+    this.#pendingFocusKey = null;
     this.#speech.stop();
     if (this.#session.isComplete) {
       this.#renderDone();
@@ -279,7 +293,7 @@ export class PracticeScreen {
     this.#judgeDecision = null;
     this.#reorderOrder = this.#current.renderModel.slots.map((slot) => slot.unitId ?? '');
     this.#reorderInitial = [...this.#reorderOrder];
-    this.#root.innerHTML = this.#questionTemplate();
+    this.#root.innerHTML = this.#questionTemplate({ animate });
     this.#bindQuestion();
     this.#bindSoundToggle();
     this.#bindProgressButton();
@@ -361,7 +375,7 @@ export class PracticeScreen {
     `;
   }
 
-  #questionTemplate() {
+  #questionTemplate({ animate = true } = {}) {
     const { spec, bundle } = this.#current;
     const copy = this.#typeCopy();
     const progress = `${this.#session.currentIndex + 1} / ${this.#session.size}`;
@@ -420,7 +434,7 @@ export class PracticeScreen {
     const giveUp = '<button type="button" class="sw-dont-know" data-action="dont-know" data-focus-key="action:dont-know">Don\'t know</button>';
 
     return `
-      <div class="sw-practice" data-type="${escapeHtml(spec.typeId)}" data-word-id="${escapeHtml(bundle.word.id)}">
+      <div class="sw-practice${animate ? '' : ' sw-practice--static'}" data-type="${escapeHtml(spec.typeId)}" data-word-id="${escapeHtml(bundle.word.id)}">
         ${this.#headerTemplate(progress)}
 
         <main class="sw-practice__stage">
@@ -474,13 +488,13 @@ export class PracticeScreen {
                 splitSlot += 1;
                 const event = this.#eventForSlot(slotIndex);
                 const selected = event ? this.#unitText(event.unitId) : '';
-                return `<button type="button" class="sw-slot sw-slot--blank ${selected ? 'is-filled' : ''}" data-slot-index="${slotIndex}" data-focus-key="fill:${slotIndex}" aria-label="Missing letter">${escapeHtml(selected)}</button>`;
+                return `<button type="button" class="sw-slot sw-slot--blank ${selected ? 'is-filled' : ''}" data-slot-index="${slotIndex}" data-focus-key="fill:${slotIndex}" tabindex="${selected ? '0' : '-1'}" aria-label="Missing letter">${escapeHtml(selected)}</button>`;
               }).join('');
             }
             if (!split && blankIndexes.includes(index)) {
               const event = this.#eventForSlot(index);
               const selected = event ? this.#unitText(event.unitId) : '';
-              return `<button type="button" class="sw-slot sw-slot--blank ${selected ? 'is-filled' : ''}" data-slot-index="${index}" data-focus-key="fill:${index}" aria-label="Missing sound">${escapeHtml(selected)}</button>`;
+              return `<button type="button" class="sw-slot sw-slot--blank ${selected ? 'is-filled' : ''}" data-slot-index="${index}" data-focus-key="fill:${index}" tabindex="${selected ? '0' : '-1'}" aria-label="Missing sound">${escapeHtml(selected)}</button>`;
             }
             return `<span class="sw-slot sw-slot--fixed">${escapeHtml(unit.text)}</span>`;
           }).join('')}
@@ -653,18 +667,54 @@ export class PracticeScreen {
     this.#activateAnswerButton(button);
   }
 
+  #onAnswerPointerDown(event) {
+    if (event.pointerType === 'mouse') {
+      this.#lastPointerAt = 0;
+      this.#press = null;
+      return;
+    }
+    if (this.#locked || event.isPrimary === false) {
+      this.#press = null;
+      return;
+    }
+    // 以按下时的控件为准：手指轻微漂移、甚至在控件外抬起，仍算点了这个控件。
+    const target = event.target instanceof Element ? event.target.closest('button') : null;
+    if (!target || !this.#root.contains(target) || /** @type {HTMLButtonElement} */ (target).disabled || !this.#isAnswerButton(target)) {
+      this.#press = null;
+      return;
+    }
+    this.#press = {
+      pointerId: event.pointerId,
+      x: Number(event.clientX ?? 0),
+      y: Number(event.clientY ?? 0),
+      button: target,
+    };
+  }
+
+  #onAnswerPointerCancel(event) {
+    if (this.#press && this.#press.pointerId === event.pointerId) this.#press = null;
+  }
+
   #onAnswerPointerUp(event) {
-    if (event.pointerType === 'mouse' || this.#locked || this.#drag) return;
-    const target = /** @type {Element|null} */ (event.target instanceof Element ? event.target : null);
-    const button = target?.closest('button');
-    if (!button || !this.#root.contains(button) || /** @type {HTMLButtonElement} */ (button).disabled) return;
+    const press = this.#press;
+    if (!press || press.pointerId !== event.pointerId) return;
+    this.#press = null;
+    if (event.pointerType === 'mouse') return;
+    // 任何非鼠标抬起都记录时间，后续合成 click 一律忽略，避免「漂移=拖拽」又被 click 激活。
+    this.#lastPointerAt = Date.now();
+    if (this.#locked || this.#drag) return;
+    const button = press.button;
+    if (!button.isConnected || !this.#root.contains(button) || /** @type {HTMLButtonElement} */ (button).disabled) return;
+    if (!isTapMovement(
+      Number(event.clientX ?? 0) - press.x,
+      Number(event.clientY ?? 0) - press.y,
+    )) return;
     // T-SEQUENCE 的 tile/slot 由 #bindDrag 的 pointerup 处理，避免拖拽与点选双触发。
     if (this.#current.spec.typeId === 'T-SEQUENCE'
       && (button.hasAttribute('data-unit-id') || button.hasAttribute('data-slot-index'))) return;
     if (!this.#isAnswerButton(button)) return;
     event.preventDefault();
     button.focus({ preventScroll: true });
-    this.#lastPointerAt = Date.now();
     this.#activateAnswerButton(button);
   }
 
@@ -719,7 +769,7 @@ export class PracticeScreen {
       this.#clearDrag();
       if (this.#events.length > 0) this.#sound.cancel();
       this.#events = [];
-      this.#renderCurrent();
+      this.#renderCurrent({ animate: false });
     }
   }
 
@@ -831,7 +881,8 @@ export class PracticeScreen {
   #onDragMove(event) {
     const drag = this.#drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    if (!drag.active && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 8) return;
+    // 轻微漂移仍属于点击；超过点击容差才进入拖拽，避免抖动引发布局预览重排。
+    if (!drag.active && isTapMovement(event.clientX - drag.startX, event.clientY - drag.startY)) return;
     if (!drag.active) {
       drag.active = true;
       drag.button.classList.add('is-dragging');
@@ -1181,6 +1232,8 @@ export class PracticeScreen {
       if (nextBlank === undefined) return;
       this.#sound.tap();
       this.#events = [...this.#events, { kind: 'tap-unit', unitId, slotIndex: nextBlank }];
+      // T-FILL 填完直接聚焦刚填的空格：答错时按 Enter 即可清空重选。
+      this.#pendingFocusKey = `fill:${nextBlank}`;
       this.#afterSelectionChange();
       this.#scheduleAutoSubmit();
     }
@@ -1214,9 +1267,13 @@ export class PracticeScreen {
   }
 
   #afterSelectionChange() {
-    const focusKey = /** @type {HTMLElement|null} */ (document.activeElement)?.dataset?.focusKey ?? null;
+    const focusKey = this.#pendingFocusKey
+      ?? /** @type {HTMLElement|null} */ (document.activeElement)?.dataset?.focusKey
+      ?? null;
+    this.#pendingFocusKey = null;
     this.#clearTimers();
-    this.#root.innerHTML = this.#questionTemplate();
+    // 同一题内的选择更新不重播入场动画；否则整题每点一次都上移/淡入，看起来在抖动。
+    this.#root.innerHTML = this.#questionTemplate({ animate: false });
     this.#bindQuestion();
     this.#bindSoundToggle();
     this.#bindProgressButton();
@@ -1225,21 +1282,26 @@ export class PracticeScreen {
   }
 
   #restoreFocus(focusKey) {
-    let target = null;
-    if (focusKey) {
-      target = this.#root.querySelector(`[data-focus-key="${CSS.escape(focusKey)}"]`);
-    }
-    if (focusKey?.startsWith('tile:') || !target || /** @type {HTMLButtonElement} */ (target).disabled) {
-      // 不要把焦点自动送到 Don't know：避免最后一块点完按 Enter 误放弃。
-      target = this.#root.querySelector('[data-focus-key^="tile:"]:not(:disabled)')
-        ?? this.#root.querySelector('[data-focus-key]:not(:disabled)');
-    }
-    target?.focus?.({ preventScroll: true });
+    const controls = [...this.#root.querySelectorAll('[data-focus-key]')];
+    const keyOf = (element) => String(/** @type {HTMLElement} */ (element).dataset.focusKey ?? '');
+    const keys = controls.map(keyOf);
+    const usable = controls
+      .filter((element) => !(/** @type {HTMLButtonElement} */ (element).disabled) && /** @type {HTMLElement} */ (element).tabIndex !== -1)
+      .map(keyOf);
+    const nextKey = restoreFocusKey({ keys, currentKey: focusKey, usable });
+    if (!nextKey) return;
+    const target = controls.find((element) => keyOf(element) === nextKey);
+    /** @type {HTMLElement|undefined} */ (target)?.focus?.({ preventScroll: true });
   }
 
   #focusQuestionStart() {
     if (this.#root.contains(document.activeElement)) return;
-    const target = this.#root.querySelector('.sw-practice__stage [data-focus-key]:not([tabindex="-1"]):not(:disabled), .sw-practice__stage input:not(:disabled)');
+    const stage = this.#root.querySelector('.sw-practice__stage');
+    if (!stage) return;
+    // 优先输入框和待选字母块，避免 T-FILL 首焦点落在按 Enter 无动作的空槽上。
+    const target = stage.querySelector('input:not(:disabled)')
+      ?? stage.querySelector('[data-unit-id]:not(:disabled)')
+      ?? stage.querySelector('[data-focus-key]:not([tabindex="-1"]):not(:disabled)');
     target?.focus?.({ preventScroll: true });
   }
 
@@ -1446,7 +1508,7 @@ export class PracticeScreen {
       } else {
         const retry = feedback.querySelector('[data-action="retry"]');
         retry?.addEventListener('click', () => {
-          this.#renderCurrent();
+          this.#renderCurrent({ animate: false });
         });
         retry?.focus();
       }
@@ -1552,7 +1614,7 @@ export class PracticeScreen {
     this.#bindSoundToggle();
     this.#bindProgressButton();
     const back = this.#root.querySelector('[data-action="back"]');
-    back?.addEventListener('click', () => this.#renderCurrent());
+    back?.addEventListener('click', () => this.#renderCurrent({ animate: false }));
     back?.focus?.({ preventScroll: true });
   }
 
