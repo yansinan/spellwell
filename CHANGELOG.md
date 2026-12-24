@@ -22,6 +22,9 @@
   填空位、Enter 清空回字母块；4 次 repeat Enter 只切换一次；Clear + → 落第一答案、Don't know + ← 落最后答案；
   同题选择后 `.sw-practice` 无 `sw-rise` 动画。
 - 门禁：p13 392 passed。
+- 已部署线上 `https://wx.z-core.cn/en/`（base `r14-12`，2026-12-24）；x1tablet 的 `spellwell`
+  容器（bind mount 只读）同时生效。上线前备份：dewfor
+  `~/workspace/amberHomework/en-backup-r14-11-20261224-132207.tgz`。
 
 ## [0.22.6] — 2026-12-20 · PC 滚动恢复、同步面板与配对后刷新
 
