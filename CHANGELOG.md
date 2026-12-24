@@ -1,5 +1,15 @@
 # CHANGELOG
 
+## [0.22.8] — 2026-12-24 · 发布技能与一键 release 脚本
+
+- 新增 `tools/release.mjs`：`release`（门禁 p13 → 提交 → 推送 GitHub → 备份/部署生产 → 校验线上）、
+  `commit`、`push`、`deploy` 四个动作，支持 `--dry-run`、`--release`、`--no-gate`、`--ssh-config`。
+- 自动适配环境：GitHub HTTPS 无凭据时改用 SSH 并回退 `ssh -F /dev/null`；SSH 目标主机配置损坏时
+  同样自动回退；部署前备份远端 `en/` 到 `~/workspace/amberHomework/en-backup-<旧版本>-<时间戳>.tgz`。
+- `tools/deploy-en.mjs` 增加 `--ssh-config`（或 `SPELLWELL_SSH_CONFIG`），供发布脚本隔离 SSH 配置。
+- 新增项目技能 `.dsh/skills/spellwell-release/SKILL.md`：在项目内随时调用，说明发布前检查、命令与回滚注意。
+- 文档：`docs/STATUS.md` 部署命令改为 `node tools/release.mjs ...`，`docs/FILE_SPEC.md` 补 tools 清单。
+
 ## [0.22.7] — 2026-12-24 · 点击优先、选择重绘不抖与键盘稳定
 
 - 新增 `src/ui/pointerGesture.js`：`TAP_SLOP = 18px`，按点到抬起位移 ≤18px 仍算点击；

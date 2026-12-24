@@ -125,10 +125,14 @@ easy-tts.z-core.cn           → x1tablet:4011   （Easy TTS）
 英语站上线到 dewfor（`wx.z-core.cn/en/`）：
 
 ```bash
-node tools/deploy-en.mjs --release r14-10  # 每次发版必须换 release
+node tools/release.mjs release -m "提交说明"  # 门禁→提交→推送→备份→部署→校验（自动递增 r14-N）
+node tools/release.mjs deploy                # 只部署，自动递增 release
+node tools/release.mjs deploy --release r14-13
 ```
 
-脚本从 HEAD 打包（不带工作区未提交改动），给 `index.html`、后台、同步设置页注入
+`tools/release.mjs` 封装了 `tools/deploy-en.mjs`、远端备份与线上校验；发布前只允许在 `main`
+且工作区干净时执行，备份写入 dewfor `~/workspace/amberHomework/en-backup-*.tgz`。
+部署脚本从 HEAD 打包（不带工作区未提交改动），给 `index.html`、后台、同步设置页注入
 `<base href="/en/<release>/">`；nginx 侧 `/en/rNN/*` 前缀重写回 `/en/*` 并设 30 天缓存，
 旧客户端因此换到新模块 URL，不再受旧缓存影响（ADR-0050）。
 

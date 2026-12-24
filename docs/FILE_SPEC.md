@@ -102,7 +102,9 @@
 │   ├── fixtures/               # 小型固定数据；不复制生产内容
 │   └── snapshots/              # 随机序列等锁定快照
 ├── tools/
-│   └── serve.mjs               # 本地静态服务器（ESM 不能走 file://）
+│   ├── serve.mjs               # 本地静态服务器（ESM 不能走 file://）
+│   ├── deploy-en.mjs           # 注入版本化 base 并部署 dewfor /en
+│   └── release.mjs             # 门禁→提交→推送→部署→线上校验
 ├── docs/
 │   ├── DESIGN.md               # 唯一需求源
 │   ├── FILE_SPEC.md            # 本文件

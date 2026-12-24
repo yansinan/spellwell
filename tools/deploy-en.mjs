@@ -40,7 +40,9 @@ const has = (name) => process.argv.includes(`--${name}`);
 const release = arg('release');
 const host = arg('host', 'dr@100.66.66.210');
 const remoteDir = arg('dir', '~/workspace/amberHomework/en');
+const sshConfig = arg('ssh-config', process.env.SPELLWELL_SSH_CONFIG ?? null);
 const dryRun = has('dry-run');
+const sshOptions = `${sshConfig ? `-F ${JSON.stringify(sshConfig)} ` : ''}-o BatchMode=yes`;
 
 if (!release) {
   console.error('缺少 --release，例如：--release r13-1');
@@ -107,11 +109,11 @@ try {
   }
 
   // 4) 上传并解包
-  run(`scp -o BatchMode=yes ${JSON.stringify(tarball)} ${host}:/tmp/`, 'scp');
+  run(`scp ${sshOptions} ${JSON.stringify(tarball)} ${host}:/tmp/`, 'scp');
   // --no-overwrite-dir：归档里的 "./" 会带上 mktemp 的 0700，
   // 不保留原目录权限的话 nginx worker 会进不去（403/500）。
   run(
-    `ssh -o BatchMode=yes ${host} 'tar --no-overwrite-dir -xzf /tmp/${`spellwell-${release}.tgz`} -C ${remoteDir}`
+    `ssh ${sshOptions} ${host} 'tar --no-overwrite-dir -xzf /tmp/${`spellwell-${release}.tgz`} -C ${remoteDir}`
       + ` && chmod 755 ${remoteDir}`
       + ` && rm -f /tmp/${`spellwell-${release}.tgz`}'`,
     'ssh extract',

@@ -51,6 +51,9 @@ node tests/runTests.js --phase=p13
 # 本地预览（必须 HTTP）
 node tools/serve.mjs
 # → http://127.0.0.1:4173
+
+# 发布（门禁→提交→推送→生产部署→校验；详见 .dsh/skills/spellwell-release/SKILL.md）
+node tools/release.mjs release -m "提交说明"
 ```
 
 若系统 PATH 中没有 `node`，把上文的 `node` 换成实际的 Node 可执行文件路径即可
