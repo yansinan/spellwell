@@ -128,12 +128,10 @@ function runCommit(options) {
   return true;
 }
 
-function attemptPush(url, args, env, dryRun) {
-  const pushArgs = ['push', ...(dryRun ? ['--dry-run'] : []), ...args];
-  const result = git(pushArgs, {
+function attemptPush(gitArgs, env) {
+  return git(gitArgs, {
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...env },
   });
-  return { result, mode: `${url}${env.GIT_SSH_COMMAND ? ` (${env.GIT_SSH_COMMAND})` : ''}` };
 }
 
 function runPush(options) {
@@ -146,17 +144,18 @@ function runPush(options) {
     console.log(`[dry-run] 将推送 ${options.remote}/${options.branch}（${remoteUrl}）`);
     return;
   }
-  let attempt = attemptPush(remoteUrl, originalArgs, baseEnv, false);
-  if (attempt.result.status === 0) {
+  const basePushArgs = ['push', ...originalArgs];
+  let attempt = attemptPush(basePushArgs, baseEnv);
+  if (attempt.status === 0) {
     console.log(`== 推送完成：${options.remote}/${options.branch}`);
     return;
   }
-  const firstError = (attempt.result.stderr || attempt.result.stdout || '').trim();
+  const firstError = (attempt.stderr || attempt.stdout || '').trim();
 
-  let fallbackArgs = originalArgs;
+  let fallbackPushArgs = basePushArgs;
   let canUseSsh = false;
   if (/^https:\/\/github\.com\//.test(remoteUrl)) {
-    fallbackArgs = ['-c', 'url.git@github.com:.insteadOf=https://github.com/', ...originalArgs];
+    fallbackPushArgs = ['-c', 'url.git@github.com:.insteadOf=https://github.com/', ...basePushArgs];
     canUseSsh = true;
   } else if (/^(git@|ssh:\/\/)/.test(remoteUrl)) {
     canUseSsh = true;
@@ -164,19 +163,19 @@ function runPush(options) {
   if (!canUseSsh) fail(`git push 失败：\n${firstError}`);
 
   if (!/^(git@|ssh:\/\/)/.test(remoteUrl)) {
-    attempt = attemptPush(remoteUrl, fallbackArgs, baseEnv, false);
-    if (attempt.result.status === 0) {
+    attempt = attemptPush(fallbackPushArgs, baseEnv);
+    if (attempt.status === 0) {
       console.log(`== 推送完成（SSH 回退）：${options.remote}/${options.branch}`);
       return;
     }
   }
   const isolated = options.sshConfig ?? '/dev/null';
-  attempt = attemptPush(remoteUrl, fallbackArgs, { GIT_SSH_COMMAND: `ssh -F ${isolated}` }, false);
-  if (attempt.result.status === 0) {
+  attempt = attemptPush(fallbackPushArgs, { GIT_SSH_COMMAND: `ssh -F ${isolated}` });
+  if (attempt.status === 0) {
     console.log(`== 推送完成（GitHub SSH，ssh -F ${isolated}）：${options.remote}/${options.branch}`);
     return;
   }
-  const lastError = (attempt.result.stderr || attempt.result.stdout || '').trim();
+  const lastError = (attempt.stderr || attempt.stdout || '').trim();
   fail(`git push 失败：\nHTTPS: ${firstError}\nSSH: ${lastError}`);
 }
 
