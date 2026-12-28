@@ -857,6 +857,7 @@ export class PracticeScreen {
     if (input) {
       this.#bindTypingAutoCheck(input, { focus: true });
     }
+    this.#voice.setGrammar(this.#voiceGrammar());
   }
 
   #bindSoundToggle() {
@@ -925,6 +926,30 @@ export class PracticeScreen {
     else if (typeId === 'T-JUDGE-FIX') selector = '[data-judge]';
     if (!selector) return [];
     return [...this.#root.querySelectorAll(selector)];
+  }
+
+  /**
+   * 当前题目的 Vosk 受限词表候选：目标词、grapheme 与可见选项。
+   * 服务端还会固定加入 26 个字母和 [unk]。
+   * @returns {string[]}
+   */
+  #voiceGrammar() {
+    const spec = this.#current?.spec;
+    if (!spec) return [];
+    const words = new Set();
+    const target = normalizeVoiceSpelling(this.#current?.bundle?.word?.text ?? '');
+    if (target) words.add(target);
+    for (const unit of this.#current?.bundle?.word?.units ?? []) {
+      const text = normalizeVoiceSpelling(unit?.text ?? '');
+      if (text.length > 1) words.add(text);
+    }
+    for (const button of this.#voiceOptionButtons()) {
+      const text = normalizeVoiceSpelling(
+        /** @type {HTMLElement} */ (button).dataset.text ?? button.textContent ?? '',
+      );
+      if (text) words.add(text);
+    }
+    return [...words].filter(Boolean).slice(0, 96);
   }
 
   #applyVoiceTranscript(text) {

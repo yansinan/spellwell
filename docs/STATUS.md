@@ -9,7 +9,7 @@
 | P0—P11 | ✅ 完成 |
 | P12 平移/Node adapter | ⏸ 顺延到 P15 之后 |
 | P13 考试模块（错题/单元/学期） | ✅ 完成（已上线） |
-| P14 语音输入（当前 FunASR `/asr?language=en`，`/v2/asr` 可选） | ✅ 完成代码与生产链路（p14 gate 420 passed；`https://spellwell.z-core.cn` 经真实通配 DNS 生产验收通过；wx 冻结在 `r14-11`，未暴露 ASR；2026-12-28 晚补移动端 AudioContext/TTS 看门狗、T-SEQUENCE 整段拼写序列与控制台日志修复，待用户真机复测） |
+| P14 语音输入（Vosk 受限词表为主，FunASR `/asr?language=en` 回退） | 🧪 Vosk 实验分支（`feat/p14-voice-vosk` + FunASR `feat/vosk-letters`；p14 gate 422 passed；本地真实 Vosk 链路通过；生产 Vosk 服务尚未部署，生产当前回退 FunASR；wx 冻结在 `r14-11`，未暴露 ASR） |
 | P15 运行中自适应队列（方案 B） | ⏳ 下一步 |
 
 门禁：

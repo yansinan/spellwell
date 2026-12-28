@@ -220,6 +220,42 @@ test('VoiceAdapter：识别事件、VAD 与 interim 文本写入注入 logger', 
   adapter.abort();
 });
 
+test('VoiceAdapter：Vosk 协议发送 grammar、接收 partial/final 并使用 stop/stopped', async () => {
+  const fakes = makeFakes();
+  const states = [];
+  const finals = [];
+  const interims = [];
+  const adapter = createAdapter(fakes, {
+    onState: (state) => states.push(state),
+    onFinal: (event) => finals.push(event.text),
+    onInterim: (text) => interims.push(text),
+  }, {
+    protocol: 'vosk',
+    url: 'wss://example.test/vosk/asr',
+  });
+  const startPromise = adapter.start();
+  await flush();
+  const socket = fakes.createdSockets[0];
+  assertEqual(socket.url, 'wss://example.test/vosk/asr');
+  const start = JSON.parse(socket.sent[0]);
+  assertEqual(start.type, 'start');
+  assertEqual(Array.isArray(start.grammar), true);
+  socket.serverMessage({ type: 'started', stream_id: adapter.streamId });
+  await startPromise;
+  assertEqual(states.at(-1), 'listening');
+  adapter.setGrammar(['pencil']);
+  assertEqual(JSON.parse(socket.sent.at(-1)).type, 'set_grammar');
+  socket.serverMessage({ type: 'partial', text: 'p e' });
+  socket.serverMessage({ type: 'final', text: 'pencil' });
+  assertEqual(interims[0], 'p e');
+  assertEqual(finals[0], 'pencil');
+  const stopped = adapter.stop();
+  assertEqual(JSON.parse(socket.sent.at(-1)).type, 'stop');
+  socket.serverMessage({ type: 'stopped' });
+  await stopped;
+  assertEqual(adapter.active, false);
+});
+
 test('VoiceAdapter：连接发送 2pass 配置，接收离线结果并去重最终重复', async () => {
   const fakes = makeFakes();
   const states = [];

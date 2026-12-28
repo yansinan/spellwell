@@ -40,6 +40,9 @@ services:
       # 字母模式走旧 /asr 的 SenseVoice 英文语言模式（V0 实测）。
       - ASR_LEGACY_URL=ws://funasr.z-core.cn/asr?language=en
       - ASR_LEGACY_HEALTH_URL=http://funasr.z-core.cn/health
+      # Vosk 受限字母模式（当前实验分支默认；服务不可用时客户端回退旧 /asr）。
+      - ASR_VOSK_URL=ws://funasr.z-core.cn/vosk/asr
+      - ASR_VOSK_HEALTH_URL=http://funasr.z-core.cn/vosk/health
     extra_hosts:
       - "helix:host-gateway"
       - "dewfor:host-gateway"

@@ -2,6 +2,18 @@
 
 **更新：2026-12-28**
 
+## Vosk 实验分支（2026-12-29，未部署）
+
+- 新分支：SpellWell `feat/p14-voice-vosk`；FunASR 网关 `feat/vosk-letters`。
+- 网关新增 `/vosk/asr`、`/vosk/health`，模型默认 `models/vosk-model-small-en-us-0.15`，
+  依赖 `vosk==0.3.45`；本次未重建 funASR 镜像、未下载/挂载生产模型、未重启生产容器。
+- 客户端默认先尝试 Vosk；生产当前没有 `/vosk` 路由，健康检查失败后自动回退旧 `/asr`，
+  因此 `spellwell.z-core.cn` 现有 FunASR 链路仍可用。
+- 本地真实链路已验收：Vosk 网关（模拟 8798）→ dev proxy → Chrome 假麦克风成人 `b`
+  录音输出 `interim b`/`final b` → T-TYPE 输入 `b`；`pencil` 整词在 T-SEQUENCE 判对。
+- 下一步（待批准）：在 funASR 镜像中加入 `vosk` 依赖并挂载模型 → 重启/重建网关 →
+  通过 `spellwell.z-core.cn` 验证 `/vosk/health`、partial 与回退；`wx.z-core.cn` 仍冻结。
+
 ## 当前状态
 
 - FunASR 网关已重启（`docker compose restart funasr`），只加载新 `app/`；

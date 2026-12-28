@@ -4,9 +4,9 @@
 不做听力、不做选择题（判断+改错除外）、不做图片配对、不做积分/排行榜。
 
 - **定位**：纯前端 ES Modules，无构建、无框架、无运行时依赖；后期可平移 Node 后端。
-- **当前阶段**：**P14 已完成 ✅**（语音输入，FunASR `/asr?language=en`，`/v2/asr` 可选；
-  `https://spellwell.z-core.cn` 真实通配 DNS 生产验收通过）；下一步 **P15 运行中自适应队列**，
-  P12 Node 平移准备顺延。
+- **当前阶段**：**P14 已完成 ✅**（语音输入基线与生产验收）；当前 `feat/p14-voice-vosk`
+  实验分支把字母模式主引擎切到 Vosk 受限词表（`/vosk/asr`），FunASR `/asr?language=en` 作为不可用回退；
+  生产 Vosk 服务尚未部署。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
 - **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.3）。
 
 ---

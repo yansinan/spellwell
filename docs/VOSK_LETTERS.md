@@ -1,6 +1,7 @@
 # Vosk 受限词表字母识别实验（2026-12-28）
 
-**状态**：资料核对 + 本地最小实验；尚未接入 SpellWell，不改变当前 FunASR 生产链路。
+**状态**：已接入 Vosk 实验分支（SpellWell `feat/p14-voice-vosk`、FunASR 网关
+`feat/vosk-letters`）；生产 Vosk 服务尚未部署，生产页面会回退旧 `/asr`。
 
 参考：
 
@@ -50,3 +51,15 @@ grammar = `["a"..."z","[unk]"]`（JSON 数组）。
    同源代理和开关；保持 `wx.z-core.cn` 不暴露、先只在 tailnet 测试。
 3. 如果方向确认，再实现新分支的 Vosk 适配器/后端；FunASR 保留用于整词或作为 fallback，
    不直接删除现有实现。
+
+## 分支接入记录（2026-12-29）
+
+- 网关：新增 `/vosk/asr`、`/vosk/health`；`VoskEngine` 延迟导入 vosk，模型缺失不会
+  影响既有 FunASR 路由；`/vosk/asr` 支持 `start(grammar)`、`set_grammar`、
+  `partial`、`final`、`stop/stopped`。
+- 客户端：`VoiceAdapter` 增加 `vosk` 协议与 `setGrammar`；`VoiceController` 默认
+  先尝试 Vosk，健康检查失败回退 `legacy`；`PracticeScreen` 按当前题目的目标词/选项
+  构造 grammar；`tools/serve.mjs` 增加 `/vosk/asr`、`/vosk/health` 代理。
+- 本地真实链路：成人 `en-us-b` 录音经 Vosk 服务返回 `interim b` → `final b`，
+  浏览器 T-TYPE 写入 `b`；整词 `pencil` 在 T-SEQUENCE 通过
+  `target-sequence` 判对。

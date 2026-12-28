@@ -154,3 +154,5 @@ V0 的成人真人与合成音探测（见 [`VOICE_V0.md`](../VOICE_V0.md)）发
   以同源 `/asr`、`/health` 反代至 `funasr.z-core.cn`。`wx.z-core.cn` 是公网站点，
   **不增加 ASR 反代**。该后端目前仅 HTTP，浏览器麦克风需要安全上下文，因此生产真机
   验收前需为 SpellWell 提供 HTTPS（或私有 HTTPS 入口）。
+- 2026-12-29 更新：字母/拼写模式主引擎改为 Vosk 受限词表（见 ADR-0062）；FunASR
+  `/asr?language=en` 保留为 Vosk 不可用时的回退；本 ADR 中的 FunASR 选择被部分取代。

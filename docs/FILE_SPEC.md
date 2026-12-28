@@ -67,7 +67,7 @@
 │   │   ├── PointerAdapter.js
 │   │   ├── KeyboardAdapter.js
 │   │   ├── voiceTranscript.js   # P14 语音 ASR → 规范拼写字符（纯函数）
-│   │   ├── VoiceAdapter.js      # P14 麦克风/ PCM/ WebSocket（v2/legacy 协议）
+│   │   ├── VoiceAdapter.js      # P14 麦克风/ PCM/ WebSocket（vosk/legacy/v2 协议）
 │   │   └── RapidTapChallenge.js # P9；不得写主状态
 │   ├── ui/                     # DOM 渲染与流程编排；不得实现判定算法
 │   │   ├── App.js               # P0 状态页（?dev=1）

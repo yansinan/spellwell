@@ -46,6 +46,28 @@ const asrLegacyHealthUrl = process.env.ASR_LEGACY_HEALTH_URL ?? (() => {
     return 'http://127.0.0.1:8766/health';
   }
 })();
+// Vosk 受限词表字母模式；与 FunASR 共用网关时是 /vosk/asr，也可独立部署。
+const asrVoskUrl = process.env.ASR_VOSK_URL ?? (() => {
+  try {
+    const target = new URL(asrWsUrl);
+    target.pathname = '/vosk/asr';
+    target.search = '';
+    return target.toString();
+  } catch {
+    return 'ws://127.0.0.1:8766/vosk/asr';
+  }
+})();
+const asrVoskHealthUrl = process.env.ASR_VOSK_HEALTH_URL ?? (() => {
+  try {
+    const target = new URL(asrVoskUrl);
+    target.protocol = target.protocol === 'wss:' ? 'https:' : 'http:';
+    target.pathname = '/vosk/health';
+    target.search = '';
+    return target.toString();
+  } catch {
+    return 'http://127.0.0.1:8766/vosk/health';
+  }
+})();
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -125,6 +147,10 @@ const server = createServer(async (request, response) => {
     forwardHealth(response, asrLegacyHealthUrl);
     return;
   }
+  if (pathname === '/vosk/health') {
+    forwardHealth(response, asrVoskHealthUrl);
+    return;
+  }
   if (pathname === '/sync' || pathname.startsWith('/sync/')) {
     const search = new URL(request.url ?? '/', 'http://localhost').search;
     const target = new URL(syncServer);
@@ -191,6 +217,7 @@ server.listen(port, host, () => {
   console.log(`Sync proxy → ${syncServer}`);
   console.log(`ASR proxy → ${asrWsUrl}`);
   console.log(`ASR legacy proxy → ${asrLegacyUrl}`);
+  console.log(`ASR Vosk proxy → ${asrVoskUrl}`);
   console.log('Press Ctrl+C to stop.');
 });
 
@@ -204,6 +231,8 @@ server.on('upgrade', (request, socket, head) => {
   }
   const upstreamUrl = pathname === '/asr'
     ? asrLegacyUrl
+    : pathname === '/vosk/asr'
+      ? asrVoskUrl
     : pathname === '/v2/asr'
       ? asrWsUrl
       : null;

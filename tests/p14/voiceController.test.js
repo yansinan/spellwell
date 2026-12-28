@@ -97,6 +97,7 @@ function makeController({
   documentRef = null,
   windowRef = null,
   logger = null,
+  fallbackProtocol = null,
 } = {}) {
   return {
     storage,
@@ -111,6 +112,7 @@ function makeController({
       documentRef,
       windowRef,
       logger,
+      fallbackProtocol,
       setTimeoutImpl: timers.setTimeoutImpl,
       clearTimeoutImpl: timers.clearTimeoutImpl,
     }),
@@ -231,4 +233,44 @@ test('VoiceController：页面隐藏时释放麦克风并保留缓存，重新�
   controller.destroy();
   assertEqual(listeners.size, 0);
   assertEqual(harness.calls.abort >= 1, true);
+});
+
+test('VoiceController：Vosk 不可用时回退到旧 /asr，并转发当前题目 grammar', async () => {
+  const created = [];
+  const grammarCalls = [];
+  const createAdapter = (handlers, protocol) => {
+    const adapter = {
+      active: false,
+      ready: false,
+      stopping: false,
+      isSupported: () => true,
+      async health() { return { ok: protocol === 'legacy' }; },
+      async start() {
+        this.active = true;
+        this.ready = true;
+        handlers.onState?.('listening');
+      },
+      async stop() { this.active = false; this.ready = false; handlers.onState?.('off'); },
+      abort() { this.active = false; this.ready = false; },
+      primeAudio() {},
+      setGrammar(words) { grammarCalls.push({ protocol, words }); },
+    };
+    created.push(protocol);
+    return adapter;
+  };
+  const controller = createVoiceController({
+    storage: new MemoryStorage(),
+    createAdapter,
+    protocol: 'vosk',
+    fallbackProtocol: 'legacy',
+    logger: null,
+    setTimeoutImpl: makeTimers().setTimeoutImpl,
+    clearTimeoutImpl: makeTimers().clearTimeoutImpl,
+  });
+  controller.init();
+  await controller.enable();
+  assertEqual(created.join(','), 'vosk,legacy');
+  assertEqual(controller.status, 'listening');
+  controller.setGrammar(['pencil']);
+  assert(grammarCalls.some((call) => call.protocol === 'legacy' && call.words.includes('pencil')));
 });

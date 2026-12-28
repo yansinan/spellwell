@@ -37,6 +37,7 @@
 - 修复 T-SEQUENCE/T-FILL 多次识别：一次 `final` 返回 `P, E, N C I L.` 这类完整拼写时，按目标词单位序列直接填充对应目标块，而不是当作单个选项；T-FILL 支持整词/连续字母串与 vowelSplit。新增 `matchVoiceTargetSequence` 单测与生产环境 Chrome 模拟 WS 的 `w.pencil` 回归，`p14` gate 420 passed。
 - 控制台识别日志：`VoiceAdapter` 输出 recv/interim/final/started/error（`/v2/asr` 有 interim 文本，旧 `/asr` 当前只有 vad-start/vad-end/final）；`VoiceController` 输出状态与健康检查；`PracticeScreen` 输出文本/选项解析结果。另建 `feat/p14-voice-input` 分支（SpellWell）与 `feat/asr-letter-options` 分支（FunASR）保存当前实验。
 - 新增 [`docs/VOSK_LETTERS.md`](docs/VOSK_LETTERS.md)：Vosk 0.3.45 + `vosk-model-small-en-us-0.15` 的 26 字母 grammar 本地实验。成人 `b/c/d` 真人样本在无 grammar 时得到 be/see/the，加 grammar 后得到 b/c/d，并有流式 partial；尚未接入 SpellWell。
+- **Vosk 方案接入（实验分支）**：新增 `feat/p14-voice-vosk`（SpellWell）与 `feat/vosk-letters`（FunASR 网关），新增 ADR-0062。网关增加 `/vosk/asr`、`/vosk/health`（`vosk==0.3.45` 延迟导入；FunASR 既有路由不变）；`VoiceAdapter` 支持 `vosk` 协议与题目 grammar，`VoiceController` 默认优先 Vosk、健康失败回退旧 `/asr`；`PracticeScreen` 按题目生成目标词/选项词表；`tools/serve.mjs` 增加 `/vosk/asr`、`/vosk/health` 代理。本地真实链路：成人 `b` 录音 Vosk 输出 interim `b` → final `b`，T-TYPE 写入 `b`；`pencil` 整词在 T-SEQUENCE 通过 `target-sequence` 判对。p14 gate 422 passed；FunASR 单测 31 项通过。生产 Vosk 模型/镜像与代理未部署，生产按设计回退 FunASR。
 - 新增 [`ADR-0061`](docs/decisions/0061-voice-input.md)：语音输入作为 **P14**，
   先于原 P14「运行中自适应队列」；后者顺延为 **P15**，P12 仍在 P15 之后。
 - 更新 ROADMAP、AGENTS、README、STATUS、TRACEABILITY（新增 R-VOICE-01—08，R-SCHED-09 改 P15）、

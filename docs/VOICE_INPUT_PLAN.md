@@ -10,6 +10,9 @@
   热词已实测：SenseVoice 不支持，`/v2/asr` 当前 LM 关闭也无效；等旧 `/asr` 迁移到
   官方 C++ Runtime 后再评估。旧 `/asr` 的 WebSocket 协议替换安排在当前 SpellWell
   语音工作完成之后。
+- **2026-12-29 引擎修订**：用户决定字母模式换成 Vosk 26 字母受限词表（ADR-0062），
+  Vosk 的 partial/final 流式协议与题目 grammar 已接入实验分支；FunASR `/asr?language=en`
+  保留为 Vosk 不可用回退。生产 Vosk 服务未部署。
 - **日期**：2026-12-28
 - **参考**：`http://funasr.z-core.cn/skills`（`funasr-ws-service` v3.2.0，2026-12-28 实测可用）
 - **目标**：用 FunASR 的官方 `/v2/asr` 2pass 接口，让孩子可以用「念字母」完成拼写题和选项选择题。

@@ -154,6 +154,10 @@ Flite 合成词 `hyphen→Hyhen`、`minus→Minus`、`apostrophe→Apostrophe`�
 `/asr` 可用时试验。另定：旧 `/asr` 的 WebSocket 协议之后要迁移到官方 C++ Runtime，
 该替换在当前 SpellWell 语音工作完成后再做。
 
+**2026-12-29 更新**：字母模式主引擎已改到 Vosk 受限词表（ADR-0062 / `docs/VOSK_LETTERS.md`），
+本文件的 FunASR V0 结论保留为回退与对照依据；Vosk 实验分支、Vosk 服务本地验收已通过，
+生产 Vosk 服务尚未部署。
+
 ## 本地完整链路验证（2026-12-28，代码已改、服务未部署）
 
 在本地按新代码启动 FunASR 网关（默认 `ASR_LANGUAGE=zh`，仅请求带
