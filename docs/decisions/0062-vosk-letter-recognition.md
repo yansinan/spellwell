@@ -1,6 +1,6 @@
 # ADR-0062：语音字母模式改用 Vosk 受限词表
 
-- 状态：Accepted（实验分支；Vosk sidecar 已部署 tailnet `spellwell.z-core.cn`；逐字母流式规则见 ADR-0063）
+- 状态：Accepted（已合并 `main`；Vosk sidecar 已部署 tailnet `spellwell.z-core.cn`；逐字母流式规则见 ADR-0063）
 - 日期：2026-12-29
 - 影响条款：DESIGN §2.1 语音输入、R-VOICE-01/02/04/07/08
 - 相关文件：`src/input/VoiceAdapter.js`、`src/ui/VoiceController.js`、
@@ -37,7 +37,7 @@ Vosk 本地实验（`docs/VOSK_LETTERS.md`）确认：
    原 FunASR 实现只保留在其他分支作历史参考，不在本分支运行。
 4. 目标/选项词表不再进入 grammar；26 个字母与 `[unk]` 始终存在。逐字母校验规则见 ADR-0063。
 5. 当前分支：
-   - SpellWell：`feat/p14-voice-vosk`（从 `feat/p14-voice-input` 分出）；
+   - SpellWell：`feat/p14-voice-vosk` 已合并 `main`（从 `feat/p14-voice-input` 分出）；
    - FunASR 仓库：保留 `feat/asr-letter-options`（`main` 之前已有的语言/清洗改动），
      不包含 Vosk；Vosk 的临时分支已删除。当前分支不调用 FunASR。
 6. 部署边界：`spellwell.z-core.cn`（tailnet）已部署 Compose `vosk` sidecar 并重建

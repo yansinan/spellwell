@@ -4,8 +4,7 @@
 不做听力、不做选择题（判断+改错除外）、不做图片配对、不做积分/排行榜。
 
 - **定位**：纯前端 ES Modules，无构建、无框架、无运行时依赖；后期可平移 Node 后端。
-- **当前阶段**：**P14 已完成 ✅**（语音输入基线与生产验收）；当前 `feat/p14-voice-vosk`
-  实验分支只保留 Vosk 受限词表（`/vosk/asr`，项目内 `tools/vosk/` sidecar），已移除 FunASR 实现与回退；
+- **当前阶段**：**P14 已完成 ✅**（语音输入基线与生产验收）；已合并到 `main` 的 Vosk 方案只保留受限词表（`/vosk/asr`，项目内 `tools/vosk/` sidecar），已移除 FunASR 实现与回退；
   已部署 tailnet `spellwell.z-core.cn`，`wx.z-core.cn` 仍冻结。语音已改为单字母流式校验：说对一个期待字母立即填入，
   错字忽略；语音开启时不朗读字母/选项。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
 - **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.3）。
@@ -237,7 +236,7 @@ tools/serve.mjs   零依赖静态服务器
 
 ## 下一步
 
-**P14：语音输入**——当前 `feat/p14-voice-vosk` 分支用 Vosk 26 字母受限词表
+**P14：语音输入**——`main` 使用 Vosk 26 字母受限词表
 （项目内 `tools/vosk/` sidecar，同源 `/vosk/asr`，有流式 partial/final）；把「念字母/整词/选项」接入
 文本题型与选择/字母块题型；开关在 Sound 旁、默认关闭、缓存启用意图并跨题保持，
 开始/识别结束有提示音（只跟随语音开关）。FunASR 实现已从该分支移除。

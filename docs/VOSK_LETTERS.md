@@ -1,6 +1,6 @@
 # Vosk 受限词表字母识别实验（2026-12-28）
 
-**状态**：已接入 SpellWell 实验分支 `feat/p14-voice-vosk` 的项目内 Vosk sidecar
+**状态**：已合并 SpellWell `main` 的项目内 Vosk sidecar
 （`tools/vosk/`）；**Vosk 不在 FunASR 仓库**。Vosk sidecar 已部署到 tailnet `spellwell.z-core.cn`；当前分支已移除 FunASR 回退，Vosk 不可用时语音直接报错。
 
 参考：
