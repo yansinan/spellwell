@@ -44,6 +44,7 @@ function defaultStorage() {
  *   sound?: { listenStart?: () => void, listenEnd?: () => void }|null,
  *   createAdapter?: ((handlers: Record<string, Function>) => any)|null,
  *   onTranscript?: ((text: string, event?: any) => void)|null,
+ *   onPartial?: ((text: string) => void)|null,
  *   onStateChange?: ((state: {status: string, enabled: boolean, label: string, supported: boolean}) => void)|null,
  *   documentRef?: { visibilityState?: string, addEventListener?: Function, removeEventListener?: Function }|null,
  *   windowRef?: { addEventListener?: Function, removeEventListener?: Function }|null,
@@ -58,6 +59,7 @@ export function createVoiceController({
   sound = null,
   createAdapter = null,
   onTranscript = null,
+  onPartial = null,
   onStateChange = null,
   documentRef = typeof document !== 'undefined' ? document : null,
   windowRef = typeof window !== 'undefined' ? window : null,
@@ -182,6 +184,11 @@ export function createVoiceController({
   const handleInterim = (text) => {
     if (disposed) return;
     log('interim', text);
+    try {
+      onPartial?.(text);
+    } catch (error) {
+      console.error('[SpellWell] voice partial handler failed', error);
+    }
   };
 
   const handleFinal = (event) => {

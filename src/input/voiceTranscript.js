@@ -98,6 +98,45 @@ export function normalizeVoiceSpelling(raw) {
 }
 
 /**
+ * 把 Vosk 的过程文本拆成单个字母流。
+ *
+ * Vosk 的 partial/final 可能一次返回多个字母（或历史整词 grammar 的
+ * `pencil`），客户端必须按单字母逐个校验并填入；不能把 `pencil` 当成
+ * 一次拼写结果。字母名 token（如 `bee`）先按原规则折叠成单个字母。
+ * @param {unknown} raw
+ * @returns {string[]}
+ */
+export function extractVoiceLetters(raw) {
+  const text = String(raw ?? '').replace(/\[unk\]/gi, ' ');
+  const letters = [];
+  for (const token of parseVoiceTokens(text)) {
+    for (const char of token.text) {
+      if (char >= 'a' && char <= 'z') letters.push(char);
+    }
+  }
+  return letters;
+}
+
+/**
+ * 单个识别字母的流式校验：只有正好等于目标词当前期待位置的字母才接受。
+ * 当前输入不是目标前缀时不接受（避免把语音误识写成错字）。
+ * @param {string} targetWord
+ * @param {string} currentInput
+ * @param {string} letter
+ * @returns {{text: string, accepted: boolean}}
+ */
+export function advanceVoiceLetter(targetWord, currentInput, letter) {
+  const target = normalizeVoiceSpelling(targetWord);
+  const current = normalizeVoiceSpelling(currentInput);
+  const next = normalizeVoiceSpelling(letter);
+  const unchanged = { text: String(currentInput ?? ''), accepted: false };
+  if (!target || next.length !== 1) return unchanged;
+  if (!target.startsWith(current) || current.length >= target.length) return unchanged;
+  if (next !== target[current.length]) return unchanged;
+  return { text: target.slice(0, current.length + 1), accepted: true };
+}
+
+/**
  * @param {string} token
  * @returns {string|null}
  */

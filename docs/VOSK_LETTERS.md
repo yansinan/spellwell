@@ -58,14 +58,17 @@ grammar = `["a"..."z","[unk]"]`（JSON 数组）。
   `/vosk/health`；`vosk==0.3.45` 延迟导入，模型缺失只报告 unavailable；
   `/vosk/asr` 支持 `start(grammar)`、`set_grammar`、`partial`、`final`、`stop/stopped`。
   FunASR 仓库的临时 Vosk 分支已删除，FunASR 只保留 `/asr`、`/v2/asr`。
-- 客户端：`VoiceAdapter` 改为只支持 `vosk` 协议与 `setGrammar`；`VoiceController`
-  只调用 Vosk（健康检查失败进入 error，不再回退 FunASR）；`PracticeScreen` 按当前
-  题目的目标词/选项构造 grammar；`tools/serve.mjs` 只代理 `/vosk/asr`、`/vosk/health`。
+- 客户端：`VoiceAdapter` 只支持 `vosk` 协议；`VoiceController` 只调用 Vosk
+  （健康检查失败进入 error，不再回退 FunASR）；`tools/serve.mjs` 只代理
+  `/vosk/asr`、`/vosk/health`。**grammar 固定为 26 字母 + `[unk]`**，目标词/选项
+  不再进入 grammar；`PracticeScreen` 消费 partial/final 的单字母流并按当前期待位置
+  立即填入（错误字母忽略）；语音开启时不朗读字母/选项。
 - Compose：根 `docker-compose.yml` 增加 `vosk` sidecar（构建 `tools/vosk`，模型
   `tools/vosk/models` 只读挂载）；`spellwell` 通过 `ws://vosk:8767/vosk/asr` 访问。
-- 本地真实链路：成人 `en-us-b` 录音经 Vosk 服务返回 `interim b` → `final b`，
-  浏览器 T-TYPE 写入 `b`；整词 `pencil` 在 T-SEQUENCE 通过
-  `target-sequence` 判对。
+- 2026-12-29 追加：grammar 去掉目标词/选项（26 字母 + `[unk]`），侧车镜像重建；
+  `PracticeScreen` 改为单字母流式填入；语音开启时不朗读字母/选项。
+- 本地真实链路：成人 `en-us-b` 录音经 Vosk 服务返回 `interim b` → T-TYPE 立即写入
+  `b`；T-SEQUENCE 的连续字母由模拟 Vosk 流验证逐块填入（整词直接完成已被 ADR-0063 取代）。
 - 生产部署（2026-12-29，tailnet）：x1tablet `docker compose up -d vosk` 并重建
   `spellwell`；`https://spellwell.z-core.cn/vosk/health` HTTP 200；生产 Chrome 假麦克风
-  成人 `b` → T-TYPE `b`、`pencil` → T-SEQUENCE `wordCorrect: true`；`wx.z-core.cn` 未改。
+  成人 `b` → T-TYPE `b`（partial 即填）；`wx.z-core.cn` 未改。

@@ -2,35 +2,22 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 import time
 from pathlib import Path
 from typing import Any
 
 ALPHABET = tuple(chr(code) for code in range(ord("a"), ord("z") + 1))
-GRAMMAR_LIMIT = 64
-GRAMMAR_WORD = re.compile(r"^[a-z][a-z'\-]{0,31}$")
 
 
 def normalize_grammar(extra: Any = None) -> list[str]:
-    """Always constrain decoding to the 26 letters, [unk], and a few valid extra words."""
-    words = list(ALPHABET)
-    words.append("[unk]")
-    seen = set(words)
-    if isinstance(extra, list):
-        for raw in extra[: GRAMMAR_LIMIT * 2]:
-            if not isinstance(raw, str):
-                continue
-            word = raw.strip().lower()
-            if not word or word == "[unk]" or word in seen:
-                continue
-            if not GRAMMAR_WORD.fullmatch(word):
-                continue
-            words.append(word)
-            seen.add(word)
-            if len(words) >= GRAMMAR_LIMIT:
-                break
-    return words
+    """Vosk grammar is always exactly the 26 letters plus [unk].
+
+    Whole target words/options are deliberately ignored: the product rule is
+    one spoken letter at a time, validated by the client against the expected
+    position.  Keeping longer words out of the grammar also stops Vosk from
+    returning `book`/`pencil` as one connected token.
+    """
+    return [*ALPHABET, "[unk]"]
 
 
 def clean_vosk_text(raw: Any) -> str:

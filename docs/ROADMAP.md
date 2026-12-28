@@ -519,7 +519,7 @@ node tests/runTests.js --phase=p11
 - [x] 默认关闭；缓存后跨题/刷新恢复；关闭/隐藏/离开释放麦克风；断线重试与错误状态可见。
 - [x] 连续念出正确字母、整词、符号可判对；选项按字母匹配；不产生额外字符。
 - [x] 提示音只跟随语音开关，不跟随静音开关。
-- [x] 本地真实 Vosk 链路：项目内 sidecar → 同源 `/vosk/asr` → Chrome 假麦克风成人 `b`/`pencil` → T-TYPE `b`、T-SEQUENCE `pencil` 判对；`wx.z-core.cn` 不暴露 ASR。
+- [x] 本地/生产 Vosk 链路：项目内 sidecar → 同源 `/vosk/asr` → Chrome 假麦克风成人 `b` 流式写入 T-TYPE；模拟 Vosk 连续字母逐块填入 T-SEQUENCE；`wx.z-core.cn` 不暴露 ASR。
 - [x] 生产 HTTPS 入口：通配 A 保持 `100.66.66.203`（tailnet）；关闭节点级 Tailscale Serve 443，nginx 绑定 `100.66.66.203:443`；真实设备假麦克风验收通过。
 
 ### 明确不做

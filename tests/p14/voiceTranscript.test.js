@@ -5,7 +5,9 @@
  */
 
 import {
+  advanceVoiceLetter,
   applyVoiceToText,
+  extractVoiceLetters,
   flushVoiceOption,
   matchVoiceTargetSequence,
   normalizeVoiceSpelling,
@@ -234,4 +236,33 @@ test('voiceTranscript：T-SEQUENCE 整段拼写匹配目标单位序列，而不
   assertDeepEqual(matchVoiceTargetSequence('oo k', ['b', 'oo', 'k'], { startIndex: 1 }).indices, [1, 2]);
   assertDeepEqual(matchVoiceTargetSequence('xyz', ['p', 'e', 'n', 'c', 'i', 'l']).indices, []);
   assertDeepEqual(matchVoiceTargetSequence('b o', ['b', 'oo', 'k']).indices, []);
+});
+
+
+test('voiceTranscript：过程文本拆成单字母流，连着的字母/整词也逐个处理', () => {
+  assertDeepEqual(extractVoiceLetters('b'), ['b']);
+  assertDeepEqual(extractVoiceLetters('p e n c i l'), ['p', 'e', 'n', 'c', 'i', 'l']);
+  assertDeepEqual(extractVoiceLetters('pencil'), ['p', 'e', 'n', 'c', 'i', 'l']);
+  assertDeepEqual(extractVoiceLetters('[unk] B, A, [unk]'), ['b', 'a']);
+  assertDeepEqual(extractVoiceLetters('bee'), ['b']);
+});
+
+test('voiceTranscript：逐字母只接受当前期待位置上的正确字母', () => {
+  let state = advanceVoiceLetter('book', '', 'b');
+  assertEqual(state.accepted, true);
+  assertEqual(state.text, 'b');
+  state = advanceVoiceLetter('book', state.text, 'b');
+  assertEqual(state.accepted, false);
+  assertEqual(state.text, 'b');
+  state = advanceVoiceLetter('book', 'b', 'p');
+  assertEqual(state.accepted, false);
+  state = advanceVoiceLetter('book', 'b', 'o');
+  assertEqual(state.accepted, true);
+  assertEqual(state.text, 'bo');
+  state = advanceVoiceLetter('book', 'bo', 'o');
+  assertEqual(state.text, 'boo');
+  state = advanceVoiceLetter('book', 'boo', 'k');
+  assertEqual(state.text, 'book');
+  assertEqual(advanceVoiceLetter('book', 'book', 'x').accepted, false);
+  assertEqual(advanceVoiceLetter('book', 'zz', 'b').accepted, false);
 });

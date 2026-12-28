@@ -23,9 +23,9 @@ import { selectPrompt, selectRecallPrompt } from './promptSelector.js';
 import { createSpeechService } from './speech.js';
 import { createVoiceController, voiceStatusLabel } from './VoiceController.js';
 import {
-  applyVoiceToText,
+  advanceVoiceLetter,
+  extractVoiceLetters,
   flushVoiceOption,
-  matchVoiceTargetSequence,
   normalizeVoiceSpelling,
   resolveVoiceOption,
 } from '../input/voiceTranscript.js';
@@ -103,11 +103,20 @@ export class PracticeScreen {
   #voice = createVoiceController({
     sound: this.#sound,
     onTranscript: (text) => this.#applyVoiceTranscript(text),
-    onStateChange: () => this.#updateVoiceButton(),
+    onPartial: (text) => this.#applyVoicePartial(text),
+    onStateChange: (state) => {
+      if (state.status === 'off' || state.status === 'error' || state.status === 'unavailable') {
+        this.#voiceUtteranceFed = '';
+        this.#voiceUnitPending = '';
+      }
+      this.#updateVoiceButton();
+    },
   });
   #speech = createSpeechService({ onChange: (speaking) => this.#voice.handleSpeechSpeaking(speaking) });
   #voiceBuffer = '';
   #voiceOptionTimer = null;
+  #voiceUtteranceFed = '';
+  #voiceUnitPending = '';
 
   /**
    * @param {{
@@ -246,6 +255,7 @@ export class PracticeScreen {
 
   #resetVoiceQuestionState() {
     this.#voiceBuffer = '';
+    this.#voiceUnitPending = '';
     if (this.#voiceOptionTimer) clearTimeout(this.#voiceOptionTimer);
     this.#voiceOptionTimer = null;
   }
@@ -316,6 +326,7 @@ export class PracticeScreen {
     this.#pendingFocusKey = null;
     this.#speech.stop();
     this.#resetVoiceQuestionState();
+    this.#voiceUtteranceFed = '';
     if (this.#session.isComplete) {
       this.#renderDone();
       return;
@@ -857,7 +868,6 @@ export class PracticeScreen {
     if (input) {
       this.#bindTypingAutoCheck(input, { focus: true });
     }
-    this.#voice.setGrammar(this.#voiceGrammar());
   }
 
   #bindSoundToggle() {
@@ -928,58 +938,25 @@ export class PracticeScreen {
     return [...this.#root.querySelectorAll(selector)];
   }
 
-  /**
-   * 当前题目的 Vosk 受限词表候选：目标词、grapheme 与可见选项。
-   * 服务端还会固定加入 26 个字母和 [unk]。
-   * @returns {string[]}
-   */
-  #voiceGrammar() {
+  #applyVoicePartial(text) {
+    if (!this.#current || this.#locked || !this.#voiceIsStreaming()) return;
+    this.#consumeVoiceLetters(extractVoiceLetters(text), false);
+  }
+
+  #voiceIsStreaming() {
     const spec = this.#current?.spec;
-    if (!spec) return [];
-    const words = new Set();
-    const target = normalizeVoiceSpelling(this.#current?.bundle?.word?.text ?? '');
-    if (target) words.add(target);
-    for (const unit of this.#current?.bundle?.word?.units ?? []) {
-      const text = normalizeVoiceSpelling(unit?.text ?? '');
-      if (text.length > 1) words.add(text);
-    }
-    for (const button of this.#voiceOptionButtons()) {
-      const text = normalizeVoiceSpelling(
-        /** @type {HTMLElement} */ (button).dataset.text ?? button.textContent ?? '',
-      );
-      if (text) words.add(text);
-    }
-    return [...words].filter(Boolean).slice(0, 96);
+    if (!spec) return false;
+    if (spec.typeId === 'T-SEQUENCE' || spec.typeId === 'T-FILL') return true;
+    return Boolean(this.#voiceTextInput());
   }
 
   #applyVoiceTranscript(text) {
     const spec = this.#current?.spec;
     if (!spec || this.#locked) return;
-    const input = this.#voiceTextInput();
-    if (input) {
-      const initialText = spec.typeId === 'T-EDIT' || spec.typeId === 'T-JUDGE-FIX'
-        ? String(this.#current.renderModel.fixedText ?? '')
-        : '';
-      const targetWord = String(this.#current.bundle?.word?.text ?? '');
-      console.info('[SpellWell voice] apply', {
-        raw: text,
-        type: spec.typeId,
-        targetWord,
-        currentInput: input.value,
-        initialText,
-      });
-      const result = applyVoiceToText(text, {
-        targetWord,
-        currentInput: input.value,
-        initialText,
-      });
-      console.info('[SpellWell voice] text-result', result);
-      if (!result.recognized) return;
-      input.value = result.text;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
+    if (this.#voiceIsStreaming()) {
+      this.#consumeVoiceLetters(extractVoiceLetters(text), true);
       return;
     }
-    if (this.#applyVoiceTargetSequence(text)) return;
     const buttons = this.#voiceOptionButtons();
     if (buttons.length === 0) {
       console.info('[SpellWell voice] ignored (no input or options)', { raw: text, type: spec.typeId });
@@ -1025,77 +1002,182 @@ export class PracticeScreen {
     }, 1200);
   }
 
-  #activateVoiceOption(button) {
-    if (!button || /** @type {HTMLButtonElement} */ (button).disabled || !this.#root.contains(button)) return;
-    this.#activateAnswerButton(/** @type {HTMLElement} */ (button));
+  /**
+   * 同一 Vosk  utterance 的 partial 与 final 会重复同一批字母；
+   * 只处理相对已处理前缀新增的字母。final 结束后重置，进入下一段。
+   * @param {string[]} letters
+   * @param {boolean} isFinal
+   */
+  #consumeVoiceLetters(letters, isFinal) {
+    if (!this.#current || this.#locked) {
+      if (isFinal) this.#voiceUtteranceFed = '';
+      return;
+    }
+    const previous = this.#voiceUtteranceFed;
+    const next = letters.join('');
+    let fresh = [];
+    if (next) {
+      if (!previous) {
+        fresh = letters;
+        this.#voiceUtteranceFed = next;
+      } else if (next.startsWith(previous)) {
+        fresh = letters.slice(previous.length);
+        this.#voiceUtteranceFed = next;
+      } else if (letters.length >= previous.length) {
+        let common = 0;
+        while (common < previous.length && common < next.length && previous[common] === next[common]) common += 1;
+        if (common > 0) {
+          fresh = letters.slice(common);
+          this.#voiceUtteranceFed = next;
+        }
+      }
+    }
+    for (const letter of fresh) {
+      if (this.#locked || !this.#current) break;
+      this.#acceptVoiceLetter(letter);
+    }
+    if (isFinal) this.#voiceUtteranceFed = '';
   }
 
   /**
-   * T-SEQUENCE / T-FILL 的整词或连续字母串：按目标词顺序填充目标块。
-   * 一次 final 可能返回 "P, E, N C I L." 这样的完整拼写，不能当作单个选项匹配。
-   * @param {string} raw
-   * @returns {boolean}
+   * 一个识别字母只在“等于下一个期待字母”时填入；错误识别直接忽略，
+   * 不产生错字，也不需要回退已填内容。
+   * @param {string} letter
    */
-  #applyVoiceTargetSequence(raw) {
+  #acceptVoiceLetter(letter) {
+    const input = this.#voiceTextInput();
+    if (input) {
+      this.#acceptVoiceTextLetter(letter, input);
+      return;
+    }
+    const spec = this.#current?.spec;
+    if (spec?.typeId === 'T-SEQUENCE' || spec?.typeId === 'T-FILL') {
+      this.#acceptVoiceUnitLetter(letter);
+    }
+  }
+
+  /**
+   * @param {string} letter
+   * @param {HTMLInputElement} input
+   */
+  #acceptVoiceTextLetter(letter, input) {
     const spec = this.#current?.spec;
     const word = this.#current?.bundle?.word;
-    if (!spec || !word) return false;
-    if (spec.typeId !== 'T-SEQUENCE' && spec.typeId !== 'T-FILL') return false;
-    const rawSpelling = normalizeVoiceSpelling(raw);
-    if (!rawSpelling) return false;
-    const units = (word.units ?? []).map((unit) => ({
-      ...unit,
-      text: normalizeVoiceSpelling(unit.text),
-    }));
-    const target = units.map((unit) => unit.text).join('');
-    if (!target) return false;
+    if (!spec || !word) return;
+    const targetWord = String(word.text ?? '');
+    const initialText = spec.typeId === 'T-EDIT' || spec.typeId === 'T-JUDGE-FIX'
+      ? String(this.#current.renderModel.fixedText ?? '')
+      : '';
+    let current = input.value;
+    if (initialText && current === initialText) current = '';
+    const result = advanceVoiceLetter(targetWord, current, letter);
+    console.info('[SpellWell voice] stream-letter', {
+      letter,
+      type: spec.typeId,
+      targetWord,
+      accepted: result.accepted,
+      next: result.text,
+    });
+    if (!result.accepted) return;
+    input.value = result.text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
 
-    if (spec.typeId === 'T-FILL' && spec.params?.vowelSplit) {
-      if (rawSpelling !== target) return false;
-      const split = spec.params.vowelSplit;
-      const unitIds = split.letters
-        .map((_, index) => `split-${split.unitIndex}-${index}`)
-        .filter((unitId) => !this.#events.some((event) => event.unitId === unitId));
-      if (unitIds.length === 0) return false;
-      for (const unitId of unitIds) this.#activateTile(unitId);
-      console.info('[SpellWell voice] target-fill-split', { raw, unitIds });
-      return true;
+  /**
+   * @returns {{unitId: string, text: string}|null}
+   */
+  #voiceNextFillSlot() {
+    const spec = this.#current?.spec;
+    const word = this.#current?.bundle?.word;
+    if (!spec || !word) return null;
+    const split = spec.params?.vowelSplit;
+    if (split) {
+      for (let index = 0; index < split.letters.length; index += 1) {
+        if (this.#eventForSlot(index)) continue;
+        return {
+          unitId: `split-${split.unitIndex}-${index}`,
+          text: normalizeVoiceSpelling(split.letters[index] ?? ''),
+        };
+      }
+      return null;
     }
+    for (const index of this.#blankIndexes()) {
+      if (this.#eventForSlot(index)) continue;
+      return {
+        unitId: `${word.id}#${index}`,
+        text: normalizeVoiceSpelling(word.units?.[index]?.text ?? ''),
+      };
+    }
+    return null;
+  }
 
-    let startUnit = 0;
+  /**
+   * T-SEQUENCE / T-FILL：仍按单位填块；一个多字母单位（如 oo）先暂存已匹配字母，
+   * 收到完整单位后再落块。单个字母单位则识别到就立即落块。
+   * @param {string} letter
+   */
+  #acceptVoiceUnitLetter(letter) {
+    const spec = this.#current?.spec;
+    const word = this.#current?.bundle?.word;
+    if (!spec || !word) return;
+    let unitId = '';
+    let expected = '';
     if (spec.typeId === 'T-SEQUENCE') {
+      const units = (word.units ?? []).map((unit) => ({
+        ...unit,
+        text: normalizeVoiceSpelling(unit.text),
+      }));
       let prefix = 0;
       for (const event of this.#events) {
         if (event.kind !== 'tap-unit' && event.kind !== 'drag-unit') continue;
         const selectedText = normalizeVoiceSpelling(this.#unitText(event.unitId ?? ''));
-        if (prefix >= units.length || selectedText !== units[prefix].text) return false;
+        if (prefix >= units.length || selectedText !== units[prefix].text) return;
         prefix += 1;
       }
-      startUnit = prefix;
-    }
-
-    const { indices: covered } = matchVoiceTargetSequence(raw, units, { startIndex: startUnit });
-    if (covered.length === 0) return false;
-
-    const renderUnitIds = new Set(this.#current.renderModel.units.map((unit) => unit.unitId));
-    let unitIds;
-    if (spec.typeId === 'T-SEQUENCE') {
-      unitIds = covered.map((index) => `${word.id}#${index}`);
+      if (prefix >= units.length) return;
+      unitId = `${word.id}#${prefix}`;
+      expected = units[prefix].text;
     } else {
-      unitIds = this.#blankIndexes()
-        .filter((index) => covered.includes(index))
-        .map((index) => `${word.id}#${index}`)
-        .filter((unitId) => !this.#events.some((event) => event.unitId === unitId));
+      const next = this.#voiceNextFillSlot();
+      if (!next) return;
+      unitId = next.unitId;
+      expected = next.text;
     }
-    unitIds = unitIds.filter((unitId) => renderUnitIds.has(unitId));
-    if (unitIds.length === 0) return false;
-    for (const unitId of unitIds) this.#activateTile(unitId);
-    console.info('[SpellWell voice] target-sequence', {
-      raw,
+    if (!expected) return;
+    const pending = this.#voiceUnitPending;
+    if (pending.length >= expected.length) {
+      this.#voiceUnitPending = '';
+      return;
+    }
+    if (letter !== expected[pending.length]) return;
+    const nextPending = pending + letter;
+    if (nextPending.length < expected.length) {
+      this.#voiceUnitPending = nextPending;
+      console.info('[SpellWell voice] stream-letter', {
+        letter,
+        type: spec.typeId,
+        expected,
+        pending: nextPending,
+        accepted: true,
+        placed: false,
+      });
+      return;
+    }
+    this.#voiceUnitPending = '';
+    console.info('[SpellWell voice] stream-letter', {
+      letter,
       type: spec.typeId,
-      unitIds,
+      expected,
+      accepted: true,
+      placed: true,
+      unitId,
     });
-    return true;
+    this.#activateTile(unitId);
+  }
+
+  #activateVoiceOption(button) {
+    if (!button || /** @type {HTMLButtonElement} */ (button).disabled || !this.#root.contains(button)) return;
+    this.#activateAnswerButton(/** @type {HTMLElement} */ (button));
   }
 
   /**
@@ -1625,6 +1707,9 @@ export class PracticeScreen {
   }
 
   #speakGrapheme(unitId) {
+    // 语音输入开启时，语音驱动的落块不应再触发 TTS，否则会打断正在进行的识别。
+    // 关闭语音后的手动点击仍按原行为朗读字母/选项。
+    if (this.#voice.enabled) return false;
     const text = this.#unitText(unitId) || String(unitId ?? '').replace(/^g\./, '');
     return this.#speech.speakGrapheme(text);
   }

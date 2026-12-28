@@ -65,7 +65,8 @@
 | [0059](0059-sync-panel-and-pc-scroll.md) | PC 滚动回归、同步面板与配对后整页刷新 | Accepted | 视口锁仅触屏生效；同步图标弹出完整面板；配对同步成功后 reload |
 | [0060](0060-tap-priority-and-keyboard-stability.md) | 点击优先、选择重绘不抖与键盘稳定 | Accepted | 18px 点击容差与按下控件判定；重绘不重播动画；repeat 忽略与焦点相邻恢复 |
 | [0061](0061-voice-input.md) | 语音输入（P14，先于运行中自适应队列） | Accepted | FunASR 同源链路、字母/符号与选项语音、双层过滤、提示音、开关缓存 |
-| [0062](0062-vosk-letter-recognition.md) | 语音字母模式改用 Vosk 受限词表 | Accepted（实验分支） | Vosk 26 字母 grammar、partial/final、回退旧 /asr；不公开暴露 ASR |
+| [0062](0062-vosk-letter-recognition.md) | 语音字母模式改用 Vosk 受限词表 | Accepted（实验分支） | Vosk 26 字母 grammar、partial/final；已移除 FunASR 回退；不公开暴露 ASR |
+| [0063](0063-voice-streaming-letters.md) | 语音输入改为单字母流式校验 | Accepted | grammar 仅 26 字母；partial/final 逐字母，仅填期待位置；错误忽略 |
 | [0040](0040-in-session-repair.md) | 当次错题后半段换题型强化 | Accepted | 首次错词插入同词不同题型；最多一次 |
 | [0041](0041-snapshot-sync.md) | 浏览器 IndexedDB 快照同步 | Accepted | /sync 代理；浏览器 merge；离线容错 |
 | [0042](0042-tmatch-select-all.md) | T-MATCH 必须选全并明确提示 | Accepted | 选中全部正确词；提示/反馈明确 |

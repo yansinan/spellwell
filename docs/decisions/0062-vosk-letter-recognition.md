@@ -1,6 +1,6 @@
 # ADR-0062：语音字母模式改用 Vosk 受限词表
 
-- 状态：Accepted（实验分支；Vosk sidecar 已部署 tailnet `spellwell.z-core.cn`）
+- 状态：Accepted（实验分支；Vosk sidecar 已部署 tailnet `spellwell.z-core.cn`；逐字母流式规则见 ADR-0063）
 - 日期：2026-12-29
 - 影响条款：DESIGN §2.1 语音输入、R-VOICE-01/02/04/07/08
 - 相关文件：`src/input/VoiceAdapter.js`、`src/ui/VoiceController.js`、
@@ -24,7 +24,8 @@ Vosk 本地实验（`docs/VOSK_LETTERS.md`）确认：
 ## 决定
 
 1. 字母/拼写模式的主引擎改为 **Vosk 受限词表**：
-   - 服务端对每个会话使用 grammar = 26 个小写字母 + `[unk]` + 当前题目的目标词/可见选项；
+   - 服务端对每个会话使用 grammar = 26 个小写字母 + `[unk]`（**不包含目标词/选项**；
+     早期曾加入，后因会直接解码出 `book`/`pencil` 而按 ADR-0063 移除）；
    - 一次 ASR 返回 `partial`（流式过程文本）与 `final`（VAD 结束后的稳定结果）；
    - 客户端控制台继续输出 `interim`/`final`/解析日志。
 2. Vosk 服务放在 **SpellWell 本项目**的 `tools/vosk/`（独立 Python sidecar，默认端口
@@ -34,8 +35,7 @@ Vosk 本地实验（`docs/VOSK_LETTERS.md`）确认：
 3. **当前 `feat/p14-voice-vosk` 分支只保留 Vosk**：去掉 FunASR 的 legacy/v2 适配器、
    FunASR 同源代理和健康检查失败回退；Vosk 不可用时语音进入错误状态，不再尝试 `/asr`。
    原 FunASR 实现只保留在其他分支作历史参考，不在本分支运行。
-4. 目标/选项词表由题目决定：T-TYPE/T-CLOZE/T-EDIT 等包含目标词；T-SEQUENCE/T-FILL
-   包含目标词与字母块；T-MATCH/T-JUDGE-FIX 包含可见选项；26 个字母始终存在。
+4. 目标/选项词表不再进入 grammar；26 个字母与 `[unk]` 始终存在。逐字母校验规则见 ADR-0063。
 5. 当前分支：
    - SpellWell：`feat/p14-voice-vosk`（从 `feat/p14-voice-input` 分出）；
    - FunASR 仓库：保留 `feat/asr-letter-options`（`main` 之前已有的语言/清洗改动），

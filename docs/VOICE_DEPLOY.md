@@ -15,7 +15,9 @@
   `docker compose up -d vosk` 启动 sidecar 并重建 `spellwell`。`/vosk/health` 返回
   `{"status":"ok","service":"vosk-letters","model_loaded":true,...}`（HTTP 200）。
 - 生产真实链路：`https://spellwell.z-core.cn` 上 Chrome 假麦克风成人 `b` 输出
-  `interim b`/`final b` → T-TYPE 输入 `b`；`pencil` 整词在 T-SEQUENCE 判对。
+  `interim b` → T-TYPE `b`（partial 即填）；T-SEQUENCE 连续字母用模拟 Vosk 验证。
+  2026-12-29 进一步改为 grammar 仅 26 字母 + `[unk]`、逐字母流式校验，并重建 Vosk sidecar；
+  不再支持一次说整词直接完成。
 - `wx.z-core.cn` 仍冻结在 `r14-11`，没有增加任何 ASR/语音反代。
 
 > 下面“当前状态/FunASR 网关”等章节是 2026-12-28 FunASR 旧方案的部署记录，
