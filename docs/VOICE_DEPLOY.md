@@ -2,6 +2,15 @@
 
 **更新：2026-12-29**
 
+## 公网发布与 Helix 迁移（2026-12-29）
+
+- `wx.z-core.cn` 解除冻结，公网发布 `r14-13`（dewfor `~/workspace/amberHomework/en`，
+  发布前保留 `en-backup-r14-12-*.tgz`）；公网 `/vosk/health`、`/vosk/asr` 由 dewfor
+  nginx 反代到 Helix `100.66.66.102:4173`，再走项目内 `vosk` 容器。
+- Tailnet `spellwell.z-core.cn` 的 serverhome nginx 上游从 x1tablet `100.66.66.249:4173`
+  改为 Helix `100.66.66.102:4173`；Helix 运行 `spellwell` + `spellwell-vosk` 容器。
+- 最后一步删除 x1tablet 原项目目录并停止旧容器（之后本会话工作目录失效）。
+
 ## Vosk 实验分支（2026-12-29，已部署 tailnet）
 
 - 分支：SpellWell `feat/p14-voice-vosk`；**本项目已移除 FunASR 实现与回退**，语音只走

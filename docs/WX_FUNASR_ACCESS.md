@@ -1,7 +1,9 @@
-# wx.z-core.cn 访问 FunASR 的安全方案（待定）
+# wx.z-core.cn 访问 ASR 的安全方案
 
-**状态**：讨论稿；所有者尚未选定方案。公开站点 `wx.z-core.cn` 暂不接 FunASR，
-继续提供 `en/` 的 funasr 之前版本。
+**状态**：2026-12-29 所有者批准公网发布 P14；`wx.z-core.cn` 已启用 **Vosk** 语音，
+未使用 FunASR。dewfor nginx 精确反代 `/vosk/health`、`/vosk/asr` 到 Helix 的
+SpellWell 后端（`100.66.66.102:4173`），使用现有 `req_per_ip` 限流；详见 ADR-0064。
+下文保留当时的安全讨论与历史约束。
 
 ## 1. 现状（2026-12-28 核对）
 

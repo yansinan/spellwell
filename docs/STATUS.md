@@ -9,7 +9,7 @@
 | P0—P11 | ✅ 完成 |
 | P12 平移/Node adapter | ⏸ 顺延到 P15 之后 |
 | P13 考试模块（错题/单元/学期） | ✅ 完成（已上线） |
-| P14 语音输入（仅 Vosk 受限词表；FunASR 实现已从本分支移除） | ✅ Vosk 已合并 `main` 并部署 tailnet `spellwell.z-core.cn`（项目内 `tools/vosk/` sidecar + Compose `vosk`；p14 gate 421 passed；生产健康检查 HTTP 200，Chrome 假麦克风成人 `b` → T-TYPE `b`（partial 即填）、模拟 Vosk `p…pencil` 逐块填入 T-SEQUENCE 并判对；语音开启时不朗读字母/选项；wx 冻结在 `r14-11`，未暴露 ASR） |
+| P14 语音输入（仅 Vosk 受限词表；FunASR 实现已从本分支移除） | ✅ Vosk 已合并 `main` 并部署 tailnet `spellwell.z-core.cn`（项目内 `tools/vosk/` sidecar + Compose `vosk`；p14 gate 421 passed；生产健康检查 HTTP 200，Chrome 假麦克风成人 `b` → T-TYPE `b`（partial 即填）、模拟 Vosk `p…pencil` 逐块填入 T-SEQUENCE 并判对；语音开启时不朗读字母/选项；wx 已解冻并发布 r14-13，公网 `/vosk` 经 dewfor→Helix；tailnet 上游改指 Helix） |
 | P15 运行中自适应队列（方案 B） | ⏳ 下一步 |
 
 门禁：
