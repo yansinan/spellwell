@@ -1,6 +1,6 @@
 # ADR-0062：语音字母模式改用 Vosk 受限词表
 
-- 状态：Accepted（实验分支，生产 Vosk 服务尚未部署）
+- 状态：Accepted（实验分支；Vosk sidecar 已部署 tailnet `spellwell.z-core.cn`）
 - 日期：2026-12-29
 - 影响条款：DESIGN §2.1 语音输入、R-VOICE-01/02/04/07/08
 - 相关文件：`src/input/VoiceAdapter.js`、`src/ui/VoiceController.js`、
@@ -40,16 +40,16 @@ Vosk 本地实验（`docs/VOSK_LETTERS.md`）确认：
    - SpellWell：`feat/p14-voice-vosk`（从 `feat/p14-voice-input` 分出）；
    - FunASR 仓库：保留 `feat/asr-letter-options`（`main` 之前已有的语言/清洗改动），
      不包含 Vosk；Vosk 的临时分支已删除。当前分支不调用 FunASR。
-6. 不改变部署边界：`wx.z-core.cn` 仍冻结在 `r14-11`；不公开暴露任何 ASR；
-   Vosk 的部署/模型安装和 `spellwell.z-core.cn` 切换待所有者另行确认。
+6. 部署边界：`spellwell.z-core.cn`（tailnet）已部署 Compose `vosk` sidecar 并重建
+   `spellwell` 后端；`wx.z-core.cn` 仍冻结在 `r14-11`，不公开暴露任何 ASR。
 
 ## 后果
 
 - 优点：字母空间受限、同音词少、有流式 partial；模型 40MB、离线、低延迟。
 - 成本/风险：本项目新增一个 Python+Vosk sidecar 镜像并放置模型（下一次构建/部署时）；
   每个会话题目变化会重建 recognizer（`set_grammar`）；儿童真实发音仍待收集验证；
-  Vosk grammar 对整词/vowelSplit 的行为仍需 a—z 与更多词表样本回归；本分支所以
-  Vosk 未部署时语音不可用，没有 FunASR 兜底。
+  Vosk grammar 对整词/vowelSplit 的行为仍需 a—z 与更多词表样本回归；Vosk 不可用
+  时语音直接报错，没有 FunASR 兜底。
 - 回退：切回 `feat/p14-voice-input` 分支（保留 FunASR 实现），或部署 Vosk sidecar。
 
 ## 被否决的方案

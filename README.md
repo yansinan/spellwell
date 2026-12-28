@@ -6,7 +6,7 @@
 - **定位**：纯前端 ES Modules，无构建、无框架、无运行时依赖；后期可平移 Node 后端。
 - **当前阶段**：**P14 已完成 ✅**（语音输入基线与生产验收）；当前 `feat/p14-voice-vosk`
   实验分支只保留 Vosk 受限词表（`/vosk/asr`，项目内 `tools/vosk/` sidecar），已移除 FunASR 实现与回退；
-  生产 Vosk 服务尚未部署。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
+  已部署 tailnet `spellwell.z-core.cn`，`wx.z-core.cn` 仍冻结。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
 - **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.3）。
 
 ---

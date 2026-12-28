@@ -1,7 +1,7 @@
 # Vosk 受限词表字母识别实验（2026-12-28）
 
 **状态**：已接入 SpellWell 实验分支 `feat/p14-voice-vosk` 的项目内 Vosk sidecar
-（`tools/vosk/`）；**Vosk 不在 FunASR 仓库**。生产 Vosk 服务尚未部署。当前分支已移除 FunASR 回退，Vosk 不可用时语音直接报错。
+（`tools/vosk/`）；**Vosk 不在 FunASR 仓库**。Vosk sidecar 已部署到 tailnet `spellwell.z-core.cn`；当前分支已移除 FunASR 回退，Vosk 不可用时语音直接报错。
 
 参考：
 
@@ -66,3 +66,6 @@ grammar = `["a"..."z","[unk]"]`（JSON 数组）。
 - 本地真实链路：成人 `en-us-b` 录音经 Vosk 服务返回 `interim b` → `final b`，
   浏览器 T-TYPE 写入 `b`；整词 `pencil` 在 T-SEQUENCE 通过
   `target-sequence` 判对。
+- 生产部署（2026-12-29，tailnet）：x1tablet `docker compose up -d vosk` 并重建
+  `spellwell`；`https://spellwell.z-core.cn/vosk/health` HTTP 200；生产 Chrome 假麦克风
+  成人 `b` → T-TYPE `b`、`pencil` → T-SEQUENCE `wordCorrect: true`；`wx.z-core.cn` 未改。

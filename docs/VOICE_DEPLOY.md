@@ -2,20 +2,21 @@
 
 **更新：2026-12-29**
 
-## Vosk 实验分支（2026-12-29，未部署）
+## Vosk 实验分支（2026-12-29，已部署 tailnet）
 
 - 分支：SpellWell `feat/p14-voice-vosk`；**本项目已移除 FunASR 实现与回退**，语音只走
   项目内 `tools/vosk/` sidecar（Compose 的 `vosk` 服务）。
 - 服务：`/vosk/asr`、`/vosk/health`，默认端口 8767；模型放在
   `tools/vosk/models/vosk-model-small-en-us-0.15`（已 gitignore，需要下载）；依赖
   `vosk==0.3.45`。本次未构建/启动生产 `vosk` 容器、未部署生产模型、未重启生产。
-- 客户端只调用 Vosk；Vosk 服务不可用时语音进入 error，不再回退旧 `/asr`。因此当前
-  生产运行中的旧容器尚未提供 `/vosk`，**该分支的静态代码在 Vosk 部署前不能用于生产**。
-- 本地真实链路已验收：项目内 Vosk sidecar → dev proxy → Chrome 假麦克风成人 `b`
-  录音输出 `interim b`/`final b` → T-TYPE 输入 `b`；`pencil` 整词在 T-SEQUENCE 判对。
-- 下一步（待批准）：下载模型 → 在 x1tablet 构建/启动 compose `vosk` 服务并更新
-  `spellwell` 容器 → 通过 `spellwell.z-core.cn` 验证 `/vosk/health` 与 partial；
-  `wx.z-core.cn` 仍冻结在 `r14-11`。
+- 客户端只调用 Vosk；Vosk 服务不可用时语音进入 error，不再回退旧 `/asr`。
+- 部署完成（2026-12-29）：模型已放到 `tools/vosk/models/vosk-model-small-en-us-0.15`
+  （gitignore），`docker compose build vosk` 构建 `spellwell-vosk:local`；x1tablet 上
+  `docker compose up -d vosk` 启动 sidecar 并重建 `spellwell`。`/vosk/health` 返回
+  `{"status":"ok","service":"vosk-letters","model_loaded":true,...}`（HTTP 200）。
+- 生产真实链路：`https://spellwell.z-core.cn` 上 Chrome 假麦克风成人 `b` 输出
+  `interim b`/`final b` → T-TYPE 输入 `b`；`pencil` 整词在 T-SEQUENCE 判对。
+- `wx.z-core.cn` 仍冻结在 `r14-11`，没有增加任何 ASR/语音反代。
 
 > 下面“当前状态/FunASR 网关”等章节是 2026-12-28 FunASR 旧方案的部署记录，
 > 当前 `feat/p14-voice-vosk` 分支已不再使用 FunASR；保留作为历史与回退参考。
