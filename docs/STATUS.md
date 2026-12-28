@@ -1,6 +1,6 @@
 # SpellWell 当前工程状态
 
-> 更新时间：2026-12-28 · contentVersion 13 · P14 语音输入已完成代码与生产链路；生产反馈正在二次复测（`https://spellwell.z-core.cn`）· 下一步 P15
+> 更新时间：2026-12-29 · contentVersion 13 · P14 语音输入已完成并发布 tailnet + 公网（`spellwell.z-core.cn` / `wx.z-core.cn`）；Helix cutover 执行中，x1 容器已停止 · 下一步 P15
 
 ## 1. 阶段
 
