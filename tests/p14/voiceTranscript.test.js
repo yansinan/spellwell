@@ -7,6 +7,7 @@
 import {
   applyVoiceToText,
   flushVoiceOption,
+  matchVoiceTargetSequence,
   normalizeVoiceSpelling,
   normalizeVoiceText,
   parseVoiceTokens,
@@ -218,4 +219,19 @@ test('voiceTranscript：禁用选项、未知文本、重复选项与单词选�
 
   const resetBuffer = resolveVoiceOption('h', { options: ['ch', 'sh'], buffer: 'c' });
   assertEqual(resetBuffer.selectedIndex, 0);
+});
+
+test('voiceTranscript：T-SEQUENCE 整段拼写匹配目标单位序列，而不是单个选项', () => {
+  const pencil = matchVoiceTargetSequence('P, E, N C I L.', ['p', 'e', 'n', 'c', 'i', 'l']);
+  assertDeepEqual(pencil.indices, [0, 1, 2, 3, 4, 5]);
+  assertEqual(pencil.consumed, 6);
+
+  const book = matchVoiceTargetSequence('B, O O, K.', ['b', 'oo', 'k']);
+  assertDeepEqual(book.indices, [0, 1, 2]);
+  assertEqual(book.consumed, 4);
+
+  assertDeepEqual(matchVoiceTargetSequence('P, E, N', ['p', 'e', 'n', 'c', 'i', 'l']).indices, [0, 1, 2]);
+  assertDeepEqual(matchVoiceTargetSequence('oo k', ['b', 'oo', 'k'], { startIndex: 1 }).indices, [1, 2]);
+  assertDeepEqual(matchVoiceTargetSequence('xyz', ['p', 'e', 'n', 'c', 'i', 'l']).indices, []);
+  assertDeepEqual(matchVoiceTargetSequence('b o', ['b', 'oo', 'k']).indices, []);
 });

@@ -34,6 +34,8 @@
 - 运维记录：serverhome 首次启用 443 时，旧明文 `listen 443;` 与新增 `listen 443 ssl;` 冲突导致 nginx 重启循环，修复方移除 `11-tailscale-site.conf` 的明文 443 行后恢复。`run.sh` 随后加入预检守卫：容器运行时直接 `docker exec nginx nginx -t`，失败则不触碰现有 nginx；之后用该守卫重建 nginx 成功。
 - 生产语音反馈修复：`VoiceAdapter` 点击时先 `primeAudio()` 解锁 iOS/Safari AudioContext，`getUserMedia` 约束改 `ideal`；`speech.js` 加 TTS 看门狗与抛出复位；生产实测成人 `en-us-b` 录音经 `spellwell.z-core.cn` → `/asr?language=en` → T-TYPE 写入 `b`，整词 `book` 写入并自动提交。Flite 合成孤立 B 被旧 `/asr` 误识为 `He`/`E`，属识别质量；已被识别的结果应正常写入。p14 gate 418 passed。
 - `wx.z-core.cn` 生产核对为 `r14-11`（2026-12-24，语音输入之前），无 `/asr`、`/health` 反代；新增 [`docs/WX_FUNASR_ACCESS.md`](docs/WX_FUNASR_ACCESS.md) 讨论双入口分层、设备鉴权中继与 tailnet 迁移方案（待所有者选择，尚未实施）。
+- 修复 T-SEQUENCE/T-FILL 多次识别：一次 `final` 返回 `P, E, N C I L.` 这类完整拼写时，按目标词单位序列直接填充对应目标块，而不是当作单个选项；T-FILL 支持整词/连续字母串与 vowelSplit。新增 `matchVoiceTargetSequence` 单测与生产环境 Chrome 模拟 WS 的 `w.pencil` 回归，`p14` gate 420 passed。
+- 控制台识别日志：`VoiceAdapter` 输出 recv/interim/final/started/error（`/v2/asr` 有 interim 文本，旧 `/asr` 当前只有 vad-start/vad-end/final）；`VoiceController` 输出状态与健康检查；`PracticeScreen` 输出文本/选项解析结果。另建 `feat/p14-voice-input` 分支（SpellWell）与 `feat/asr-letter-options` 分支（FunASR）保存当前实验。
 - 新增 [`ADR-0061`](docs/decisions/0061-voice-input.md)：语音输入作为 **P14**，
   先于原 P14「运行中自适应队列」；后者顺延为 **P15**，P12 仍在 P15 之后。
 - 更新 ROADMAP、AGENTS、README、STATUS、TRACEABILITY（新增 R-VOICE-01—08，R-SCHED-09 改 P15）、

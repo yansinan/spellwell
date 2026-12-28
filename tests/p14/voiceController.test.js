@@ -96,6 +96,7 @@ function makeController({
   onStateChange = null,
   documentRef = null,
   windowRef = null,
+  logger = null,
 } = {}) {
   return {
     storage,
@@ -109,6 +110,7 @@ function makeController({
       onStateChange,
       documentRef,
       windowRef,
+      logger,
       setTimeoutImpl: timers.setTimeoutImpl,
       clearTimeoutImpl: timers.clearTimeoutImpl,
     }),

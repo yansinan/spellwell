@@ -203,6 +203,23 @@ test('VoiceAdapter：点击时先解锁 AudioContext，start 复用且麦克风�
   adapter.abort();
 });
 
+test('VoiceAdapter：识别事件、VAD 与 interim 文本写入注入 logger', async () => {
+  const fakes = makeFakes();
+  const logs = [];
+  const adapter = createAdapter(fakes, {}, {
+    logger: { info: (...args) => logs.push(args) },
+  });
+  await adapter.start();
+  const socket = fakes.createdSockets[0];
+  socket.serverMessage({ mode: '2pass-online', text: 'B', is_final: false });
+  socket.serverMessage({ type: 'vad-start' });
+  socket.serverMessage({ type: 'vad-end', start_ms: 0, end_ms: 300 });
+  assert(logs.some((args) => args.includes('interim') && args.includes('B')));
+  assert(logs.some((args) => args[2]?.type === 'vad-start'));
+  assert(logs.some((args) => args[2]?.type === 'vad-end'));
+  adapter.abort();
+});
+
 test('VoiceAdapter：连接发送 2pass 配置，接收离线结果并去重最终重复', async () => {
   const fakes = makeFakes();
   const states = [];

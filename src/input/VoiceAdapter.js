@@ -113,7 +113,8 @@ function classifyMediaError(error) {
  *   language?: string,
  *   fetchImpl?: typeof fetch|null,
  *   setTimeoutImpl?: typeof setTimeout,
- *   clearTimeoutImpl?: typeof clearTimeout
+ *   clearTimeoutImpl?: typeof clearTimeout,
+ *   logger?: {info?: Function, warn?: Function, error?: Function}|null
  * }} VoiceAdapterOptions
  */
 
@@ -131,6 +132,7 @@ export class VoiceAdapter {
     this.WebSocketClass = options.WebSocketClass ?? globalThis.WebSocket ?? null;
     this.location = options.location ?? globalThis.location ?? null;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch ?? null;
+    this.logger = options.logger ?? null;
     this.protocol = options.protocol === 'legacy' ? 'legacy' : 'v2';
     this.language = typeof options.language === 'string' && options.language ? options.language : 'en';
     // 不直接保存 window.setTimeout 引用：以对象方法调用在部分浏览器会抛 Illegal invocation。
@@ -168,6 +170,15 @@ export class VoiceAdapter {
     this.interimText = '';
     this.resamplePosition = 0;
     this.resampleTail = 0;
+  }
+
+  /** @param {...unknown} args */
+  log(...args) {
+    try {
+      this.logger?.info?.('[SpellWell voice:adapter]', ...args);
+    } catch {
+      // 日志不是语音主链路。
+    }
   }
 
   /** @returns {boolean} */
@@ -483,8 +494,15 @@ export class VoiceAdapter {
       return;
     }
     if (!event || typeof event !== 'object') return;
+    const summary = { type: event.type, mode: event.mode };
+    if (typeof event.text === 'string') summary.text = event.text;
+    if (event.is_final === true || event.is_end === true) summary.is_final = true;
+    if (typeof event.start_ms === 'number') summary.start_ms = event.start_ms;
+    if (typeof event.end_ms === 'number') summary.end_ms = event.end_ms;
+    this.log('recv', summary);
     if (event.type === 'error') {
       const text = String(event.message ?? 'voice recognition failed');
+      this.log('error', text);
       const transient = TRANSIENT_ERROR.test(text)
         || (this.protocol === 'legacy' && LEGACY_TRANSIENT_ERROR.test(text));
       if (transient) {
@@ -506,6 +524,7 @@ export class VoiceAdapter {
     if (mode.endsWith('online') || mode === 'online') {
       if (!text) return;
       this.interimText = `${this.interimText}${text}`.slice(-600);
+      this.log('interim', this.interimText);
       try { this.onInterim?.(this.interimText); } catch { /* ignore */ }
       return;
     }
@@ -516,6 +535,7 @@ export class VoiceAdapter {
           // 输入结束后对最后一句的重复修正不重复提交。
         } else {
           this.lastOfflineText = text;
+          this.log('final', text, isFinal);
           this.emitFinal({ text, final: isFinal, streamId: this.streamId ?? '' });
         }
       }
@@ -524,7 +544,10 @@ export class VoiceAdapter {
     }
     if (isFinal) {
       this.interimText = '';
-      if (text) this.emitFinal({ text, final: true, streamId: this.streamId ?? '' });
+      if (text) {
+        this.log('final', text, true);
+        this.emitFinal({ text, final: true, streamId: this.streamId ?? '' });
+      }
       this.handleRuntimeFinal();
     }
   }
@@ -539,6 +562,7 @@ export class VoiceAdapter {
       this.legacyStarted = true;
       this.ready = true;
       this.reconnectAttempts = 0;
+      this.log('started', this.streamId);
       this.emitState('listening');
       this.pendingConnectResolve?.();
       return;
@@ -547,6 +571,7 @@ export class VoiceAdapter {
       const text = typeof event.text === 'string' ? event.text : '';
       if (!text) return;
       this.lastOfflineText = text;
+      this.log('final', text, true);
       this.emitFinal({ text, final: true, streamId: this.streamId ?? '' });
       return;
     }

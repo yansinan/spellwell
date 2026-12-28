@@ -51,7 +51,8 @@ function defaultStorage() {
  *   windowRef?: { addEventListener?: Function, removeEventListener?: Function }|null,
  *   storageKey?: string,
  *   setTimeoutImpl?: typeof setTimeout,
- *   clearTimeoutImpl?: typeof clearTimeout
+ *   clearTimeoutImpl?: typeof clearTimeout,
+ *   logger?: {info?: Function, warn?: Function, error?: Function}|null
  * }} [options]
  */
 export function createVoiceController({
@@ -67,6 +68,7 @@ export function createVoiceController({
   storageKey = VOICE_STORAGE_KEY,
   setTimeoutImpl = globalThis.setTimeout,
   clearTimeoutImpl = globalThis.clearTimeout,
+  logger = globalThis.console ?? null,
 } = {}) {
   let adapter = null;
   let status = 'off';
@@ -78,11 +80,20 @@ export function createVoiceController({
   let lifecycleAttached = false;
   let lastError = null;
 
+  const log = (...args) => {
+    try {
+      logger?.info?.('[SpellWell voice]', ...args);
+    } catch {
+      // 日志失败不影响语音控制。
+    }
+  };
+
   const makeAdapter = () => {
     if (typeof createAdapter === 'function') {
       return createAdapter({
         onState: (state) => handleAdapterState(state),
         onFinal: (event) => handleFinal(event),
+        onInterim: (text) => handleInterim(text),
         onError: (code, message) => { lastError = { code, message }; },
       });
     }
@@ -91,8 +102,10 @@ export function createVoiceController({
       protocol: useLegacy ? 'legacy' : 'v2',
       language,
       healthUrl: useLegacy ? '/health' : '/v2/health',
+      logger,
       onState: (state) => handleAdapterState(state),
       onFinal: (event) => handleFinal(event),
+      onInterim: (text) => handleInterim(text),
       onError: (code, message) => { lastError = { code, message }; },
     });
   };
@@ -138,6 +151,7 @@ export function createVoiceController({
   const setStatus = (next) => {
     if (status === next) return;
     status = next;
+    log('state', status, { enabled, supported });
     notify();
   };
 
@@ -171,10 +185,16 @@ export function createVoiceController({
     }
   };
 
+  const handleInterim = (text) => {
+    if (disposed) return;
+    log('interim', text);
+  };
+
   const handleFinal = (event) => {
     if (disposed) return;
     const text = typeof event?.text === 'string' ? event.text : '';
     if (text) {
+      log('final', text, { active: adapter?.active, ready: adapter?.ready });
       try {
         onTranscript?.(text, event);
       } catch (error) {
@@ -205,6 +225,7 @@ export function createVoiceController({
     setStatus('connecting');
     try {
       const health = typeof current.health === 'function' ? await current.health() : { ok: true };
+      log('health', health);
       if (disposed || !enabled) {
         if (!enabled) setStatus('off');
         return;

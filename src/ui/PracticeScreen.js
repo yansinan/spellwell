@@ -22,7 +22,13 @@ import { buildCompletionSummary } from './completionSummary.js';
 import { selectPrompt, selectRecallPrompt } from './promptSelector.js';
 import { createSpeechService } from './speech.js';
 import { createVoiceController, voiceStatusLabel } from './VoiceController.js';
-import { applyVoiceToText, flushVoiceOption, resolveVoiceOption } from '../input/voiceTranscript.js';
+import {
+  applyVoiceToText,
+  flushVoiceOption,
+  matchVoiceTargetSequence,
+  normalizeVoiceSpelling,
+  resolveVoiceOption,
+} from '../input/voiceTranscript.js';
 import { addSpeedRecord, bestSpeed, formatElapsed, formatPace } from './speedStats.js';
 import { syncBadgeMarkup } from './SyncStatus.js';
 
@@ -929,23 +935,43 @@ export class PracticeScreen {
       const initialText = spec.typeId === 'T-EDIT' || spec.typeId === 'T-JUDGE-FIX'
         ? String(this.#current.renderModel.fixedText ?? '')
         : '';
-      const result = applyVoiceToText(text, {
-        targetWord: String(this.#current.bundle?.word?.text ?? ''),
+      const targetWord = String(this.#current.bundle?.word?.text ?? '');
+      console.info('[SpellWell voice] apply', {
+        raw: text,
+        type: spec.typeId,
+        targetWord,
         currentInput: input.value,
         initialText,
       });
+      const result = applyVoiceToText(text, {
+        targetWord,
+        currentInput: input.value,
+        initialText,
+      });
+      console.info('[SpellWell voice] text-result', result);
       if (!result.recognized) return;
       input.value = result.text;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       return;
     }
+    if (this.#applyVoiceTargetSequence(text)) return;
     const buttons = this.#voiceOptionButtons();
-    if (buttons.length === 0) return;
+    if (buttons.length === 0) {
+      console.info('[SpellWell voice] ignored (no input or options)', { raw: text, type: spec.typeId });
+      return;
+    }
     const options = buttons.map((button) => ({
       text: String(/** @type {HTMLElement} */ (button).dataset.text ?? button.textContent ?? '').trim(),
       disabled: Boolean(/** @type {HTMLButtonElement} */ (button).disabled),
     }));
+    console.info('[SpellWell voice] option', {
+      raw: text,
+      type: spec.typeId,
+      buffer: this.#voiceBuffer,
+      options: options.map((option) => option.text),
+    });
     const result = resolveVoiceOption(text, { options, buffer: this.#voiceBuffer });
+    console.info('[SpellWell voice] option-result', result);
     this.#voiceBuffer = result.buffer;
     if (this.#voiceOptionTimer) {
       clearTimeout(this.#voiceOptionTimer);
@@ -977,6 +1003,74 @@ export class PracticeScreen {
   #activateVoiceOption(button) {
     if (!button || /** @type {HTMLButtonElement} */ (button).disabled || !this.#root.contains(button)) return;
     this.#activateAnswerButton(/** @type {HTMLElement} */ (button));
+  }
+
+  /**
+   * T-SEQUENCE / T-FILL 的整词或连续字母串：按目标词顺序填充目标块。
+   * 一次 final 可能返回 "P, E, N C I L." 这样的完整拼写，不能当作单个选项匹配。
+   * @param {string} raw
+   * @returns {boolean}
+   */
+  #applyVoiceTargetSequence(raw) {
+    const spec = this.#current?.spec;
+    const word = this.#current?.bundle?.word;
+    if (!spec || !word) return false;
+    if (spec.typeId !== 'T-SEQUENCE' && spec.typeId !== 'T-FILL') return false;
+    const rawSpelling = normalizeVoiceSpelling(raw);
+    if (!rawSpelling) return false;
+    const units = (word.units ?? []).map((unit) => ({
+      ...unit,
+      text: normalizeVoiceSpelling(unit.text),
+    }));
+    const target = units.map((unit) => unit.text).join('');
+    if (!target) return false;
+
+    if (spec.typeId === 'T-FILL' && spec.params?.vowelSplit) {
+      if (rawSpelling !== target) return false;
+      const split = spec.params.vowelSplit;
+      const unitIds = split.letters
+        .map((_, index) => `split-${split.unitIndex}-${index}`)
+        .filter((unitId) => !this.#events.some((event) => event.unitId === unitId));
+      if (unitIds.length === 0) return false;
+      for (const unitId of unitIds) this.#activateTile(unitId);
+      console.info('[SpellWell voice] target-fill-split', { raw, unitIds });
+      return true;
+    }
+
+    let startUnit = 0;
+    if (spec.typeId === 'T-SEQUENCE') {
+      let prefix = 0;
+      for (const event of this.#events) {
+        if (event.kind !== 'tap-unit' && event.kind !== 'drag-unit') continue;
+        const selectedText = normalizeVoiceSpelling(this.#unitText(event.unitId ?? ''));
+        if (prefix >= units.length || selectedText !== units[prefix].text) return false;
+        prefix += 1;
+      }
+      startUnit = prefix;
+    }
+
+    const { indices: covered } = matchVoiceTargetSequence(raw, units, { startIndex: startUnit });
+    if (covered.length === 0) return false;
+
+    const renderUnitIds = new Set(this.#current.renderModel.units.map((unit) => unit.unitId));
+    let unitIds;
+    if (spec.typeId === 'T-SEQUENCE') {
+      unitIds = covered.map((index) => `${word.id}#${index}`);
+    } else {
+      unitIds = this.#blankIndexes()
+        .filter((index) => covered.includes(index))
+        .map((index) => `${word.id}#${index}`)
+        .filter((unitId) => !this.#events.some((event) => event.unitId === unitId));
+    }
+    unitIds = unitIds.filter((unitId) => renderUnitIds.has(unitId));
+    if (unitIds.length === 0) return false;
+    for (const unitId of unitIds) this.#activateTile(unitId);
+    console.info('[SpellWell voice] target-sequence', {
+      raw,
+      type: spec.typeId,
+      unitIds,
+    });
+    return true;
   }
 
   /**

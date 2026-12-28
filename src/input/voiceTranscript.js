@@ -240,6 +240,36 @@ export function applyVoiceToText(raw, {
 }
 
 /**
+ * 把整词/连续字母串匹配到目标词的单位序列（可选从已选中的前缀之后开始）。
+ * 只有完整覆盖目标单位时才返回索引，避免把 "P, E, N C I L." 当成单个选项。
+ * @param {unknown} raw
+ * @param {Array<string|{text: string}>} units
+ * @param {{ startIndex?: number }} [options]
+ * @returns {{ indices: number[], consumed: number }}
+ */
+export function matchVoiceTargetSequence(raw, units, { startIndex = 0 } = {}) {
+  const rawSpelling = normalizeVoiceSpelling(raw);
+  const texts = (Array.isArray(units) ? units : [])
+    .map((unit) => normalizeVoiceSpelling(typeof unit === 'string' ? unit : unit?.text))
+    .filter(Boolean);
+  const start = Math.max(0, Math.min(texts.length, Number.isInteger(startIndex) ? startIndex : 0));
+  if (!rawSpelling || start >= texts.length) return { indices: [], consumed: 0 };
+  const remaining = texts.slice(start).join('');
+  if (!remaining.startsWith(rawSpelling)) return { indices: [], consumed: 0 };
+  let consumed = 0;
+  const indices = [];
+  for (let index = start; index < texts.length; index += 1) {
+    const length = texts[index].length;
+    if (consumed + length > rawSpelling.length) break;
+    if (rawSpelling.slice(consumed, consumed + length) !== texts[index]) break;
+    indices.push(index);
+    consumed += length;
+  }
+  if (consumed !== rawSpelling.length) return { indices: [], consumed: 0 };
+  return { indices, consumed };
+}
+
+/**
  * @typedef {{ id?: string|number, text: string, disabled?: boolean }} VoiceOptionInput
  * @typedef {{ index: number, id: string|number, text: string, disabled: boolean }} VoiceOptionEntry
  * @typedef {{
