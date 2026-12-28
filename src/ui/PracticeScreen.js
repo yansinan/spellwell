@@ -21,6 +21,8 @@ import { buildReport, summarizeSession } from './analytics.js';
 import { buildCompletionSummary } from './completionSummary.js';
 import { selectPrompt, selectRecallPrompt } from './promptSelector.js';
 import { createSpeechService } from './speech.js';
+import { createVoiceController, voiceStatusLabel } from './VoiceController.js';
+import { applyVoiceToText, flushVoiceOption, resolveVoiceOption } from '../input/voiceTranscript.js';
 import { addSpeedRecord, bestSpeed, formatElapsed, formatPace } from './speedStats.js';
 import { syncBadgeMarkup } from './SyncStatus.js';
 
@@ -92,7 +94,14 @@ export class PracticeScreen {
   #variant = 'practice';
   #onRetestWrong;
   #sound = createSoundPlayer();
-  #speech = createSpeechService();
+  #voice = createVoiceController({
+    sound: this.#sound,
+    onTranscript: (text) => this.#applyVoiceTranscript(text),
+    onStateChange: () => this.#updateVoiceButton(),
+  });
+  #speech = createSpeechService({ onChange: (speaking) => this.#voice.handleSpeechSpeaking(speaking) });
+  #voiceBuffer = '';
+  #voiceOptionTimer = null;
 
   /**
    * @param {{
@@ -203,6 +212,18 @@ export class PracticeScreen {
     rootEl.__swPracticeOwner = this;
     this.#renderCurrent();
     this.#startClock();
+    if (!this.#session.isComplete) this.#voice.init();
+  }
+
+  /** 释放本屏幕持有的语音/朗读资源；由导航或替换屏幕时调用。 */
+  destroy() {
+    this.#clearTimers();
+    this.#clearDrag();
+    if (this.#voiceOptionTimer) clearTimeout(this.#voiceOptionTimer);
+    this.#voiceOptionTimer = null;
+    this.#speech.stop();
+    this.#voice.destroy();
+    this.#stopClock();
   }
 
   #clearTimers() {
@@ -215,6 +236,12 @@ export class PracticeScreen {
   #clearAutoTimer() {
     if (this.#autoTimer) clearTimeout(this.#autoTimer);
     this.#autoTimer = null;
+  }
+
+  #resetVoiceQuestionState() {
+    this.#voiceBuffer = '';
+    if (this.#voiceOptionTimer) clearTimeout(this.#voiceOptionTimer);
+    this.#voiceOptionTimer = null;
   }
 
   #startClock() {
@@ -282,6 +309,7 @@ export class PracticeScreen {
     this.#press = null;
     this.#pendingFocusKey = null;
     this.#speech.stop();
+    this.#resetVoiceQuestionState();
     if (this.#session.isComplete) {
       this.#renderDone();
       return;
@@ -369,6 +397,7 @@ export class PracticeScreen {
         <div class="sw-practice__actions">
           ${this.#onChangePractice && this.#variant !== 'exam' ? '<button type="button" class="sw-sound" data-action="units" aria-label="Change units">Units</button>' : ''}
           ${showStats && this.#variant !== 'exam' ? '<button type="button" class="sw-sound" data-action="progress" aria-label="Progress report">Stats</button>' : ''}
+          ${this.#voiceButtonHtml()}
           <button type="button" class="sw-sound" data-action="sound" aria-pressed="${muted}" aria-label="Sound effects">${muted ? 'Muted' : 'Sound'}</button>
         </div>
       </header>
@@ -826,14 +855,128 @@ export class PracticeScreen {
 
   #bindSoundToggle() {
     const button = this.#root.querySelector('[data-action="sound"]');
+    if (button) {
+      button.addEventListener('click', () => {
+        this.#sound.unlock();
+        const muted = this.#sound.toggleMuted();
+        button.textContent = muted ? 'Muted' : 'Sound';
+        button.setAttribute('aria-pressed', String(muted));
+        if (!muted) this.#sound.tap();
+      });
+    }
+    this.#bindVoiceToggle();
+  }
+
+  #voiceButtonHtml() {
+    const status = this.#voice.status;
+    const label = voiceStatusLabel(status);
+    const disabled = this.#voice.supported ? '' : ' disabled aria-disabled="true"';
+    return `<button type="button" class="sw-sound sw-voice" data-action="voice" data-voice-state="${escapeHtml(status)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}"${disabled}>${escapeHtml(label)}</button>`;
+  }
+
+  #bindVoiceToggle() {
+    const button = this.#root.querySelector('[data-action="voice"]');
     if (!button) return;
-    button.addEventListener('click', () => {
-      this.#sound.unlock();
-      const muted = this.#sound.toggleMuted();
-      button.textContent = muted ? 'Muted' : 'Sound';
-      button.setAttribute('aria-pressed', String(muted));
-      if (!muted) this.#sound.tap();
-    });
+    if (button.dataset.voiceBound !== '1') {
+      button.dataset.voiceBound = '1';
+      button.addEventListener('click', () => {
+        void this.#voice.toggle();
+      });
+    }
+    this.#updateVoiceButton();
+  }
+
+  #updateVoiceButton() {
+    const button = this.#root.querySelector('[data-action="voice"]');
+    if (!button) return;
+    const status = this.#voice.status;
+    const label = voiceStatusLabel(status);
+    button.textContent = label;
+    button.dataset.voiceState = status;
+    button.setAttribute('aria-pressed', String(Boolean(this.#voice.enabled)));
+    button.setAttribute('aria-label', `Voice input: ${label}`);
+    if (this.#voice.supported) {
+      button.disabled = false;
+      button.removeAttribute('aria-disabled');
+    } else {
+      button.disabled = true;
+      button.setAttribute('aria-disabled', 'true');
+    }
+  }
+
+  #voiceTextInput() {
+    return /** @type {HTMLInputElement|null} */ (
+      this.#root.querySelector('[data-role="type-input"], [data-role="cloze-input"], [data-role="edit-input"], [data-role="judge-input"]')
+    );
+  }
+
+  #voiceOptionButtons() {
+    const typeId = this.#current?.spec.typeId;
+    let selector = '';
+    if (typeId === 'T-SEQUENCE' || typeId === 'T-FILL') selector = '[data-unit-id]';
+    else if (typeId === 'T-REORDER') selector = '[data-reorder-index]';
+    else if (typeId === 'T-MATCH') selector = '[data-match-id]';
+    else if (typeId === 'T-JUDGE-FIX') selector = '[data-judge]';
+    if (!selector) return [];
+    return [...this.#root.querySelectorAll(selector)];
+  }
+
+  #applyVoiceTranscript(text) {
+    const spec = this.#current?.spec;
+    if (!spec || this.#locked) return;
+    const input = this.#voiceTextInput();
+    if (input) {
+      const initialText = spec.typeId === 'T-EDIT' || spec.typeId === 'T-JUDGE-FIX'
+        ? String(this.#current.renderModel.fixedText ?? '')
+        : '';
+      const result = applyVoiceToText(text, {
+        targetWord: String(this.#current.bundle?.word?.text ?? ''),
+        currentInput: input.value,
+        initialText,
+      });
+      if (!result.recognized) return;
+      input.value = result.text;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    const buttons = this.#voiceOptionButtons();
+    if (buttons.length === 0) return;
+    const options = buttons.map((button) => ({
+      text: String(/** @type {HTMLElement} */ (button).dataset.text ?? button.textContent ?? '').trim(),
+      disabled: Boolean(/** @type {HTMLButtonElement} */ (button).disabled),
+    }));
+    const result = resolveVoiceOption(text, { options, buffer: this.#voiceBuffer });
+    this.#voiceBuffer = result.buffer;
+    if (this.#voiceOptionTimer) {
+      clearTimeout(this.#voiceOptionTimer);
+      this.#voiceOptionTimer = null;
+    }
+    if (result.selectedIndex !== null) {
+      this.#activateVoiceOption(buttons[result.selectedIndex]);
+      this.#voiceBuffer = '';
+      return;
+    }
+    if (!result.pending) return;
+    this.#voiceOptionTimer = setTimeout(() => {
+      this.#voiceOptionTimer = null;
+      if (!this.#current || this.#current.spec !== spec) return;
+      const currentButtons = this.#voiceOptionButtons();
+      const currentOptions = currentButtons.map((button) => ({
+        text: String(/** @type {HTMLElement} */ (button).dataset.text ?? button.textContent ?? '').trim(),
+        disabled: Boolean(/** @type {HTMLButtonElement} */ (button).disabled),
+      }));
+      const flushed = flushVoiceOption(this.#voiceBuffer, currentOptions);
+      this.#voiceBuffer = flushed.buffer;
+      if (flushed.selectedIndex !== null) {
+        this.#activateVoiceOption(currentButtons[flushed.selectedIndex]);
+        this.#voiceBuffer = '';
+      }
+    }, 1200);
+  }
+
+  #activateVoiceOption(button) {
+    if (!button || /** @type {HTMLButtonElement} */ (button).disabled || !this.#root.contains(button)) return;
+    this.#activateAnswerButton(/** @type {HTMLElement} */ (button));
   }
 
   /**
@@ -1267,6 +1410,7 @@ export class PracticeScreen {
   }
 
   #afterSelectionChange() {
+    this.#resetVoiceQuestionState();
     const focusKey = this.#pendingFocusKey
       ?? /** @type {HTMLElement|null} */ (document.activeElement)?.dataset?.focusKey
       ?? null;
@@ -1544,6 +1688,7 @@ export class PracticeScreen {
   async #openProgress() {
     this.#clearTimers();
     this.#clearDrag();
+    this.#voice.suspend();
     this.#root.innerHTML = `
       <div class="sw-practice sw-practice--progress">
         ${this.#headerTemplate('Progress', { showStats: false })}
@@ -1614,13 +1759,17 @@ export class PracticeScreen {
     this.#bindSoundToggle();
     this.#bindProgressButton();
     const back = this.#root.querySelector('[data-action="back"]');
-    back?.addEventListener('click', () => this.#renderCurrent({ animate: false }));
+    back?.addEventListener('click', () => {
+      this.#renderCurrent({ animate: false });
+      this.#voice.resume();
+    });
     back?.focus?.({ preventScroll: true });
   }
 
   #renderDone() {
     this.#clearDrag();
     this.#speech.stop();
+    this.#voice.suspend();
     this.#stopClock();
     const elapsedMs = Math.max(0, Date.now() - (this.#startedAt ?? Date.now()));
     const questions = Math.max(1, this.#session.size);
@@ -1731,6 +1880,7 @@ export class PracticeScreen {
       this.#speedRecorded = false;
       this.#renderCurrent();
       this.#startClock();
+      this.#voice.resume();
     });
     this.#root.querySelector('[data-action="new-practice"]')?.addEventListener('click', () => {
       this.#stopClock();

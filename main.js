@@ -25,6 +25,7 @@ if (!root) throw new Error('Missing #app root element');
 const params = new URLSearchParams(window.location.search);
 let showSetup = null;
 let currentView = 'setup';
+let activePracticeScreen = null;
 
 // 儿童学习端：挡住捏合/双击/触控板缩放与整页拖动（ADR-0058）。
 // 家长需要放大页面时用 `?zoom=1`，恢复浏览器默认行为。
@@ -41,6 +42,10 @@ async function boot() {
 
   document.documentElement.lang = 'en';
   const workspace = await createPracticeWorkspace();
+  const disposePracticeScreen = () => {
+    activePracticeScreen?.destroy?.();
+    activePracticeScreen = null;
+  };
 
   // 右上角同步图标：点击弹出完整同步小面板（配对/状态/配对码/解除绑定，ADR-0059）。
   // 同步图标会在各屏重绘，用 document 级委托，只装一次。
@@ -53,6 +58,7 @@ async function boot() {
   });
 
   const mountPractice = ({ session, scheduler, loadReport, speedHistory, recordSpeed }) => {
+    disposePracticeScreen();
     if (params.get('debug') === '1') {
       window.__SPELLWELL_DEBUG__ = {
         session,
@@ -66,7 +72,7 @@ async function boot() {
       };
     }
     currentView = 'practice';
-    new PracticeScreen({
+    activePracticeScreen = new PracticeScreen({
       root,
       session,
       sync: workspace.sync,
@@ -81,10 +87,12 @@ async function boot() {
       buildRepairSpec: (input) => scheduler.buildRepairSpec(input),
       onNewPractice: showSetup,
       onChangePractice: showSetup,
-    }).mount();
+    });
+    activePracticeScreen.mount();
   };
 
   showSetup = async () => {
+    disposePracticeScreen();
     currentView = 'setup';
     await workspace.refresh();
     const cadence = await workspace.examStatus();
@@ -102,6 +110,7 @@ async function boot() {
   };
 
   const mountExam = async ({ scope, units = null, wordIds = null, termUnits = null }) => {
+    disposePracticeScreen();
     currentView = 'exam';
     // 开考即视为履行了这次考试：跳过计数归零。
     await workspace.resetExamCadence();
@@ -118,7 +127,7 @@ async function boot() {
       await showExamSetup(String(error?.message ?? error));
       return;
     }
-    new PracticeScreen({
+    activePracticeScreen = new PracticeScreen({
       root,
       session: started.session,
       sync: workspace.sync,
@@ -137,10 +146,12 @@ async function boot() {
       onSpeedRecord: null,
       buildRepairSpec: null,
       onChangePractice: null,
-    }).mount();
+    });
+    activePracticeScreen.mount();
   };
 
   const showExamGate = async (cadence) => {
+    disposePracticeScreen();
     currentView = 'exam-due';
     new ExamDueScreen({
       root,
@@ -155,6 +166,7 @@ async function boot() {
   };
 
   const showExamSetup = async (message = '', { autoStart = false } = {}) => {
+    disposePracticeScreen();
     currentView = 'exam-setup';
     await workspace.refresh();
     new ExamSetupScreen({

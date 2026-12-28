@@ -35,7 +35,7 @@ const packageJson = JSON.parse(await read('package.json'));
 const decisionFiles = await readdir(path.join(root, 'docs', 'decisions'));
 
 test('DESIGN 是唯一需求源：有版本、有定稿标记、覆盖全部枚举', () => {
-  assertMatch(design, /版本\*\*：v1\.2/);
+  assertMatch(design, /版本\*\*：v1\.3/);
   assertMatch(design, /唯一需求源/);
   assertMatch(design, /定稿/);
   for (const typeId of QUESTION_TYPE_IDS) assert(design.includes(typeId), `DESIGN missing ${typeId}`);
@@ -57,14 +57,16 @@ test('TRACEABILITY 覆盖 9 题型、9 错误类型与 7 存储方法', () => {
   assertMatch(traceability, /--phase=p0/);
 });
 
-test('ROADMAP 覆盖 P0—P14，P13 已完成、P14 为下一步（P12 顺延）', () => {
-  for (let index = 0; index <= 14; index += 1) {
+test('ROADMAP 覆盖 P0—P15，P14 语音输入已完成、P15 为下一步（P12 顺延）', () => {
+  for (let index = 0; index <= 15; index += 1) {
     assert(roadmap.includes(`P${index}`), `ROADMAP missing P${index}`);
   }
   assertMatch(roadmap, /P0\*\*.*✅ 完成/s);
   assertMatch(roadmap, /P1\*\*.*✅ 完成/s);
   assertMatch(roadmap, /P12\*\*[^\n]*⏸ 顺延/);
-  assertMatch(roadmap, /P14\*\*[^\n]*⏳ 下一步/);
+  assertMatch(roadmap, /P14\*\*[^\n]*✅ 完成/);
+  assertMatch(roadmap, /P14\*\*[^\n]*语音输入/);
+  assertMatch(roadmap, /P15\*\*[^\n]*运行中自适应队列[^\n]*⏳ 下一步/);
   assertMatch(roadmap, /node tests\/runTests\.js --phase=p0/);
 });
 
@@ -72,10 +74,11 @@ test('AGENTS 是执行入口：必读顺序、门禁命令、完成定义都在'
   assertMatch(agents, /docs\/DESIGN\.md/);
   assertMatch(agents, /docs\/TRACEABILITY\.md/);
   assertMatch(agents, /docs\/ROADMAP\.md/);
-  assertMatch(agents, /node tests\/runTests\.js --phase=p13/);
+  assertMatch(agents, /node tests\/runTests\.js --phase=p14/);
   assertMatch(agents, /完成定义/);
   assertMatch(agents, /不新增依赖/);
-  assertMatch(agents, /P14 未 PASS 不进入 P12/);
+  assertMatch(agents, /P14（语音输入）已 PASS[^\n]*P15/);
+  assertMatch(agents, /P15 未 PASS 不进入 P12/);
 });
 
 test('ADR：偏离设计的裁决已入库，并被追溯矩阵引用', async () => {
@@ -175,7 +178,7 @@ test('零依赖与阶段版本：package.json 无 dependencies，版本与 CHANG
 
 test('README 与 CHANGELOG 交代当前阶段与运行方式', () => {
   assertMatch(readme, /P0/);
-  assertMatch(readme, /node tests\/runTests\.js --phase=p13/);
+  assertMatch(readme, /node tests\/runTests\.js --phase=p14/);
   assertMatch(readme, /docs\/DESIGN\.md/);
   assertMatch(changelog, /P0/);
   assertMatch(changelog, /2026-11-11/);

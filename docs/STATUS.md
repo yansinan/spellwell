@@ -1,25 +1,28 @@
 # SpellWell 当前工程状态
 
-> 更新时间：2026-12-24 · contentVersion 13 · P13 考试模块完成（已上线）· P14 下一步
+> 更新时间：2026-12-28 · contentVersion 13 · P14 语音输入已完成代码与生产链路；生产反馈正在二次复测（`https://spellwell.z-core.cn`）· 下一步 P15
 
 ## 1. 阶段
 
 | 阶段 | 状态 |
 |---|---|
 | P0—P11 | ✅ 完成 |
-| P12 平移/Node adapter | ⏸ 顺延到 P14 之后 |
+| P12 平移/Node adapter | ⏸ 顺延到 P15 之后 |
 | P13 考试模块（错题/单元/学期） | ✅ 完成（已上线） |
-| P14 运行中自适应队列（方案 B） | ⏳ 下一步 |
+| P14 语音输入（当前 FunASR `/asr?language=en`，`/v2/asr` 可选） | ✅ 完成代码与生产链路（p14 gate 418 passed；`https://spellwell.z-core.cn` 经真实通配 DNS 生产验收通过；wx 冻结在 `r14-11`，未暴露 ASR；2026-12-28 晚补移动端 AudioContext/TTS 看门狗修复，待用户真机复测） |
+| P15 运行中自适应队列（方案 B） | ⏳ 下一步 |
 
 门禁：
 
 ```bash
-node tests/runTests.js --phase=p13
+node tests/runTests.js --phase=p14
 # P13 392（累计）
 ```
 
 编号调整（2026-12-02）：考试模块插入为 P13，原 P13「自适应队列」顺延为 P14，
-见 ADR-0052 与 ADR-0047。顺序例外（P14 先于 P12）仍有效。
+见 ADR-0052 与 ADR-0047。
+编号调整（2026-12-28）：语音输入插入为 P14，原 P14「自适应队列」顺延为 P15；
+详见 ADR-0061、`docs/VOICE_INPUT_PLAN.md` 与 ROADMAP 文首。P12 顺延到 P15 之后。
 
 ## 2. 教材与内容
 
@@ -176,5 +179,5 @@ node tools/release.mjs deploy --release r14-13
 15. **后台访问控制缺失**：`/admin` 能改内容与学习状态，且服务绑定 `0.0.0.0`；
 16. 语音用原生 `speechSynthesis`，不同设备音色不同；同形异音词可能读错；
 17. 152 个 grapheme 没有预生成音频，孤立组合发音依赖系统语音引擎；
-18. 本轮题目在开始时预计算，答差不会中途停新词（属 P14）；
+18. 本轮题目在开始时预计算，答差不会中途停新词（属 P15）；
 19. 考试场次不写学习状态（ADR-0052），考试结果与日常练习进度分开记录。

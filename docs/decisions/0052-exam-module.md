@@ -1,7 +1,8 @@
 # ADR-0052：考试模块（P13，先于自适应队列）
 
 - **状态**：Accepted（2026-12-02，已实现）
-- **执行顺序**：P13 = 考试，原 P13「运行中自适应队列」顺延为 **P14**（ADR-0047 内容不变）
+- **执行顺序**：P13 = 考试，原 P13「运行中自适应队列」顺延为 P14（ADR-0047 内容不变）；
+  后因 P14 语音输入插入，自适应队列再顺延为 **P15**（见 ADR-0061）
 - **影响条款**：DESIGN §2.1、AGENTS §4 第 2/3/5/7 条
 - **相关**：`ExamPlanBuilder`、`Scheduler.buildExamQueue`、`Scheduler.recordAttempt`、`PracticeScreen`（variant）、`HistoryAnalytics`
 

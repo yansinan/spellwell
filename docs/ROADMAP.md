@@ -1,20 +1,24 @@
 # 开发路线图 · ROADMAP
 
-**当前阶段**：P13 ✅（考试模块，2026-12-02）
-**下一阶段**：P14（运行中自适应队列，方案 B）
+**当前阶段**：P14 ✅（语音输入，2026-12-28）
+**下一阶段**：P15（运行中自适应队列，方案 B；P14 已完成）
 **纪律**：严格按序；`--phase=pN` 全绿才可把该阶段标为完成。P11 不通过不进入 P12。
 
-> **顺序例外（2026-11-19，所有者批准）**：P14「运行中自适应队列」提前到 P12 之前，
+> **顺序例外（2026-11-19，所有者批准）**：运行中自适应队列提前到 P12 之前，
 > P12（Node 平移准备）顺延。原因：家长反馈「答得差还在推新词」，属于主路径体验问题；
-> Node 平移只影响服务端运行，优先级可后置。例外仅涉及这两项的先后，不改变各自门禁。
+> Node 平移只影响服务端运行，优先级可后置。
+>
+> **顺序调整（2026-12-28，所有者批准）**：语音输入插入为 **P14**，先于运行中自适应队列；
+> 原 P14「运行中自适应队列」顺延为 **P15**（ADR-0047 内容不变，阶段号更新），P12 仍在 P15 之后。
+> 详见 ADR-0061 与 [`VOICE_INPUT_PLAN.md`](VOICE_INPUT_PLAN.md)。
 
 ---
 
 ## 1. 门禁命令
 
 ```bash
-# 当前阶段（P11，累计 p0..p11）
-node tests/runTests.js --phase=p11
+# 当前阶段（P14，累计 p0..p14）
+node tests/runTests.js --phase=p14
 
 # 后续阶段（累计运行 p0..pN）
 node tests/runTests.js --phase=p10
@@ -47,9 +51,10 @@ node tools/serve.mjs
 | **P9** | 内容驱动题目生成与练习设计（新增） | `--phase=p9` PASS + 单元/模式/20题 | ✅ 完成 |
 | **P10** | 输入适配与体验（PC/移动） | `--phase=p10` PASS + 同 spec+seed 双端一致 | ✅ 完成 |
 | **P11** | 挑战旁路与变换预留 | `--phase=p11` PASS + 挑战不写主状态 | ✅ 完成 |
-| **P12** | 平移准备（Node adapter） | `--phase=p12` PASS + 换 adapter 仓库零改动 | ⏸ 顺延到 P14 之后 |
+| **P12** | 平移准备（Node adapter） | `--phase=p12` PASS + 换 adapter 仓库零改动 | ⏸ 顺延到 P15 之后 |
 | **P13** | 考试模块（错题/单元/学期） | `--phase=p13` PASS + 不写学习状态 + 单场 ≤ 50 词 | ✅ 完成 |
-| **P14** | 运行中自适应队列（方案 B：答错即停新词，换复习题） | `--phase=p14` PASS + 触发后无新词且题量不变 | ⏳ 下一步 |
+| **P14** | 语音输入（FunASR 字母/整词/选项；同源链路；提示音；开关） | `--phase=p14` PASS + 真实 FunASR 链路验收 | ✅ 完成（2026-12-28） |
+| **P15** | 运行中自适应队列（方案 B：答错即停新词，换复习题） | `--phase=p15` PASS + 触发后无新词且题量不变 | ⏳ 下一步 |
 
 ---
 
@@ -487,7 +492,44 @@ node tests/runTests.js --phase=p11
 
 ---
 
-## 15. 后续阶段要点（防止提前实现）
+## 15. P14 任务书：语音输入（已完成）
+
+**目标**：使用 FunASR 字母模式（当前旧 `/asr?language=en`，`/v2/asr` 可选），让孩子用语音念字母/符号完成拼写与选项题；
+开关位于 Sound 旁，默认关闭、状态缓存、跨题保持；开始/识别结束有提示音。
+
+**先决**：先完成 V0 真实字母识别验证（样本、原始文本、解析结果、参数对比），
+不通过不进入 UI 集成。方案与已确认决定见 [`VOICE_INPUT_PLAN.md`](VOICE_INPUT_PLAN.md)
+与 ADR-0061。
+
+### 交付物
+
+- [x] `src/input/voiceTranscript.js`：白名单规范化、字母名/符号、目标词/选项匹配、候选缓冲与去重。
+- [x] `src/input/VoiceAdapter.js`：16k PCM16 采集与重采样、WebSocket 2pass/legacy、连接/重试/收尾。
+- [x] `src/ui/VoiceController.js`：开关状态、缓存、提示音、朗读互斥、页面生命周期清理。
+- [x] `PracticeScreen`：麦克风按钮；文本题型接入（T-TYPE/T-CLOZE/T-EDIT/T-JUDGE-FIX 输入）；
+      选择/字母块题型接入（T-SEQUENCE/T-FILL/T-MATCH/T-REORDER、T-JUDGE-FIX 选项）。
+- [x] `tools/serve.mjs` 同源 `/asr`、`/v2/asr`、`/health`、`/v2/health` 代理；serverhome wildcard HTTPS + `spellwell` A 记录；FunASR 网关已重启。
+- [x] FunASR 仓库可选字母清洗模式 `?profile=letters` 与旧 `/asr?language=en` 可选语言参数（默认不变）；旧 `/asr` 迁移官方 C++ Runtime 待 P15 后安排。
+- [x] `tests/p14/`：解析器、状态机、各题型与真实链路验收。
+- [x] 回填 TRACEABILITY（R-VOICE-*）、CHANGELOG、DESIGN/FILE_SPEC 与文档。
+
+### 验收
+
+- [x] `node tests/runTests.js --phase=p14` PASS（416 passed），低阶段无回退。
+- [x] 默认关闭；缓存后跨题/刷新恢复；关闭/隐藏/离开释放麦克风；断线重试与错误状态可见。
+- [x] 连续念出正确字母、整词、符号可判对；选项按字母匹配；不产生额外字符。
+- [x] 提示音只跟随语音开关，不跟随静音开关。
+- [x] 真实 FunASR 链路（`https://spellwell.z-core.cn` 经真实通配 DNS → 同源 `/asr?language=en` → `funasr.z-core.cn`）、生产后端 WS/health 与旧 `/asr` 默认回归通过；`wx.z-core.cn` 不暴露 ASR。
+- [x] 生产 HTTPS 入口：通配 A 保持 `100.66.66.203`（tailnet）；关闭节点级 Tailscale Serve 443，nginx 绑定 `100.66.66.203:443`；真实设备假麦克风验收通过。
+
+### 明确不做
+
+- 不做语音 `clear`/`backspace` 等指令、不做浏览器 SpeechRecognition 回退、不新增题型、
+  不改题型 judge、不写学习状态、不提前做 P15 自适应队列或 P12 Node adapter。
+
+---
+
+## 16. 后续阶段要点（防止提前实现）
 
 | 阶段 | 关键新增 | 不得提前做的事 |
 |---|---|---|
@@ -503,13 +545,15 @@ node tests/runTests.js --phase=p11
 | P11 | 挑战旁路、morphMode | 挑战不得写主状态 |
 | P12 | Node adapter、调度层 Node 运行 | 不得改仓库层接口 |
 | P13 | 考试模块（错题/单元/学期） | 不写学习状态、单场 ≤ 50 词；细节见 ADR-0052 |
-| P14 | 运行中自适应队列（答错即停新词、丢弃后补复习题） | 不得破坏预计算之外的既有流程；细节见 ADR-0047 |
+| P14 | 语音输入（FunASR 字母/整词/选项、同源链路、提示音、开关缓存） | 不得提前做 P15 自适应队列、P12 Node adapter；细节见 ADR-0061 |
+| P15 | 运行中自适应队列（答错即停新词、丢弃后补复习题） | 不得破坏预计算之外的既有流程；细节见 ADR-0047 |
 
-**P14 下一步：运行中自适应队列（方案 B）**。（原编号 P13，因考试模块插入而顺延；方案本身不变。）产品要求在「本轮答得差」时立刻停止推新词。
-P14 先于 P12 执行（顺序例外见文首）；当前题目在开始时预计算，正确率只影响下一轮新词预算；
+**P15 后续：运行中自适应队列（方案 B）**。（原编号 P13，因考试模块插入为 P13 顺延为 P14，
+再因语音输入插入为 P14 顺延为 P15；方案本身不变。）产品要求在「本轮答得差」时立刻停止推新词。
+本阶段先于 P12 执行（顺序例外见文首）；当前题目在开始时预计算，正确率只影响下一轮新词预算；
 改成运行中改队列需要 `PracticeSession` 支持删除/替换后续 spec，并保证进度、强化题插入位置、
 速度记录口径一致。方案与验收标准见 [`ADR-0047`](decisions/0047-adaptive-queue.md) 与 R-SCHED-09。
-P12（Node 平移准备）顺延到 P14 之后，本阶段不实现。
+P12（Node 平移准备）顺延到 P15 之后，本阶段不实现。
 
 **P3/P4 预留：选择粒度**。当前 T-SEQUENCE 只按人工标注的 grapheme 整块选择。
 后续通过 `spec.params.unitGranularity`（`grapheme | letter | mixed`）和 `splitUnitIds`
@@ -524,7 +568,7 @@ P1 不实现字母级/混合粒度。
 
 ---
 
-## 15. 阶段完成检查
+## 17. 阶段完成检查
 
 - [ ] 本阶段门禁 PASS，且低阶段测试未回退。
 - [ ] `TRACEABILITY.md` 中本阶段条目从 ⏳/🧪 改为 ✅。

@@ -21,6 +21,8 @@
  * @property {() => void} correct
  * @property {() => void} wrong
  * @property {() => void} complete
+ * @property {() => void} listenStart
+ * @property {() => void} listenEnd
  */
 
 /**
@@ -73,9 +75,10 @@ export function createSoundPlayer(options = {}) {
    *   volume?: number,
    *   slideTo?: number
    * }} [envelope]
+   * @param {boolean} [force] 语音提示音不受静音开关影响
    */
-  function tone(frequency, envelope = {}) {
-    if (muted) return;
+  function tone(frequency, envelope = {}, force = false) {
+    if (muted && !force) return;
     const ctx = ensureContext();
     if (!ctx || !master) return;
 
@@ -122,6 +125,14 @@ export function createSoundPlayer(options = {}) {
     toggleMuted() {
       muted = !muted;
       return muted;
+    },
+    /** 语音开始聆听：上行短音；只跟随语音开关，不跟随静音。 */
+    listenStart() {
+      tone(440, { duration: 0.09, type: 'sine', volume: 0.045, slideTo: 660 }, true);
+    },
+    /** 一次语音识别结束：下行短音；只跟随语音开关，不跟随静音。 */
+    listenEnd() {
+      tone(660, { duration: 0.1, type: 'sine', volume: 0.04, slideTo: 440 }, true);
     },
     /** 选中一个块：短、圆、很轻。 */
     tap() {

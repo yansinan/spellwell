@@ -4,8 +4,10 @@
 不做听力、不做选择题（判断+改错除外）、不做图片配对、不做积分/排行榜。
 
 - **定位**：纯前端 ES Modules，无构建、无框架、无运行时依赖；后期可平移 Node 后端。
-- **当前阶段**：**P13 已完成 ✅**（考试模块）；下一步 **P14 运行中自适应队列**，P12 Node 平移准备顺延。
-- **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.2）。
+- **当前阶段**：**P14 已完成 ✅**（语音输入，FunASR `/asr?language=en`，`/v2/asr` 可选；
+  `https://spellwell.z-core.cn` 真实通配 DNS 生产验收通过）；下一步 **P15 运行中自适应队列**，
+  P12 Node 平移准备顺延。
+- **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.3）。
 
 ---
 
@@ -14,8 +16,8 @@
 需要 Node 18+（仅用于测试与本地静态服务器，应用本身跑在浏览器）。
 
 ```bash
-# 阶段门禁（累计 P0..P13）
-node tests/runTests.js --phase=p13
+# 阶段门禁（累计 P0..P14）
+node tests/runTests.js --phase=p14
 
 # 本地预览：ESM 不能走 file://，必须用 HTTP
 node tools/serve.mjs
@@ -234,12 +236,14 @@ tools/serve.mjs   零依赖静态服务器
 
 ## 下一步
 
-**P14：运行中自适应队列（方案 B）**——本轮答错达标后立刻停止推新词，并把剩余新词换成复习题，题量不变。
+**P14：语音输入**——当前用 FunASR 旧 `/asr?language=en`（SenseVoice 英文提示）作为字母模式，
+`/v2/asr` 2pass 与 `?profile=letters` 保留可选；经同源代理把「念字母/整词/选项」接入
+文本题型与选择/字母块题型；开关在 Sound 旁、默认关闭、缓存启用意图并跨题保持，
+开始/识别结束有提示音（只跟随语音开关）。先做 V0 真实字母识别验证。
 
-- 触发：本轮已答 ≥ 5 题，且（累计答错 ≥ 2 次 或 正确率 < 70%），每轮最多触发一次；
-- 实现：`Scheduler.buildReplacementSpecs` + `PracticeSession.removeUpcoming/replaceUpcoming` + `PracticeScreen` 触发与构成刷新；
-- 不改题型层与仓库层接口。
+方案、阶段任务书与验收标准见 [`VOICE_INPUT_PLAN.md`](docs/VOICE_INPUT_PLAN.md)、
+[`ADR-0061`](docs/decisions/0061-voice-input.md) 与 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
 
-P12（Node adapter / 调度层 Node 运行）顺延到 P14 之后。
-方案与验收标准见 [`ADR-0047`](docs/decisions/0047-adaptive-queue.md) 与 [`TRACEABILITY`](docs/TRACEABILITY.md) 的 R-SCHED-09；
-任务书与启动提示词见 [`docs/ROADMAP.md`](docs/ROADMAP.md) 与 [`AGENTS.md`](AGENTS.md)。
+**P15：运行中自适应队列（方案 B）**——本轮答错达标后立刻停止推新词，并换成复习题；
+见 [`ADR-0047`](docs/decisions/0047-adaptive-queue.md) 与 R-SCHED-09。
+P12（Node adapter / 调度层 Node 运行）顺延到 P15 之后。

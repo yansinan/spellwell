@@ -17,6 +17,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,7 +26,7 @@ const DEFAULT_HOST = 'dr@100.66.66.210';
 const REMOTE_ROOT = '~/workspace/amberHomework';
 const REMOTE_EN = `${REMOTE_ROOT}/en`;
 const PUBLIC_URL = 'https://wx.z-core.cn/en/';
-const GATE_PHASE = 'p13';
+const GATE_PHASE = 'p14';
 
 function parseArgs(argv) {
   const [action, ...rest] = argv;
@@ -57,6 +58,16 @@ function parseArgs(argv) {
 
 function fail(message) {
   throw new Error(message);
+}
+
+/**
+ * wx.z-core.cn 公网生产冻结：P14 语音代码不得经旧发布脚本推到 dewfor。
+ * 只有完成 docs/WX_FUNASR_ACCESS.md 的安全方案并显式解除冻结后才移除本守卫。
+ */
+function assertWxFrozen() {
+  if (existsSync(resolve(root, 'src/ui/VoiceController.js'))) {
+    fail('wx.z-core.cn 生产冻结在 P14 之前的版本：当前工作区含语音代码，禁止部署到公网 wx；请先确定 docs/WX_FUNASR_ACCESS.md 的安全访问方案');
+  }
 }
 
 function capture(command, args, options = {}) {
@@ -268,6 +279,7 @@ async function verifyPublic(release) {
 
 async function runDeploy(options) {
   requireMain(options);
+  assertWxFrozen();
   resolveSshConfig(options);
   const current = readRemoteRelease(options);
   const release = options.release ?? bumpRelease(current);
@@ -301,6 +313,7 @@ async function runDeploy(options) {
 
 async function runRelease(options) {
   requireMain(options);
+  assertWxFrozen();
   if (options.dryRun) {
     console.log(`[dry-run] 目标分支 ${options.branch}，HEAD ${headShort()}`);
     if (worktreeStatus()) {

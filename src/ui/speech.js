@@ -36,18 +36,36 @@ function preferredVoice(storage, voices) {
  * @param {{
  *   synth?: SpeechSynthesis|null,
  *   Utterance?: typeof SpeechSynthesisUtterance|null,
- *   storage?: Storage|null
+ *   storage?: Storage|null,
+ *   onChange?: ((speaking: boolean) => void)|null,
+ *   setTimeoutImpl?: typeof setTimeout,
+ *   clearTimeoutImpl?: typeof clearTimeout
  * }} [options]
  */
 export function createSpeechService({
   synth = globalThis.speechSynthesis ?? null,
   Utterance = globalThis.SpeechSynthesisUtterance ?? null,
   storage = (() => { try { return globalThis.localStorage ?? null; } catch { return null; } })(),
+  onChange = null,
+  setTimeoutImpl = globalThis.setTimeout,
+  clearTimeoutImpl = globalThis.clearTimeout,
 } = {}) {
   const supported = Boolean(synth && Utterance && typeof synth.speak === 'function');
   let voices = [];
   let voice = null;
   let activeUtterance = null;
+  let activeTimer = null;
+  let speaking = false;
+  const clearActiveTimer = () => {
+    if (activeTimer === null) return;
+    clearTimeoutImpl(activeTimer);
+    activeTimer = null;
+  };
+  const setSpeaking = (value) => {
+    if (speaking === value) return;
+    speaking = value;
+    try { onChange?.(value); } catch { /* ignore */ }
+  };
   let voicesReadySettled = false;
   let resolveVoicesReady;
   const voicesReady = new Promise((resolve) => { resolveVoicesReady = resolve; });
@@ -94,28 +112,56 @@ export function createSpeechService({
 
   const speak = (text, rate, selectedVoice = voice, allowFallback = true) => {
     if (!supported || typeof text !== 'string' || text.trim().length === 0) return false;
+    let utterance = null;
     try {
       // 只取消正在播放的内容；部分浏览器在没有 active speech 时 cancel 会吞掉首个 utterance。
       if (synth.speaking || synth.pending) synth.cancel();
       if (synth.paused) synth.resume();
-      const utterance = makeUtterance(text, rate, selectedVoice);
+      utterance = makeUtterance(text, rate, selectedVoice);
       activeUtterance = utterance;
+      clearActiveTimer();
+      const finish = () => {
+        if (activeUtterance !== utterance) return;
+        activeUtterance = null;
+        clearActiveTimer();
+        setSpeaking(false);
+      };
       utterance.addEventListener?.('end', () => {
-        if (activeUtterance === utterance) activeUtterance = null;
+        finish();
       });
       utterance.addEventListener?.('error', (event) => {
-        if (event.error === 'canceled' || event.error === 'interrupted') return;
+        if (event.error === 'canceled' || event.error === 'interrupted') {
+          finish();
+          return;
+        }
         console.warn('[SpellWell] speech failed', event.error ?? event);
         // 在线 voice 失败时自动退回本地 voice / 默认语音。
         if (allowFallback && selectedVoice && !selectedVoice.localService) {
           const fallback = voices.find((item) => item.localService) ?? null;
-          if (fallback) speak(text, rate, fallback, false);
+          if (fallback) {
+            finish();
+            speak(text, rate, fallback, false);
+            return;
+          }
         }
+        finish();
       });
+      setSpeaking(true);
       synth.speak(utterance);
+      // 部分移动端/后台标签不会触发 end/error；看门狗避免语音一直被 TTS 暂停。
+      const estimate = Math.min(20000, Math.max(2000, text.length * 180 + 1200));
+      activeTimer = setTimeoutImpl(() => {
+        if (activeUtterance === utterance) finish();
+      }, estimate);
+      if (activeTimer && typeof activeTimer.unref === 'function') activeTimer.unref();
       return true;
     } catch (error) {
       console.warn('[SpellWell] speech unavailable', error);
+      if (utterance && activeUtterance === utterance) {
+        activeUtterance = null;
+        clearActiveTimer();
+        setSpeaking(false);
+      }
       return false;
     }
   };
@@ -132,6 +178,8 @@ export function createSpeechService({
       if (!supported) return;
       try { synth.cancel(); } catch { /* ignore */ }
       activeUtterance = null;
+      clearActiveTimer();
+      setSpeaking(false);
     },
   };
 }

@@ -1,6 +1,6 @@
 # 文件与工程规范 · FILE_SPEC
 
-**适用版本**：DESIGN v1.2 / 仓库 v0.10.0（P9）
+**适用版本**：DESIGN v1.3 / 仓库 v0.10.0（P9）
 **地位**：本文件是 `docs/DESIGN.md` 的工程实施细则。与 DESIGN 冲突时，以 DESIGN 为准；本文件负责把 DESIGN 翻译成可机械检查的规则。
 
 ---
@@ -66,6 +66,8 @@
 │   ├── input/                  # DOM 事件 → InputEvent；不得判定对错
 │   │   ├── PointerAdapter.js
 │   │   ├── KeyboardAdapter.js
+│   │   ├── voiceTranscript.js   # P14 语音 ASR → 规范拼写字符（纯函数）
+│   │   ├── VoiceAdapter.js      # P14 麦克风/ PCM/ WebSocket（v2/legacy 协议）
 │   │   └── RapidTapChallenge.js # P9；不得写主状态
 │   ├── ui/                     # DOM 渲染与流程编排；不得实现判定算法
 │   │   ├── App.js               # P0 状态页（?dev=1）
@@ -79,6 +81,8 @@
 │   │   ├── sequenceOrder.js     # 已到位块插入式重排
 │   │   ├── analytics.js        # P8 纯统计：session/历史/按日/状态
 │   │   ├── sound.js             # Web Audio 轻音效 + 静音开关
+│   │   ├── VoiceController.js   # P14 语音开关状态、提示音、缓存与生命周期
+│   │   ├── speech.js            # P12 朗读（P14 增加 speaking 通知）
 │   │   ├── ParentScreen.js
 │   │   └── skins/              # 皮肤只换 token，不换行为
 │   ├── content/                # 人工标注内容，只读；格式见 CONTENT_SPEC

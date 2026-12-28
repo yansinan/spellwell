@@ -33,6 +33,13 @@ services:
       # 经 nginx 域名访问：sync.z-core.cn 把 /sync/* 转发到同步服务，所以保留前缀。
       - SYNC_SERVER_URL=https://sync.z-core.cn
       - SYNC_KEEP_PREFIX=1
+      # FunASR 官方 2pass 接口；浏览器只连接本站同源 /v2/asr。
+      # 生产经 funasr.z-core.cn 域名，不在公网 wx.z-core.cn 暴露 ASR。
+      - ASR_WS_URL=ws://funasr.z-core.cn/v2/asr
+      - ASR_HEALTH_URL=http://funasr.z-core.cn/v2/health
+      # 字母模式走旧 /asr 的 SenseVoice 英文语言模式（V0 实测）。
+      - ASR_LEGACY_URL=ws://funasr.z-core.cn/asr?language=en
+      - ASR_LEGACY_HEALTH_URL=http://funasr.z-core.cn/health
     extra_hosts:
       - "helix:host-gateway"
       - "dewfor:host-gateway"

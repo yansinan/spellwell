@@ -1,5 +1,48 @@
 # CHANGELOG
 
+## [0.22.9] — 2026-12-28 · 语音输入方案确认与 P14 阶段插入
+
+- 新增 [`docs/VOICE_INPUT_PLAN.md`](docs/VOICE_INPUT_PLAN.md)：FunASR `/v2/asr` 同源链路、
+  双层字符过滤、字母/整词/选项解析、开关状态与缓存、提示音、TTS 互斥与 V0—V5 分期。
+- 新增 [`docs/VOICE_V0.md`](docs/VOICE_V0.md)：真实 `/v2/asr` 的合成音频初步探测；
+  链路/协议可用，但孤立字母识别不可靠，待真人/儿童样本后再判断 V0。
+- 新增 `src/input/voiceTranscript.js` 与 `tests/p14/voiceTranscript.test.js`：
+  语音文本白名单/Unicode 规范化、字母名与符号词、整词/整段拼写、目标前缀约束、
+  T-EDIT/T-JUDGE-FIX 预填重拼、选项候选缓冲与超时结算；`--phase=p14` 通过。
+- 新增 `src/input/VoiceAdapter.js` 与 `tests/p14/voiceAdapter.test.js`：麦克风/16k PCM16
+  采集、同源 `/v2/asr` 2pass、离线结果去重、暂停/恢复、停止等待 final、退避重连、
+  资源释放与 `/v2/health` 检查。
+- `tools/serve.mjs` 增加零依赖同源 `/v2/asr` WebSocket 代理与 `/v2/health` 转发；
+  本地实测健康检查与真实 FunASR WebSocket 链路通过。`docker-compose.yml` 增加 `ASR_WS_URL`。
+- FunASR 网关（`funASR.docker/app/runtime_proxy.py`）新增可选 `?profile=letters` 白名单模式，
+  默认 `/v2/asr` 与旧 `/asr` 行为不变；网关测试 8 项通过。该服务改动尚待部署重启。
+- V0 追加成人真人样本对比：旧 `/asr` 配 SenseVoice `language=en` 时字母/字母串识别显著
+  优于默认 zh 与 `/v2/asr`；旧 `/asr` 增加可选 `language` 查询参数（默认不变，非法语言 1008），
+  `VoiceAdapter` 同时支持 `legacy`（start/started/final/stop/stopped）与 `v2` 协议；
+  `tools/serve.mjs` 增加 `/asr`、`/health` 同源转发。FunASR 测试 19 项通过，尚未部署。
+- 解析器补充 `single quote`、`apostrophe yes`、`jy`、`in` 等别名。
+- 所有者确认保留字母清洗模式与旧 `/asr?language=en` 可选语言参数；更新 FunASR skill、ADR-0061、VOICE 文档与项目入口文档；热词在旧 `/asr`（SenseVoice）和当前 `/v2/asr` 上实测均无效果，待旧 `/asr` 迁移到官方 C++ Runtime 后再评估。
+- 新增 `src/ui/VoiceController.js` 与 `tests/p14/voiceController.test.js`：开关状态（off/connecting/listening/heard/retrying/error/unavailable）、启用意图缓存、健康检查、开始/结束提示音、朗读暂停/恢复、页面隐藏释放；`sound.js` 增加强制提示音，`speech.js` 增加 onChange。
+- `PracticeScreen` 增加麦克风按钮（Sound 旁）、VoiceController 生命周期、文本输入题型（T-TYPE/T-CLOZE/T-EDIT/T-JUDGE-FIX）与选项/字母块题型语音接入；`main.js` 切屏时 destroy 释放语音；Chrome 无头实测通过：默认关闭→Listening→Heard→停止释放、T-SEQUENCE 语音选中字母块、T-TYPE 依次说 `B`/`OO`/`K` 得到 `b`→`boo`→`book` 并自动提交。
+- 更新 FunASR skill、ADR-0061、VOICE_V0/PLAN、AGENTS、ROADMAP、README、FILE_SPEC、TRACEABILITY：明确字母模式当前使用旧 `/asr?language=en`，`/v2/asr` 与字母清洗保留可选；旧 `/asr` WebSocket 迁移官方 C++ Runtime 待本阶段完成后。
+- DESIGN 升到 v1.3：把语音输入记为额外输入方式（默认关闭，不新增题型/InputEvent），并同步 FILE_SPEC/README/版本守卫测试。
+- 本地真实音频浏览器 E2E 通过：Chrome 假麦克风播放成人 `B` 录音 → 同源 `/asr?language=en` → 本地 FunASR（更新版）→ T-TYPE 得到 `b`；Linux 本地网关/代理验证，生产未部署。
+- 全部题型语音烟测通过（Chrome 无头 + 注入测试题）：T-CLOZE 整词、T-EDIT 预填 `boook`→`b`→`boo`→`book`、T-JUDGE-FIX `WRONG` 后改对、T-MATCH 选项、T-REORDER 槽位选中；T-SEGMENT 按设计不接。
+- **生产部署**：已重启 x1tablet `funASR.docker` 网关；旧 `/asr?language=en` 经 `funasr.z-core.cn` 返回 `B.`，默认 `/asr` 仍为 zh（`B。`），`/v2/health` 正常。已重建 `spellwell` 后端容器，`docker-compose.yml` 的 ASR 上游统一为 `funasr.z-core.cn`；经 `http://spellwell.z-core.cn/health`、`/v2/health` 与 WebSocket `/asr?language=en` 验证通过。**`wx.z-core.cn` 未增加任何 ASR 反代**，共享 ASR 不暴露公网。
+- 生产验收发现：`spellwell.z-core.cn` 只有 HTTP，非安全上下文下浏览器不提供麦克风 API，Voice 按钮为 disabled/unavailable；Chrome 仅加测试专用 `--unsafely-treat-insecure-origin-as-secure` 时真实音频链路（假麦克风 `B` → 后端 `/asr` → FunASR → T-TYPE `b`）通过。真实设备上线前需为 SpellWell 提供 HTTPS/安全上下文。
+- **P14 完成（2026-12-28）**：serverhome 安装 `*.z-core.cn` wildcard HTTPS 证书（Let's Encrypt DNS-01，acme.sh + Aliyun CLI）；`spellwell` 临时 LAN A 记录已删除，**通配 A 保持 `100.66.66.203`（tailnet）**。关闭节点级 `tailscale serve --https=443 off`（Tailscale Services 仍在各自 VIP），nginx 重建并绑定 `100.66.66.203:443`；`https://spellwell.z-core.cn` 经真实通配 DNS 的 Chrome 假麦克风 `B` → T-TYPE `b` 验收通过。p14 gate 416 passed；wx.z-core.cn 未加 ASR 反代。
+- 运维记录：serverhome 首次启用 443 时，旧明文 `listen 443;` 与新增 `listen 443 ssl;` 冲突导致 nginx 重启循环，修复方移除 `11-tailscale-site.conf` 的明文 443 行后恢复。`run.sh` 随后加入预检守卫：容器运行时直接 `docker exec nginx nginx -t`，失败则不触碰现有 nginx；之后用该守卫重建 nginx 成功。
+- 生产语音反馈修复：`VoiceAdapter` 点击时先 `primeAudio()` 解锁 iOS/Safari AudioContext，`getUserMedia` 约束改 `ideal`；`speech.js` 加 TTS 看门狗与抛出复位；生产实测成人 `en-us-b` 录音经 `spellwell.z-core.cn` → `/asr?language=en` → T-TYPE 写入 `b`，整词 `book` 写入并自动提交。Flite 合成孤立 B 被旧 `/asr` 误识为 `He`/`E`，属识别质量；已被识别的结果应正常写入。p14 gate 418 passed。
+- `wx.z-core.cn` 生产核对为 `r14-11`（2026-12-24，语音输入之前），无 `/asr`、`/health` 反代；新增 [`docs/WX_FUNASR_ACCESS.md`](docs/WX_FUNASR_ACCESS.md) 讨论双入口分层、设备鉴权中继与 tailnet 迁移方案（待所有者选择，尚未实施）。
+- 新增 [`ADR-0061`](docs/decisions/0061-voice-input.md)：语音输入作为 **P14**，
+  先于原 P14「运行中自适应队列」；后者顺延为 **P15**，P12 仍在 P15 之后。
+- 更新 ROADMAP、AGENTS、README、STATUS、TRACEABILITY（新增 R-VOICE-01—08，R-SCHED-09 改 P15）、
+  ADR-0047/0052 与阶段守卫测试。
+- 已确认的交互规则：完整单词或连续正确字母拼写均判对；T-EDIT/T-JUDGE-FIX 的未修改预填由
+  首个语音字母清空后重拼；提示音只跟随语音开关、不跟随静音；开关启用意图写入本机缓存并跨题保持；
+  不增加语音 `clear` / `backspace` 指令。
+- 尚未接入 UI；下一步继续 V0 真人样本/部署验证与 V3 文本题型/开关/提示音。
+
 ## [0.22.8] — 2026-12-24 · 发布技能与一键 release 脚本
 
 - 新增 `tools/release.mjs`：`release`（门禁 p13 → 提交 → 推送 GitHub → 备份/部署生产 → 校验线上）、

@@ -163,11 +163,19 @@
 | R-SCHED-06 | 到期词不足时按“最久未练且今天没练过”补足题量（可跨已学单元） | `Scheduler.buildDailyQueue` + ADR-0044/0046 | `tests/p12/repairAndPadding.test.js` + `queueComposition.test.js` | P12 | ✅ |
 | R-SCHED-07 | 新词数量按复习缺口与正确率增补（缺口≥8 按挑战上限；否则 0..模式上限；首次按目标题量） | `practiceLimits` + `Scheduler` + ADR-0046 | `tests/p12/queueComposition.test.js` | P12 | ✅ |
 | R-SCHED-08 | 题量不足时练习前自动加入下一个新单元（无开关） | `selectAutoUnits` + `bootstrap` + ADR-0046 | `tests/p12/queueComposition.test.js` + 浏览器 | P12 | ✅ |
-| R-SCHED-09 | 运行中自适应队列：答错达标即停新词并换复习题 | 计划：`PracticeSession.replaceUpcoming` + Scheduler + PracticeScreen + ADR-0047 | 待 P14 实现 | P14 | ⏳ |
+| R-SCHED-09 | 运行中自适应队列：答错达标即停新词并换复习题 | 计划：`PracticeSession.replaceUpcoming` + Scheduler + PracticeScreen + ADR-0047 | 待 P15 实现 | P15 | ⏳ |
 | R-REPAIR-01 | 错题强化回放孩子真实错误（含插入/漏写分类） | `ErrorReplay` + `QuestionSpecBuilder` + `buildRepairSpec` + ADR-0045 | `tests/p12/repairAndPadding.test.js` | P12 | ✅ |
 | R-SPEECH-01 | 原生单词/例句朗读 | `src/ui/speech.js` + PracticeScreen | `tests/p12/speech.test.js` | P12 | ✅ |
 | R-SPEECH-02 | 所有题型自动朗读 | `PracticeScreen` 自动朗读 | 浏览器 | P12 | ✅ |
 | R-SPEECH-03 | 自动单词/字母块朗读 | `PracticeScreen` + `speech.speakGrapheme` | `tests/p12/speech.test.js` + 浏览器 | P12 | ✅ |
+| R-VOICE-01 | §2.1 语音输入链路：FunASR 字母模式经同源 `/asr?language=en`（SenseVoice）／可选 `/v2/asr` 2pass，浏览器 16k PCM16，前端不直连内网 | `src/input/VoiceAdapter.js` + `tools/serve.mjs`；FunASR 网关已重启，SpellWell 后端经 `funasr.z-core.cn` 反代；serverhome nginx 绑定 `100.66.66.203:443` | `tests/p14/voiceAdapter.test.js`；本地 Chrome 真实音频 E2E 通过；生产 `https://spellwell.z-core.cn` 经真实 DNS Chrome 假麦克风 `B` → T-TYPE `b` 通过；`wx.z-core.cn` 未暴露 ASR | P14 | ✅ |
+| R-VOICE-02 | 语音只输出 `a-z`、`-`、`'`；ASR 端可选白名单清洗 + 应用端解析双重过滤，不产生额外输入 | `src/input/voiceTranscript.js` + FunASR `?profile=letters`（可选）+ 旧 `/asr?language=en` 语言覆盖 | `tests/p14/voiceTranscript.test.js` + FunASR 19 项测试通过 | P14 | ✅ |
+| R-VOICE-03 | 文本题型：完整目标单词或连续正确字母拼写判对；T-EDIT/T-JUDGE-FIX 未手动修改的预填在首个语音字母清空后重拼 | `voiceTranscript.js` + `PracticeScreen.js`（T-TYPE/T-CLOZE/T-EDIT/T-JUDGE-FIX 输入） | `tests/p14/voiceTranscript.test.js` + Chrome 无头实测 T-TYPE `B/OO/K`→`book`、T-CLOZE 整词、T-EDIT/T-JUDGE-FIX 预填清空重拼均通过 | P14 | ✅ |
+| R-VOICE-04 | 选项/字母块题型：念完选项的全部字母选中该选项；前缀歧义等待，不匹配不输入 | `voiceTranscript.js` + `PracticeScreen.js`（T-SEQUENCE/T-FILL/T-MATCH/T-REORDER/T-JUDGE-FIX 选项；T-SEGMENT 不接） | `tests/p14/voiceTranscript.test.js` + Chrome 无头实测 T-SEQUENCE、T-MATCH 语音选中与 T-JUDGE-FIX `WRONG`、T-REORDER 槽位选中均通过 | P14 | ✅ |
+| R-VOICE-05 | 语音开关在 Sound 旁、首次默认关闭、启用意图缓存并跨题保持；状态含 off/connecting/listening/heard/retrying/error/unavailable | `src/ui/VoiceController.js` + `PracticeScreen.js` + `main.js` | `tests/p14/voiceController.test.js` + Chrome 无头实测开关/缓存/停止释放 | P14 | ✅ |
+| R-VOICE-06 | 开始聆听与一次识别结束播放提示音；不跟随静音开关、只跟随语音开关 | `src/ui/sound.js`（listenStart/listenEnd）+ `VoiceController.js` | `tests/p14/voiceSound.test.js` + `tests/p14/voiceController.test.js` | P14 | ✅ |
+| R-VOICE-07 | 朗读期间暂停送音频；断线退避重试；关闭/隐藏/离开释放麦克风与 WebSocket | `VoiceAdapter.js` + `VoiceController.js` + `speech.js` + `PracticeScreen.destroy`/`main.js` | `tests/p14/voiceAdapter.test.js` + `voiceController.test.js` + `voiceSpeechHook.test.js` | P14 | ✅ |
+| R-VOICE-08 | FunASR 仓库提供可选字母清洗模式与旧 `/asr` 可选语言参数，默认行为不变 | `funASR.docker/app/runtime_proxy.py`（`?profile=letters`）+ `server.py`/`session.py`/`engine.py`（`/asr?language=en`）；网关已重启；serverhome wildcard HTTPS + nginx `100.66.66.203:443` | FunASR 28 项单测通过；生产 `/asr?language=en` 返回 `B.`、默认 `/asr` 返回 `B。`，`/v2/health` 正常；`https://spellwell.z-core.cn` 证书校验与真实音频 E2E 通过 | P14 | ✅ |
 | R-SYNC-03 | 首次绑定远端优先，之后设备平等 | `mergeSnapshots` + `SyncManager.firstBind` | `tests/p12/sync.test.js` / `syncManager.test.js` | P12 | ✅ |
 | R-P9-28 | 每个年级/学期独立推导下一个新单元 | `unitProgress` + `PracticeSetupScreen` | `tests/p9/unitProgress.test.js` | P9 | ✅ |
 | R-P9-29 | 学期末自动激活下一学期 | `unitProgress` | `tests/p9/unitProgress.test.js` | P9 | ✅ |

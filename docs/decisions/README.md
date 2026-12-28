@@ -50,7 +50,7 @@
 | [0044](0044-queue-padding.md) | 题量补足与当天去重 | Accepted | 到期不足补到目标；排除当天已练 |
 | [0045](0045-error-replay.md) | 错题强化回放真实错误 | Accepted | 只用孩子真实错误；插入/漏写/替换分开记 |
 | [0046](0046-rolling-units-and-new-word-cap.md) | 滚动教学、新词上限与跨单元补足 | Accepted | 新词上限随复习缺口/正确率；自动带下一单元 |
-| [0047](0047-adaptive-queue.md) | 运行中自适应队列（P14，先于 P12） | Accepted | 答错达标停新词、换复习题 |
+| [0047](0047-adaptive-queue.md) | 运行中自适应队列（P15，先于 P12；原 P14） | Accepted | 答错达标停新词、换复习题 |
 | [0048](0048-sync-trigger-consolidation.md) | 同步时点收敛 | Accepted | 启动/答题后/轮询/隐藏 flush |
 | [0049](0049-cookie-session-and-dewfor-deploy.md) | cookie 会话与部署到 dewfor | Accepted | HttpOnly cookie；本机不存 token |
 | [0050](0050-sync-timing-and-release-versioning.md) | 同步时机修正、页眉状态与版本指纹 | Accepted | 状态图标；无变化不整库推 |
@@ -64,6 +64,7 @@
 | [0058](0058-child-viewport-lock.md) | 儿童端锁住浏览器缩放与整页拖动 | Accepted | viewport meta + pan-y/overscroll + 手势守卫；`?zoom=1` 逃生口 |
 | [0059](0059-sync-panel-and-pc-scroll.md) | PC 滚动回归、同步面板与配对后整页刷新 | Accepted | 视口锁仅触屏生效；同步图标弹出完整面板；配对同步成功后 reload |
 | [0060](0060-tap-priority-and-keyboard-stability.md) | 点击优先、选择重绘不抖与键盘稳定 | Accepted | 18px 点击容差与按下控件判定；重绘不重播动画；repeat 忽略与焦点相邻恢复 |
+| [0061](0061-voice-input.md) | 语音输入（P14，先于运行中自适应队列） | Accepted | FunASR 同源链路、字母/符号与选项语音、双层过滤、提示音、开关缓存 |
 | [0040](0040-in-session-repair.md) | 当次错题后半段换题型强化 | Accepted | 首次错词插入同词不同题型；最多一次 |
 | [0041](0041-snapshot-sync.md) | 浏览器 IndexedDB 快照同步 | Accepted | /sync 代理；浏览器 merge；离线容错 |
 | [0042](0042-tmatch-select-all.md) | T-MATCH 必须选全并明确提示 | Accepted | 选中全部正确词；提示/反馈明确 |

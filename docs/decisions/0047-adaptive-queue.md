@@ -1,8 +1,9 @@
-# ADR-0047：运行中自适应队列（P14，先于 P12）
+# ADR-0047：运行中自适应队列（P15，先于 P12；原 P14）
 
-- **状态**：Accepted（2026-11-19；**尚未实现**，下一阶段实施）
-- **执行顺序**：P14 提前到 P12 之前，P12（Node 平移准备）顺延
-  （原编号 P13，因考试模块插入为 P13 而顺延为 P14，见 ADR-0052）
+- **状态**：Accepted（2026-11-19；**尚未实现**，P14 语音输入之后实施）
+- **执行顺序**：本阶段提前到 P12 之前，P12（Node 平移准备）顺延
+  （原编号 P13，因考试模块插入为 P13 而顺延为 P14；后因语音输入插入为 P14，
+  再顺延为 **P15**，见 ADR-0052、ADR-0061）
 - **影响条款**：DESIGN §2.1、§3.3
 - **相关**：`Scheduler.buildDailyQueue`、`PracticeSession`、`PracticeScreen`、ADR-0044、ADR-0046
 
@@ -63,7 +64,7 @@
 - 进度、完成页题数、速度记录三者一致；
 - 强化题插入位置仍在当前题之后、不插到已答题目之前；
 - 题量构成显示随调整更新；
-- `node tests/runTests.js --phase=p14` PASS，低阶段无回退。
+- `node tests/runTests.js --phase=p15` PASS，低阶段无回退。
 
 ### 需要改的文件
 
@@ -72,7 +73,7 @@ src/core/practiceLimits.js     触发阈值常量
 src/scheduler/Scheduler.js     buildReplacementSpecs
 src/ui/PracticeSession.js      removeUpcoming / replaceUpcoming / insertRepair 中点
 src/ui/PracticeScreen.js       触发判断、替换调用、构成显示
-tests/p13/adaptiveQueue.test.js
+tests/p15/adaptiveQueue.test.js
 ```
 
 ## 备选方案（未采用）

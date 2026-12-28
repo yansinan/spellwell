@@ -1,8 +1,9 @@
 # AGENTS.md · 项目执行契约
 
 > 任何 agent、贡献者进入本仓库，先读本文件。它规定“怎么做事”，`docs/DESIGN.md` 规定“做什么”。
-> 当前阶段：**P13（考试模块）已完成；下一步是 P14（运行中自适应队列，方案 B），P12（Node 平移准备）顺延**。
-> 顺序例外见 `docs/ROADMAP.md` 文首与 ADR-0047。
+> 当前阶段：**P14（语音输入）已完成；下一步是 P15（运行中自适应队列，方案 B）**；
+> P12（Node 平移准备）仍顺延在 P15 之后。
+> 顺序例外见 `docs/ROADMAP.md` 文首、ADR-0047 与 ADR-0061。
 
 ---
 
@@ -34,9 +35,10 @@
 | P9 | ✅ 完成 | 修内容计划/练习设计/设置缺陷 | 做 P10 输入适配、P11 挑战 |
 | P10 | ✅ 完成 | Pointer/Keyboard 双适配、移动端 | 做 P11 挑战、P12 Node adapter |
 | P11 | ✅ 完成 | 挑战旁路、morphMode | 做 P12 Node adapter |
-| P12 | ⏸ 顺延 | Node adapter、调度层 Node 运行 | 改仓库层接口 |
+| P12 | ⏸ 顺延 | Node adapter、调度层 Node 运行 | 改仓库层接口、提前做 P14/P15 |
 | P13 | ✅ 完成 | 考试模块：错题/单元/学期，不写学习状态，单场 ≤ 50 词 | 不做自选题量、不自动开考 |
-| P14 | ⏳ 下一步 | 运行中自适应队列（方案 B）：答错达标即停新词、换复习题 | 不做增量同步/新题型/提前做 P12 Node adapter |
+| P14 | ✅ 完成 | 语音输入：FunASR 字母/整词/选项、同源链路、提示音、开关与缓存 | 不做语音指令/新题型/改判定/写学习状态/提前做 P15、P12 |
+| P15 | ⏳ 下一步 | 运行中自适应队列（方案 B）：答错达标即停新词、换复习题 | 不做增量同步/新题型/提前做 P12 Node adapter |
 
 **判断标准**：如果你写的代码在 `docs/ROADMAP.md` 的“P9 明确不做”或“后续阶段要点”里，停手。
 
@@ -45,8 +47,8 @@
 ## 2. 命令
 
 ```bash
-# 阶段门禁（唯一验收标准；P14 建好后改成 --phase=p14）
-node tests/runTests.js --phase=p13
+# 阶段门禁（唯一验收标准；P15 建好后改成 --phase=p15）
+node tests/runTests.js --phase=p14
 
 # 本地预览（必须 HTTP）
 node tools/serve.mjs
@@ -89,7 +91,7 @@ node tools/release.mjs release -m "提交说明"
 10. **偏离 DESIGN 必须先写 ADR。** 先改文档再改代码；禁止“代码即文档”。
 11. **后台不直接写学习状态。** `src/admin/**` 不得直接写 `wordStates/graphemeStates/attempts`；只允许通过 `LearningStateService` 写 `wordStates`，不删除 attempts；单词列表可只读 `attempts` 聚合错/对次数。
 12. **挑战模式不写主状态。** `RapidTapChallenge` 的结果不得进入调度/错误画像。
-13. **阶段顺序不可跳。** P12 已顺延，下一步是 P14；P14 未 PASS 不进入 P12（Node adapter），也不提前写 P12 的代码。
+13. **阶段顺序不可跳。** P14（语音输入）已 PASS，下一步是 P15（运行中自适应队列）；P15 未 PASS 不进入 P12（Node adapter），也不提前写 P12 的代码。
 
 这些规则中 2/3/4/5/6/10 有自动检查（`architecture.test.js`、`traceability.test.js`、`content.test.js`）；其余靠评审。
 
@@ -148,9 +150,10 @@ node tools/release.mjs release -m "提交说明"
 
 ## 8. 下一阶段启动提示词（复制给 agent）
 
-> 只做 P14（运行中自适应队列，方案 B），不提前做 P12 Node adapter。先读 `AGENTS.md`、`docs/ROADMAP.md` 文首与 §15、`docs/decisions/0047-adaptive-queue.md`、`docs/TRACEABILITY.md` 的 R-SCHED-09。
-> 实现 `Scheduler.buildReplacementSpecs`、`PracticeSession.removeUpcoming/replaceUpcoming`、`PracticeScreen` 触发与构成刷新，不改题型层与仓库层接口。
-> 每步运行 `node tests/runTests.js --phase=p14`（先建 `tests/p14/`），最后更新 TRACEABILITY、ROADMAP、CHANGELOG。
+> 只做 P15（运行中自适应队列，方案 B），不提前做 P12 Node adapter，也不回改 P14 已完成的语音边界。
+> 先读 `AGENTS.md`、`docs/ROADMAP.md` 文首与 P15 任务书、ADR-0047，确认 P14 已 PASS 且语音/考试回归不丢。
+> 不改题型 judge、不写学习状态、不新增依赖；每步运行 `node tests/runTests.js --phase=p15`（建 `tests/p15/` 后），
+> 最后更新 TRACEABILITY、ROADMAP、CHANGELOG。
 
 ---
 
@@ -215,3 +218,4 @@ node tools/release.mjs release -m "提交说明"
 - 儿童学习端锁视口：viewport `user-scalable=no` + `html/body.sw-kiosk` 的 `touch-action: pan-y`/`overscroll-behavior: none` + `viewportLock.js` 手势守卫；纵向滚动与拖拽题保留；后台/家长页不受影响，`?zoom=1` 是放大逃生口；见 ADR-0058。
 - 视口锁只在触屏粗指针设备生效（`@media (hover: none) and (pointer: coarse)`），PC 滚动不受影响；页眉同步图标是按钮，点击弹出完整同步面板；配对码配对后首次同步成功即整页刷新；见 ADR-0059。
 - 点击优先（ADR-0060）：按点到抬起位移 ≤18px 仍算点击，按按下时控件生效；T-SEQUENCE 超过 18px 才启动拖拽与预览；答案控件 `touch-action: none`；同题选择重绘用 `sw-practice--static` 不重播入场动画；键盘激活忽略 repeat，T-FILL 空槽不进焦点环、填完聚焦刚填空位，重绘焦点按同组相邻控件恢复；操作按钮上 →/← 回到第一/最后一个答案控件。
+- 语音输入（P14，ADR-0061）：字母模式当前走同源 `/asr?language=en`（旧 `/asr` 的可选语言参数，默认不变；SenseVoice 英文提示），`/v2/asr` 2pass 与 `?profile=letters` 保留可选；只产出 `a-z`、`-`、`'`，ASR 端白名单 + 应用端解析双重过滤；文本题型完整单词/连续正确拼写均判对，预填的 T-EDIT/T-JUDGE-FIX 未手动修改时由首个语音字母清空后重拼；选项题型按完整选项字母匹配（按 utterance，不把整词拆成多个选项）；开关在 Sound 旁、默认关、缓存启用意图并跨题保持；提示音不跟随静音、只跟随语音；不增加语音清空/退格指令。生产由 `spellwell.z-core.cn` 的 SpellWell 后端同源反代 `funasr.z-core.cn`，**公网 `wx.z-core.cn` 不加 ASR 反代**；**`*.z-core.cn` 通配 A 记录保持 `100.66.66.203`（tailnet），不得改为 LAN IP 或加单域 A 记录**。节点级 Tailscale Serve 443 已关闭，nginx 绑定 `100.66.66.203:443`；`https://spellwell.z-core.cn` 生产真实验收通过；Tailscale Services 仍在独立 VIP 上运行。SenseVoice 不支持热词；旧 `/asr` 的 WebSocket 协议待当前工作完成后迁移到官方 C++ Runtime。**2026-12-28 晚生产反馈修复**：点击时先 `primeAudio()` 解锁 AudioContext、麦克风约束改 `ideal`、TTS 加看门狗并在 `speak` 抛错时复位；p14 gate 418 passed。**`wx.z-core.cn` 生产冻结在 `r14-11`（P14 之前）**；其访问 FunASR 的安全方案待定，见 `docs/WX_FUNASR_ACCESS.md`；在方案确定前不要运行 `tools/release.mjs` 的 `deploy`/`release`。
