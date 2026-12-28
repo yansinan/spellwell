@@ -1,7 +1,7 @@
 # Vosk 受限词表字母识别实验（2026-12-28）
 
-**状态**：已接入 Vosk 实验分支（SpellWell `feat/p14-voice-vosk`、FunASR 网关
-`feat/vosk-letters`）；生产 Vosk 服务尚未部署，生产页面会回退旧 `/asr`。
+**状态**：已接入 SpellWell 实验分支 `feat/p14-voice-vosk` 的项目内 Vosk sidecar
+（`tools/vosk/`）；**Vosk 不在 FunASR 仓库**。生产 Vosk 服务尚未部署。当前分支已移除 FunASR 回退，Vosk 不可用时语音直接报错。
 
 参考：
 
@@ -47,19 +47,22 @@ grammar = `["a"..."z","[unk]"]`（JSON 数组）。
 ## 建议的下一步（待确认）
 
 1. 收集 a—z 的真人/儿童录音，做 grammar 全字母对照表（错误率、partial 延迟）。
-2. 写 ADR：Vosk 本地字母服务（独立于 FunASR）与 SpellWell 的接入协议、fallback、
-   同源代理和开关；保持 `wx.z-core.cn` 不暴露、先只在 tailnet 测试。
-3. 如果方向确认，再实现新分支的 Vosk 适配器/后端；FunASR 保留用于整词或作为 fallback，
-   不直接删除现有实现。
+2. 写 ADR：Vosk 本地字母服务（独立于 FunASR）与 SpellWell 的接入协议、同源代理和开关；
+   保持 `wx.z-core.cn` 不暴露、先只在 tailnet 测试。
+3. 如果方向确认，再实现新分支的 Vosk 适配器/后端；**2026-12-29 所有者进一步决定：
+   去掉当前分支的 FunASR 实现，只保留 Vosk；FunASR 仅在旧分支保留历史实现。**
 
 ## 分支接入记录（2026-12-29）
 
-- 网关：新增 `/vosk/asr`、`/vosk/health`；`VoskEngine` 延迟导入 vosk，模型缺失不会
-  影响既有 FunASR 路由；`/vosk/asr` 支持 `start(grammar)`、`set_grammar`、
-  `partial`、`final`、`stop/stopped`。
-- 客户端：`VoiceAdapter` 增加 `vosk` 协议与 `setGrammar`；`VoiceController` 默认
-  先尝试 Vosk，健康检查失败回退 `legacy`；`PracticeScreen` 按当前题目的目标词/选项
-  构造 grammar；`tools/serve.mjs` 增加 `/vosk/asr`、`/vosk/health` 代理。
+- 项目内 sidecar：`tools/vosk/server.py` + `vosk_service.py` 提供 `/vosk/asr`、
+  `/vosk/health`；`vosk==0.3.45` 延迟导入，模型缺失只报告 unavailable；
+  `/vosk/asr` 支持 `start(grammar)`、`set_grammar`、`partial`、`final`、`stop/stopped`。
+  FunASR 仓库的临时 Vosk 分支已删除，FunASR 只保留 `/asr`、`/v2/asr`。
+- 客户端：`VoiceAdapter` 改为只支持 `vosk` 协议与 `setGrammar`；`VoiceController`
+  只调用 Vosk（健康检查失败进入 error，不再回退 FunASR）；`PracticeScreen` 按当前
+  题目的目标词/选项构造 grammar；`tools/serve.mjs` 只代理 `/vosk/asr`、`/vosk/health`。
+- Compose：根 `docker-compose.yml` 增加 `vosk` sidecar（构建 `tools/vosk`，模型
+  `tools/vosk/models` 只读挂载）；`spellwell` 通过 `ws://vosk:8767/vosk/asr` 访问。
 - 本地真实链路：成人 `en-us-b` 录音经 Vosk 服务返回 `interim b` → `final b`，
   浏览器 T-TYPE 写入 `b`；整词 `pencil` 在 T-SEQUENCE 通过
   `target-sequence` 判对。

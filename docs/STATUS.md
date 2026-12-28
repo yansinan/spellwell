@@ -9,7 +9,7 @@
 | P0—P11 | ✅ 完成 |
 | P12 平移/Node adapter | ⏸ 顺延到 P15 之后 |
 | P13 考试模块（错题/单元/学期） | ✅ 完成（已上线） |
-| P14 语音输入（Vosk 受限词表为主，FunASR `/asr?language=en` 回退） | 🧪 Vosk 实验分支（`feat/p14-voice-vosk` + FunASR `feat/vosk-letters`；p14 gate 422 passed；本地真实 Vosk 链路通过；生产 Vosk 服务尚未部署，生产当前回退 FunASR；wx 冻结在 `r14-11`，未暴露 ASR） |
+| P14 语音输入（仅 Vosk 受限词表；FunASR 实现已从本分支移除） | 🧪 Vosk 实验分支（`feat/p14-voice-vosk`；Vosk sidecar 在项目内 `tools/vosk/`；p14 gate 419 passed；本地真实 Vosk 链路通过；生产 Vosk 服务尚未部署，所以本分支生产暂无声纹；wx 冻结在 `r14-11`，未暴露 ASR） |
 | P15 运行中自适应队列（方案 B） | ⏳ 下一步 |
 
 门禁：

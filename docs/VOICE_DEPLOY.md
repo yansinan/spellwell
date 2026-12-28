@@ -1,18 +1,24 @@
 # P14 语音输入部署与验收记录
 
-**更新：2026-12-28**
+**更新：2026-12-29**
 
 ## Vosk 实验分支（2026-12-29，未部署）
 
-- 新分支：SpellWell `feat/p14-voice-vosk`；FunASR 网关 `feat/vosk-letters`。
-- 网关新增 `/vosk/asr`、`/vosk/health`，模型默认 `models/vosk-model-small-en-us-0.15`，
-  依赖 `vosk==0.3.45`；本次未重建 funASR 镜像、未下载/挂载生产模型、未重启生产容器。
-- 客户端默认先尝试 Vosk；生产当前没有 `/vosk` 路由，健康检查失败后自动回退旧 `/asr`，
-  因此 `spellwell.z-core.cn` 现有 FunASR 链路仍可用。
-- 本地真实链路已验收：Vosk 网关（模拟 8798）→ dev proxy → Chrome 假麦克风成人 `b`
+- 分支：SpellWell `feat/p14-voice-vosk`；**本项目已移除 FunASR 实现与回退**，语音只走
+  项目内 `tools/vosk/` sidecar（Compose 的 `vosk` 服务）。
+- 服务：`/vosk/asr`、`/vosk/health`，默认端口 8767；模型放在
+  `tools/vosk/models/vosk-model-small-en-us-0.15`（已 gitignore，需要下载）；依赖
+  `vosk==0.3.45`。本次未构建/启动生产 `vosk` 容器、未部署生产模型、未重启生产。
+- 客户端只调用 Vosk；Vosk 服务不可用时语音进入 error，不再回退旧 `/asr`。因此当前
+  生产运行中的旧容器尚未提供 `/vosk`，**该分支的静态代码在 Vosk 部署前不能用于生产**。
+- 本地真实链路已验收：项目内 Vosk sidecar → dev proxy → Chrome 假麦克风成人 `b`
   录音输出 `interim b`/`final b` → T-TYPE 输入 `b`；`pencil` 整词在 T-SEQUENCE 判对。
-- 下一步（待批准）：在 funASR 镜像中加入 `vosk` 依赖并挂载模型 → 重启/重建网关 →
-  通过 `spellwell.z-core.cn` 验证 `/vosk/health`、partial 与回退；`wx.z-core.cn` 仍冻结。
+- 下一步（待批准）：下载模型 → 在 x1tablet 构建/启动 compose `vosk` 服务并更新
+  `spellwell` 容器 → 通过 `spellwell.z-core.cn` 验证 `/vosk/health` 与 partial；
+  `wx.z-core.cn` 仍冻结在 `r14-11`。
+
+> 下面“当前状态/FunASR 网关”等章节是 2026-12-28 FunASR 旧方案的部署记录，
+> 当前 `feat/p14-voice-vosk` 分支已不再使用 FunASR；保留作为历史与回退参考。
 
 ## 当前状态
 

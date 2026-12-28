@@ -4,7 +4,7 @@
  * @doc §2.1 孩子端（学习模块）
  *
  * 语音开关状态机：连接、聆听、识别结束、重试、错误、缓存与提示音。
- * 只协调 VoiceAdapter 与 UI；不解析答案、不判定、不写学习状态。
+ * 只协调 Vosk VoiceAdapter 与 UI；不解析答案、不判定、不写学习状态。
  */
 
 import { VoiceAdapter } from '../input/VoiceAdapter.js';
@@ -42,9 +42,6 @@ function defaultStorage() {
  * @param {{
  *   storage?: Storage|null,
  *   sound?: { listenStart?: () => void, listenEnd?: () => void }|null,
- *   protocol?: 'legacy'|'v2'|'vosk',
- *   fallbackProtocol?: 'legacy'|'v2'|'vosk'|null,
- *   language?: string,
  *   createAdapter?: ((handlers: Record<string, Function>) => any)|null,
  *   onTranscript?: ((text: string, event?: any) => void)|null,
  *   onStateChange?: ((state: {status: string, enabled: boolean, label: string, supported: boolean}) => void)|null,
@@ -59,9 +56,6 @@ function defaultStorage() {
 export function createVoiceController({
   storage = defaultStorage(),
   sound = null,
-  protocol = 'vosk',
-  fallbackProtocol = 'legacy',
-  language = 'en',
   createAdapter = null,
   onTranscript = null,
   onStateChange = null,
@@ -73,8 +67,6 @@ export function createVoiceController({
   logger = globalThis.console ?? null,
 } = {}) {
   let adapter = null;
-  let activeProtocol = protocol;
-  const adapterPool = new Map();
   let status = 'off';
   let enabled = false;
   let supported = true;
@@ -83,6 +75,7 @@ export function createVoiceController({
   let heardTimer = null;
   let lifecycleAttached = false;
   let lastError = null;
+  let grammarWords = [];
 
   const log = (...args) => {
     try {
@@ -92,56 +85,21 @@ export function createVoiceController({
     }
   };
 
-  const buildAdapter = (protocolName) => {
-    if (typeof createAdapter === 'function') {
-      return createAdapter({
-        onState: (state) => handleAdapterState(state),
-        onFinal: (event) => handleFinal(event),
-        onInterim: (text) => handleInterim(text),
-        onError: (code, message) => { lastError = { code, message }; },
-      }, protocolName);
-    }
-    const useLegacy = protocolName === 'legacy';
-    const useVosk = protocolName === 'vosk';
-    return new VoiceAdapter({
-      protocol: useVosk ? 'vosk' : useLegacy ? 'legacy' : 'v2',
-      language,
-      healthUrl: useVosk ? '/vosk/health' : useLegacy ? '/health' : '/v2/health',
-      logger,
+  const ensureAdapter = () => {
+    if (adapter) return adapter;
+    const handlers = {
       onState: (state) => handleAdapterState(state),
       onFinal: (event) => handleFinal(event),
       onInterim: (text) => handleInterim(text),
       onError: (code, message) => { lastError = { code, message }; },
-    });
-  };
-
-  const adapterFor = (protocolName) => {
-    let next = adapterPool.get(protocolName);
-    if (!next) {
-      next = buildAdapter(protocolName);
-      adapterPool.set(protocolName, next);
-      if (typeof next?.isSupported === 'function') supported = Boolean(next.isSupported());
-    }
-    return next;
-  };
-
-  const activateAdapter = (protocolName) => {
-    const next = adapterFor(protocolName);
-    if (adapter && adapter !== next) {
-      if (adapter.active) {
-        try { adapter.abort?.(); } catch { /* ignore */ }
-      } else {
-        try { adapter.releaseAudio?.(); } catch { /* ignore */ }
-      }
-    }
-    adapter = next;
-    activeProtocol = protocolName;
+    };
+    adapter = typeof createAdapter === 'function'
+      ? createAdapter(handlers)
+      : new VoiceAdapter({ ...handlers, logger });
+    if (typeof adapter?.isSupported === 'function') supported = Boolean(adapter.isSupported());
     return adapter;
   };
 
-  const ensureAdapter = () => adapter ?? activateAdapter(activeProtocol);
-
-  let grammarWords = [];
   const setGrammar = (words) => {
     const next = Array.isArray(words)
       ? words
@@ -255,19 +213,13 @@ export function createVoiceController({
 
   const begin = async () => {
     if (disposed || !enabled || !supported) return;
-    let current = ensureAdapter();
+    const current = ensureAdapter();
     if (current.active) return;
     clearHeardTimer();
     setStatus('connecting');
     try {
-      let health = typeof current.health === 'function' ? await current.health() : { ok: true };
-      log('health', activeProtocol, health);
-      if (!health?.ok && fallbackProtocol && activeProtocol !== fallbackProtocol) {
-        log('fallback', activeProtocol, '->', fallbackProtocol);
-        current = activateAdapter(fallbackProtocol);
-        health = typeof current.health === 'function' ? await current.health() : { ok: true };
-        log('health', fallbackProtocol, health);
-      }
+      const health = typeof current.health === 'function' ? await current.health() : { ok: true };
+      log('health', health);
       if (disposed || !enabled) {
         if (!enabled) setStatus('off');
         return;
@@ -294,10 +246,7 @@ export function createVoiceController({
       return;
     }
     // 必须在 await 之前调用：iOS/Safari 要求 AudioContext 在点击手势内解锁。
-    adapterFor(protocol).primeAudio?.();
-    if (fallbackProtocol && fallbackProtocol !== protocol) {
-      adapterFor(fallbackProtocol).primeAudio?.();
-    }
+    ensureAdapter().primeAudio?.();
     enabled = true;
     writePreference(true);
     await begin();
@@ -309,19 +258,12 @@ export function createVoiceController({
     writePreference(false);
     clearHeardTimer();
     if (status !== 'off') setStatus('off');
-    const current = adapter;
-    if (current?.active) {
+    if (adapter?.active) {
       try {
-        await current.stop();
+        await adapter.stop();
       } catch {
         // 停止失败时下一次 init/start 会重新建立会话。
       }
-    }
-    // 下一次开启重新优先尝试主协议（例如 Vosk），不要永久停留在 fallback。
-    if (protocol !== activeProtocol) {
-      const primary = adapterFor(protocol);
-      adapter = primary;
-      activeProtocol = protocol;
     }
   };
 
@@ -397,16 +339,13 @@ export function createVoiceController({
     disposed = true;
     clearHeardTimer();
     detachLifecycle();
-    for (const current of adapterPool.values()) {
-      if (current?.active) {
-        try { current.abort?.(); } catch { /* ignore */ }
-      } else {
-        try { current.releaseAudio?.(); } catch { /* ignore */ }
-      }
-    }
-    adapterPool.clear();
+    const current = adapter;
     adapter = null;
-    activeProtocol = protocol;
+    if (current?.active) {
+      try { current.abort?.(); } catch { /* ignore */ }
+    } else {
+      try { current?.releaseAudio?.(); } catch { /* ignore */ }
+    }
     status = 'off';
   };
 
@@ -418,8 +357,8 @@ export function createVoiceController({
     suspend,
     resume,
     destroy,
-    setGrammar,
     handleSpeechSpeaking,
+    setGrammar,
     get status() { return status; },
     get enabled() { return enabled; },
     get supported() { return supported; },

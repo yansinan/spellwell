@@ -53,7 +53,7 @@ node tools/serve.mjs
 | **P11** | 挑战旁路与变换预留 | `--phase=p11` PASS + 挑战不写主状态 | ✅ 完成 |
 | **P12** | 平移准备（Node adapter） | `--phase=p12` PASS + 换 adapter 仓库零改动 | ⏸ 顺延到 P15 之后 |
 | **P13** | 考试模块（错题/单元/学期） | `--phase=p13` PASS + 不写学习状态 + 单场 ≤ 50 词 | ✅ 完成 |
-| **P14** | 语音输入（Vosk 受限词表为主，FunASR 回退；同源链路；提示音；开关） | `--phase=p14` PASS + 本地真实 Vosk 链路验收；生产 Vosk 待部署 | ✅ 完成（2026-12-28；Vosk 分支实验） |
+| **P14** | 语音输入（仅 Vosk 受限词表；项目内 sidecar；同源链路；提示音；开关；FunASR 实现已移出当前分支） | `--phase=p14` PASS + 本地真实 Vosk 链路验收；生产 Vosk 待部署 | ✅ 完成（2026-12-28；Vosk 分支实验） |
 | **P15** | 运行中自适应队列（方案 B：答错即停新词，换复习题） | `--phase=p15` PASS + 触发后无新词且题量不变 | ⏳ 下一步 |
 
 ---
@@ -494,8 +494,8 @@ node tests/runTests.js --phase=p11
 
 ## 15. P14 任务书：语音输入（已完成）
 
-**目标**：使用 FunASR 字母模式（当前旧 `/asr?language=en`，`/v2/asr` 可选），让孩子用语音念字母/符号完成拼写与选项题；
-开关位于 Sound 旁，默认关闭、状态缓存、跨题保持；开始/识别结束有提示音。
+**目标**：使用 Vosk 26 字母受限词表（当前 `feat/p14-voice-vosk` 分支，项目内 `tools/vosk/` sidecar，同源 `/vosk/asr`）让孩子用语音念字母/整词/选项完成拼写与选项题；
+开关位于 Sound 旁，默认关闭、状态缓存、跨题保持；开始/识别结束有提示音。FunASR 实现已从当前分支移除。
 
 **先决**：先完成 V0 真实字母识别验证（样本、原始文本、解析结果、参数对比），
 不通过不进入 UI 集成。方案与已确认决定见 [`VOICE_INPUT_PLAN.md`](VOICE_INPUT_PLAN.md)
@@ -504,22 +504,22 @@ node tests/runTests.js --phase=p11
 ### 交付物
 
 - [x] `src/input/voiceTranscript.js`：白名单规范化、字母名/符号、目标词/选项匹配、候选缓冲与去重。
-- [x] `src/input/VoiceAdapter.js`：16k PCM16 采集与重采样、WebSocket 2pass/legacy、连接/重试/收尾。
+- [x] `src/input/VoiceAdapter.js`：16k PCM16 采集与重采样、Vosk WebSocket（partial/final）、连接/重试/收尾。
 - [x] `src/ui/VoiceController.js`：开关状态、缓存、提示音、朗读互斥、页面生命周期清理。
 - [x] `PracticeScreen`：麦克风按钮；文本题型接入（T-TYPE/T-CLOZE/T-EDIT/T-JUDGE-FIX 输入）；
       选择/字母块题型接入（T-SEQUENCE/T-FILL/T-MATCH/T-REORDER、T-JUDGE-FIX 选项）。
-- [x] `tools/serve.mjs` 同源 `/asr`、`/v2/asr`、`/health`、`/v2/health` 代理；serverhome wildcard HTTPS + `spellwell` A 记录；FunASR 网关已重启。
-- [x] FunASR 仓库可选字母清洗模式 `?profile=letters` 与旧 `/asr?language=en` 可选语言参数（默认不变）；旧 `/asr` 迁移官方 C++ Runtime 待 P15 后安排。
+- [x] `tools/serve.mjs` 同源 `/vosk/asr`、`/vosk/health` 代理；项目内 `tools/vosk/` sidecar + Compose `vosk`；serverhome wildcard HTTPS + `spellwell` A 记录。
+- [x] FunASR 仓库保留历史分支 `feat/asr-letter-options`；当前 Vosk 分支不调用 FunASR，旧实现已移除。
 - [x] `tests/p14/`：解析器、状态机、各题型与真实链路验收。
 - [x] 回填 TRACEABILITY（R-VOICE-*）、CHANGELOG、DESIGN/FILE_SPEC 与文档。
 
 ### 验收
 
-- [x] `node tests/runTests.js --phase=p14` PASS（416 passed），低阶段无回退。
+- [x] `node tests/runTests.js --phase=p14` PASS（Vosk 分支 419 passed），低阶段无回退。
 - [x] 默认关闭；缓存后跨题/刷新恢复；关闭/隐藏/离开释放麦克风；断线重试与错误状态可见。
 - [x] 连续念出正确字母、整词、符号可判对；选项按字母匹配；不产生额外字符。
 - [x] 提示音只跟随语音开关，不跟随静音开关。
-- [x] 真实 FunASR 链路（`https://spellwell.z-core.cn` 经真实通配 DNS → 同源 `/asr?language=en` → `funasr.z-core.cn`）、生产后端 WS/health 与旧 `/asr` 默认回归通过；`wx.z-core.cn` 不暴露 ASR。
+- [x] 本地真实 Vosk 链路：项目内 sidecar → 同源 `/vosk/asr` → Chrome 假麦克风成人 `b`/`pencil` → T-TYPE `b`、T-SEQUENCE `pencil` 判对；`wx.z-core.cn` 不暴露 ASR。
 - [x] 生产 HTTPS 入口：通配 A 保持 `100.66.66.203`（tailnet）；关闭节点级 Tailscale Serve 443，nginx 绑定 `100.66.66.203:443`；真实设备假麦克风验收通过。
 
 ### 明确不做

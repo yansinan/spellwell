@@ -108,7 +108,8 @@
 ├── tools/
 │   ├── serve.mjs               # 本地静态服务器（ESM 不能走 file://）
 │   ├── deploy-en.mjs           # 注入版本化 base 并部署 dewfor /en
-│   └── release.mjs             # 门禁→提交→推送→部署→线上校验
+│   ├── release.mjs             # 门禁→提交→推送→部署→线上校验
+│   └── vosk/                   # P14 项目内 Vosk sidecar（server.py、Dockerfile、模型忽略）
 ├── docs/
 │   ├── DESIGN.md               # 唯一需求源
 │   ├── FILE_SPEC.md            # 本文件

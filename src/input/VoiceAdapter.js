@@ -3,26 +3,21 @@
  * @phase P14
  * @doc §3.2 三层解耦架构
  *
- * 麦克风 → 16kHz 单声道 PCM16LE → 同源 /v2/asr（FunASR 2pass）适配器。
- * 只负责采集、协议、重连与资源释放；不解析字母、不判定对错、不碰 DOM 渲染。
+ * 麦克风 → 16kHz 单声道 PCM16LE → 同源 Vosk `/vosk/asr` 适配器。
+ * 只负责采集、Vosk 流式协议、重连与资源释放；不解析字母、不判定对错、不碰 DOM。
  */
 
 export const VOICE_SAMPLE_RATE = 16000;
 
 const FINALIZE_TIMEOUT_MS = 10000;
 const CONNECT_TIMEOUT_MS = 10000;
-// FunASR Runtime 冷启动/重启可能需要几十秒；窗口覆盖一次完整重载。
 export const VOICE_RECONNECT_DELAYS_MS = Object.freeze([
   1000, 2000, 4000, 8000, 8000, 8000, 8000, 8000, 8000,
 ]);
-const TRANSIENT_ERROR = /runtime backend unavailable|maximum runtime sessions reached/i;
-const LEGACY_TRANSIENT_ERROR = /maximum active sessions reached|FunASR engine is not loaded/i;
 
 let turnCounter = 0;
 
-/**
- * @returns {string}
- */
+/** @returns {string} */
 function createTurnId() {
   const random = globalThis.crypto?.randomUUID?.();
   if (random) return random;
@@ -46,7 +41,7 @@ export function encodePcm16Le(input) {
 }
 
 /**
- * 同源健康检查；不请求麦克风。
+ * 同源 Vosk 健康检查；不请求麦克风。
  * @param {{
  *   fetchImpl?: typeof fetch|null,
  *   url?: string,
@@ -58,7 +53,7 @@ export function encodePcm16Le(input) {
  */
 export async function checkVoiceHealth({
   fetchImpl = globalThis.fetch ?? null,
-  url = '/v2/health',
+  url = '/vosk/health',
   timeoutMs = 2500,
   setTimeoutImpl = globalThis.setTimeout,
   clearTimeoutImpl = globalThis.clearTimeout,
@@ -75,7 +70,7 @@ export async function checkVoiceHealth({
     if (!response?.ok) return { ok: false, code: 'http' };
     const data = await response.json();
     return {
-      ok: data?.runtime_available !== false && data?.status === 'ok',
+      ok: data?.status === 'ok',
       status: typeof data?.status === 'string' ? data.status : null,
       sessions: Number.isFinite(data?.sessions) ? data.sessions : null,
       maxSessions: Number.isFinite(data?.max_sessions) ? data.max_sessions : null,
@@ -109,8 +104,6 @@ function classifyMediaError(error) {
  *   WebSocketClass?: any,
  *   location?: {protocol?: string, host?: string}|null,
  *   url?: string|null,
- *   protocol?: 'v2'|'legacy'|'vosk',
- *   language?: string,
  *   grammar?: string[],
  *   fetchImpl?: typeof fetch|null,
  *   setTimeoutImpl?: typeof setTimeout,
@@ -134,12 +127,6 @@ export class VoiceAdapter {
     this.location = options.location ?? globalThis.location ?? null;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch ?? null;
     this.logger = options.logger ?? null;
-    this.protocol = options.protocol === 'legacy'
-      ? 'legacy'
-      : options.protocol === 'vosk'
-        ? 'vosk'
-        : 'v2';
-    this.language = typeof options.language === 'string' && options.language ? options.language : 'en';
     this.grammar = Array.isArray(options.grammar)
       ? options.grammar.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim().toLowerCase()).slice(0, 96)
       : [];
@@ -173,10 +160,8 @@ export class VoiceAdapter {
     this.pendingConnectReject = null;
     this.pendingConnectResolve = null;
     this.pendingConnectTimeout = null;
-    this.legacyStarted = false;
+    this.started = false;
     this.sentAudioBytes = 0;
-    this.lastOfflineText = '';
-    this.interimText = '';
     this.resamplePosition = 0;
     this.resampleTail = 0;
   }
@@ -234,11 +219,7 @@ export class VoiceAdapter {
     if (this.options.url) return this.options.url;
     const scheme = this.location?.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = this.location?.host || 'localhost';
-    if (this.protocol === 'vosk') return `${scheme}//${host}/vosk/asr`;
-    if (this.protocol === 'legacy') {
-      return `${scheme}//${host}/asr?language=${encodeURIComponent(this.language)}`;
-    }
-    return `${scheme}//${host}/v2/asr`;
+    return `${scheme}//${host}/vosk/asr`;
   }
 
   /** @param {string} state @param {Record<string, unknown>} [detail] */
@@ -269,24 +250,20 @@ export class VoiceAdapter {
   }
 
   /**
-   * 查询同源健康检查。
+   * 查询同源 Vosk 健康检查。
    * @returns {Promise<{ok: boolean, code?: string}>}
    */
   async health() {
     return checkVoiceHealth({
       fetchImpl: this.fetchImpl,
-      url: this.options.healthUrl ?? (this.protocol === 'vosk'
-        ? '/vosk/health'
-        : this.protocol === 'legacy'
-          ? '/health'
-          : '/v2/health'),
+      url: this.options.healthUrl ?? '/vosk/health',
       setTimeoutImpl: this.setTimeoutImpl,
       clearTimeoutImpl: this.clearTimeoutImpl,
     });
   }
 
   /**
-   * 设置当前题目的 Vosk 受限词表；服务端会始终加入 26 个字母与 [unk]。
+   * 设置当前题目的受限词表；服务端会始终加入 26 个字母与 [unk]。
    * @param {string[]} grammar
    */
   setGrammar(grammar) {
@@ -301,7 +278,7 @@ export class VoiceAdapter {
     this.grammar = next;
     this.grammarKey = key;
     this.log('grammar', next);
-    if (this.protocol === 'vosk' && this.ready && this.socket?.readyState === this.WebSocketClass.OPEN) {
+    if (this.ready && this.socket?.readyState === this.WebSocketClass.OPEN) {
       try {
         this.socket.send(JSON.stringify({ type: 'set_grammar', grammar: next }));
       } catch {
@@ -311,7 +288,7 @@ export class VoiceAdapter {
   }
 
   /**
-   * 请求麦克风、建立 WebSocket 并开始发送音频。
+   * 请求麦克风、建立 Vosk WebSocket 并开始发送音频。
    * @returns {Promise<void>}
    */
   async start() {
@@ -329,9 +306,7 @@ export class VoiceAdapter {
     this.reconnectAttempts = 0;
     this.sentAudioBytes = 0;
     this.streamId = null;
-    this.legacyStarted = false;
-    this.lastOfflineText = '';
-    this.interimText = '';
+    this.started = false;
     this.emitState('connecting');
     try {
       this.stream = await this.mediaDevices.getUserMedia({
@@ -421,22 +396,6 @@ export class VoiceAdapter {
   }
 
   /**
-   * @param {string} streamId
-   */
-  sendConfig(streamId) {
-    if (this.socket?.readyState !== this.WebSocketClass.OPEN) return;
-    this.socket.send(JSON.stringify({
-      mode: '2pass',
-      wav_name: streamId,
-      wav_format: 'pcm',
-      is_speaking: true,
-      audio_fs: VOICE_SAMPLE_RATE,
-      chunk_size: [5, 10, 5],
-      itn: false,
-    }));
-  }
-
-  /**
    * @param {number} generation
    * @param {{reconnect?: boolean}} [options]
    * @returns {Promise<void>}
@@ -478,34 +437,20 @@ export class VoiceAdapter {
 
       socket.onopen = () => {
         if (generation !== this.generation || this.socket !== socket) return;
-        if (reconnect) {
-          this.streamId = createTurnId();
-          this.lastOfflineText = '';
-          this.interimText = '';
-        } else if (!this.streamId) {
-          this.streamId = createTurnId();
+        if (reconnect || !this.streamId) this.streamId = createTurnId();
+        this.ready = false;
+        this.started = false;
+        try {
+          socket.send(JSON.stringify({
+            type: 'start',
+            stream_id: this.streamId,
+            grammar: this.grammar,
+          }));
+        } catch (error) {
+          console.warn('[SpellWell] voice start message failed', error);
+          settle(reject, error);
+          this.handleSocketLoss(generation, socket, reconnect);
         }
-        if (this.protocol === 'legacy' || this.protocol === 'vosk') {
-          // 旧 /asr 协议：连接后先发 start，收到 started 前不发送音频。
-          this.ready = false;
-          this.legacyStarted = false;
-          try {
-            socket.send(JSON.stringify(this.protocol === 'vosk'
-              ? { type: 'start', stream_id: this.streamId, grammar: this.grammar }
-              : { type: 'start', stream_id: this.streamId }));
-          } catch (error) {
-            console.warn('[SpellWell] voice start message failed', error);
-            settle(reject, error);
-            this.handleSocketLoss(generation, socket, reconnect);
-          }
-          return;
-        }
-        this.clearTimeoutImpl(timeout);
-        this.ready = true;
-        this.reconnectAttempts = 0;
-        this.sendConfig(this.streamId);
-        this.emitState('listening');
-        resolvePending();
       };
       socket.onmessage = (message) => this.handleSocketMessage(generation, socket, message);
       socket.onerror = () => {
@@ -535,97 +480,20 @@ export class VoiceAdapter {
       return;
     }
     if (!event || typeof event !== 'object') return;
-    const summary = { type: event.type, mode: event.mode };
+    const summary = { type: event.type };
     if (typeof event.text === 'string') summary.text = event.text;
-    if (event.is_final === true || event.is_end === true) summary.is_final = true;
-    if (typeof event.start_ms === 'number') summary.start_ms = event.start_ms;
-    if (typeof event.end_ms === 'number') summary.end_ms = event.end_ms;
     this.log('recv', summary);
     if (event.type === 'error') {
       const text = String(event.message ?? 'voice recognition failed');
       this.log('error', text);
-      const transient = TRANSIENT_ERROR.test(text)
-        || (this.protocol === 'legacy' && LEGACY_TRANSIENT_ERROR.test(text))
-        || (this.protocol === 'vosk' && /maximum active sessions reached|vosk model is not loaded/i.test(text));
-      if (transient) {
+      if (/maximum active sessions reached/i.test(text)) {
         try { socket.close(); } catch { /* ignore */ }
         return;
       }
       this.fail('server', text);
       return;
     }
-    if (this.protocol === 'legacy') {
-      this.handleLegacyMessage(event);
-      return;
-    }
-    if (this.protocol === 'vosk') {
-      this.handleVoskMessage(event);
-      return;
-    }
-    if (event.wav_name && this.streamId && event.wav_name !== this.streamId) return;
-    const mode = String(event.mode ?? '');
-    const text = typeof event.text === 'string' ? event.text : '';
-    const isFinal = event.is_final === true || event.is_end === true;
-
-    if (mode.endsWith('online') || mode === 'online') {
-      if (!text) return;
-      this.interimText = `${this.interimText}${text}`.slice(-600);
-      this.log('interim', this.interimText);
-      try { this.onInterim?.(this.interimText); } catch { /* ignore */ }
-      return;
-    }
-    if (mode.endsWith('offline') || mode === 'offline') {
-      this.interimText = '';
-      if (text) {
-        if (isFinal && text === this.lastOfflineText) {
-          // 输入结束后对最后一句的重复修正不重复提交。
-        } else {
-          this.lastOfflineText = text;
-          this.log('final', text, isFinal);
-          this.emitFinal({ text, final: isFinal, streamId: this.streamId ?? '' });
-        }
-      }
-      if (isFinal) this.handleRuntimeFinal();
-      return;
-    }
-    if (isFinal) {
-      this.interimText = '';
-      if (text) {
-        this.log('final', text, true);
-        this.emitFinal({ text, final: true, streamId: this.streamId ?? '' });
-      }
-      this.handleRuntimeFinal();
-    }
-  }
-
-  /**
-   * 旧 /asr 协议：ready → started → 音频 → final* → stopped。
-   * @param {Record<string, any>} event
-   */
-  handleLegacyMessage(event) {
-    const type = String(event.type ?? '');
-    if (type === 'started') {
-      this.legacyStarted = true;
-      this.ready = true;
-      this.reconnectAttempts = 0;
-      this.log('started', this.streamId);
-      this.emitState('listening');
-      this.pendingConnectResolve?.();
-      return;
-    }
-    if (type === 'final') {
-      const text = typeof event.text === 'string' ? event.text : '';
-      if (!text) return;
-      this.lastOfflineText = text;
-      this.log('final', text, true);
-      this.emitFinal({ text, final: true, streamId: this.streamId ?? '' });
-      return;
-    }
-    if (type === 'stopped') {
-      if (this.stopping) this.finishStop('stopped');
-      return;
-    }
-    // ready / vad-start / vad-end / reset / pong 由状态/日志层使用，适配器无需处理。
+    this.handleVoskMessage(event);
   }
 
   /**
@@ -636,7 +504,7 @@ export class VoiceAdapter {
   handleVoskMessage(event) {
     const type = String(event.type ?? '');
     if (type === 'started') {
-      this.legacyStarted = true;
+      this.started = true;
       this.ready = true;
       this.reconnectAttempts = 0;
       this.log('started', this.streamId, { grammarWords: this.grammar.length });
@@ -647,7 +515,6 @@ export class VoiceAdapter {
     if (type === 'partial') {
       const text = typeof event.text === 'string' ? event.text : '';
       if (!text) return;
-      this.interimText = text;
       this.log('interim', text);
       try { this.onInterim?.(text); } catch { /* ignore */ }
       return;
@@ -655,8 +522,6 @@ export class VoiceAdapter {
     if (type === 'final') {
       const text = typeof event.text === 'string' ? event.text : '';
       if (!text) return;
-      this.lastOfflineText = text;
-      this.interimText = '';
       this.log('final', text, true);
       this.emitFinal({ text, final: true, streamId: this.streamId ?? '' });
       return;
@@ -666,10 +531,6 @@ export class VoiceAdapter {
       return;
     }
     // ready / grammar / pong 无需处理。
-  }
-
-  handleRuntimeFinal() {
-    if (this.stopping) this.finishStop('final');
   }
 
   /**
@@ -686,9 +547,9 @@ export class VoiceAdapter {
       return;
     }
     if (!this.active) return;
-    // 初次连接失败由 start() 的 catch 统一清理并抛出；这里只处理已连接后的掉线。
     if (!reconnect && !this.ready) return;
     this.ready = false;
+    this.started = false;
     this.scheduleReconnect(generation);
   }
 
@@ -738,21 +599,14 @@ export class VoiceAdapter {
     });
     const socket = this.socket;
     const open = socket?.readyState === this.WebSocketClass.OPEN;
-    const canWait = this.protocol === 'legacy' || this.protocol === 'vosk'
-      ? open && this.legacyStarted && !this.stopping
-      : open && this.sentAudioBytes > 0 && !this.stopping;
-    if (!canWait) {
+    if (!open || !this.started || this.stopping) {
       this.finishStop('stopped');
       return this.stopPromise;
     }
     this.stopping = true;
     this.emitState('stopping');
     try {
-      if (this.protocol === 'legacy' || this.protocol === 'vosk') {
-        socket.send(JSON.stringify({ type: 'stop', stream_id: this.streamId }));
-      } else {
-        socket.send(JSON.stringify({ is_speaking: false, is_end: true }));
-      }
+      socket.send(JSON.stringify({ type: 'stop', stream_id: this.streamId }));
     } catch {
       this.finishStop('send-failed');
       return this.stopPromise;
@@ -811,8 +665,7 @@ export class VoiceAdapter {
     this.streaming = false;
     this.stopping = false;
     this.stopRequested = false;
-    this.legacyStarted = false;
-    this.interimText = '';
+    this.started = false;
     this.reconnectAttempts = 0;
     this.clearTimeoutImpl(this.finalizeTimer);
     this.finalizeTimer = null;

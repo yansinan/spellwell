@@ -5,7 +5,7 @@
 
 - **定位**：纯前端 ES Modules，无构建、无框架、无运行时依赖；后期可平移 Node 后端。
 - **当前阶段**：**P14 已完成 ✅**（语音输入基线与生产验收）；当前 `feat/p14-voice-vosk`
-  实验分支把字母模式主引擎切到 Vosk 受限词表（`/vosk/asr`），FunASR `/asr?language=en` 作为不可用回退；
+  实验分支只保留 Vosk 受限词表（`/vosk/asr`，项目内 `tools/vosk/` sidecar），已移除 FunASR 实现与回退；
   生产 Vosk 服务尚未部署。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
 - **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.3）。
 
@@ -236,13 +236,13 @@ tools/serve.mjs   零依赖静态服务器
 
 ## 下一步
 
-**P14：语音输入**——当前用 FunASR 旧 `/asr?language=en`（SenseVoice 英文提示）作为字母模式，
-`/v2/asr` 2pass 与 `?profile=letters` 保留可选；经同源代理把「念字母/整词/选项」接入
+**P14：语音输入**——当前 `feat/p14-voice-vosk` 分支用 Vosk 26 字母受限词表
+（项目内 `tools/vosk/` sidecar，同源 `/vosk/asr`，有流式 partial/final）；把「念字母/整词/选项」接入
 文本题型与选择/字母块题型；开关在 Sound 旁、默认关闭、缓存启用意图并跨题保持，
-开始/识别结束有提示音（只跟随语音开关）。先做 V0 真实字母识别验证。
+开始/识别结束有提示音（只跟随语音开关）。FunASR 实现已从该分支移除。
 
-方案、阶段任务书与验收标准见 [`VOICE_INPUT_PLAN.md`](docs/VOICE_INPUT_PLAN.md)、
-[`ADR-0061`](docs/decisions/0061-voice-input.md) 与 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
+方案、阶段任务书与验收标准见 [`VOSK_LETTERS.md`](docs/VOSK_LETTERS.md)、
+[`ADR-0062`](docs/decisions/0062-vosk-letter-recognition.md) 与 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
 
 **P15：运行中自适应队列（方案 B）**——本轮答错达标后立刻停止推新词，并换成复习题；
 见 [`ADR-0047`](docs/decisions/0047-adaptive-queue.md) 与 R-SCHED-09。

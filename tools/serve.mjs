@@ -20,54 +20,9 @@ const syncServer = process.env.SYNC_SERVER_URL ?? 'http://127.0.0.1:4010';
 // 直连服务(http://IP:4010) 需要去掉 /sync 前缀；
 // 经 nginx 域名(https://sync.z-core.cn) 必须保留 /sync 前缀
 const syncKeepPrefix = process.env.SYNC_KEEP_PREFIX === '1';
-// FunASR 官方 2pass 接口；浏览器只连接本站 /v2/asr，由这里转发到内网服务。
-const asrWsUrl = process.env.ASR_WS_URL ?? 'ws://100.66.66.249:8766/v2/asr';
-const asrHealthUrl = process.env.ASR_HEALTH_URL ?? (() => {
-  try {
-    const target = new URL(asrWsUrl);
-    target.protocol = target.protocol === 'wss:' ? 'https:' : 'http:';
-    target.pathname = '/v2/health';
-    target.search = '';
-    return target.toString();
-  } catch {
-    return 'http://127.0.0.1:8766/v2/health';
-  }
-})();
-// SpellWell 的字母模式走旧 /asr 的 SenseVoice 英文语言模式（V0 实测更稳定）。
-const asrLegacyUrl = process.env.ASR_LEGACY_URL ?? 'ws://100.66.66.249:8766/asr?language=en';
-const asrLegacyHealthUrl = process.env.ASR_LEGACY_HEALTH_URL ?? (() => {
-  try {
-    const target = new URL(asrLegacyUrl);
-    target.protocol = target.protocol === 'wss:' ? 'https:' : 'http:';
-    target.pathname = '/health';
-    target.search = '';
-    return target.toString();
-  } catch {
-    return 'http://127.0.0.1:8766/health';
-  }
-})();
-// Vosk 受限词表字母模式；与 FunASR 共用网关时是 /vosk/asr，也可独立部署。
-const asrVoskUrl = process.env.ASR_VOSK_URL ?? (() => {
-  try {
-    const target = new URL(asrWsUrl);
-    target.pathname = '/vosk/asr';
-    target.search = '';
-    return target.toString();
-  } catch {
-    return 'ws://127.0.0.1:8766/vosk/asr';
-  }
-})();
-const asrVoskHealthUrl = process.env.ASR_VOSK_HEALTH_URL ?? (() => {
-  try {
-    const target = new URL(asrVoskUrl);
-    target.protocol = target.protocol === 'wss:' ? 'https:' : 'http:';
-    target.pathname = '/vosk/health';
-    target.search = '';
-    return target.toString();
-  } catch {
-    return 'http://127.0.0.1:8766/vosk/health';
-  }
-})();
+// Vosk 受限词表字母模式：本项目自带的 sidecar（tools/vosk），默认本机 8767。
+const asrVoskUrl = process.env.ASR_VOSK_URL ?? 'ws://127.0.0.1:8767/vosk/asr';
+const asrVoskHealthUrl = process.env.ASR_VOSK_HEALTH_URL ?? 'http://127.0.0.1:8767/vosk/health';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -139,14 +94,6 @@ const server = createServer(async (request, response) => {
   if (pathname === '/admin') pathname = '/src/admin/index.html';
   else if (pathname.startsWith('/admin/')) pathname = `/src/admin/${pathname.slice('/admin/'.length)}`;
   if (pathname === '/sync-setup' || pathname === '/sync-setup/') pathname = '/src/sync/setup.html';
-  if (pathname === '/v2/health') {
-    forwardHealth(response, asrHealthUrl);
-    return;
-  }
-  if (pathname === '/health') {
-    forwardHealth(response, asrLegacyHealthUrl);
-    return;
-  }
   if (pathname === '/vosk/health') {
     forwardHealth(response, asrVoskHealthUrl);
     return;
@@ -215,9 +162,7 @@ server.listen(port, host, () => {
   console.log(`SpellWell dev server → http://${host}:${port}`);
   console.log(`Admin → http://${host}:${port}/admin`);
   console.log(`Sync proxy → ${syncServer}`);
-  console.log(`ASR proxy → ${asrWsUrl}`);
-  console.log(`ASR legacy proxy → ${asrLegacyUrl}`);
-  console.log(`ASR Vosk proxy → ${asrVoskUrl}`);
+  console.log(`Vosk ASR proxy → ${asrVoskUrl}`);
   console.log('Press Ctrl+C to stop.');
 });
 
@@ -229,13 +174,9 @@ server.on('upgrade', (request, socket, head) => {
     socket.destroy();
     return;
   }
-  const upstreamUrl = pathname === '/asr'
-    ? asrLegacyUrl
-    : pathname === '/vosk/asr'
-      ? asrVoskUrl
-    : pathname === '/v2/asr'
-      ? asrWsUrl
-      : null;
+  const upstreamUrl = pathname === '/vosk/asr'
+    ? asrVoskUrl
+    : null;
   if (!upstreamUrl) {
     socket.destroy();
     return;
@@ -255,7 +196,7 @@ server.on('upgrade', (request, socket, head) => {
     hostname: target.hostname,
     port: target.port || (secure ? 443 : 80),
     method: 'GET',
-    path: `${target.pathname}${target.search}` || '/v2/asr',
+    path: `${target.pathname}${target.search}` || '/vosk/asr',
     headers,
   });
   upstream.on('upgrade', (upstreamResponse, upstreamSocket, upstreamHead) => {

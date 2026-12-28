@@ -33,16 +33,11 @@ services:
       # 经 nginx 域名访问：sync.z-core.cn 把 /sync/* 转发到同步服务，所以保留前缀。
       - SYNC_SERVER_URL=https://sync.z-core.cn
       - SYNC_KEEP_PREFIX=1
-      # FunASR 官方 2pass 接口；浏览器只连接本站同源 /v2/asr。
-      # 生产经 funasr.z-core.cn 域名，不在公网 wx.z-core.cn 暴露 ASR。
-      - ASR_WS_URL=ws://funasr.z-core.cn/v2/asr
-      - ASR_HEALTH_URL=http://funasr.z-core.cn/v2/health
-      # 字母模式走旧 /asr 的 SenseVoice 英文语言模式（V0 实测）。
-      - ASR_LEGACY_URL=ws://funasr.z-core.cn/asr?language=en
-      - ASR_LEGACY_HEALTH_URL=http://funasr.z-core.cn/health
-      # Vosk 受限字母模式（当前实验分支默认；服务不可用时客户端回退旧 /asr）。
-      - ASR_VOSK_URL=ws://funasr.z-core.cn/vosk/asr
-      - ASR_VOSK_HEALTH_URL=http://funasr.z-core.cn/vosk/health
+      # 语音识别只走本项目自带的 vosk sidecar；不再接入 FunASR。
+      - ASR_VOSK_URL=ws://vosk:8767/vosk/asr
+      - ASR_VOSK_HEALTH_URL=http://vosk:8767/vosk/health
+    depends_on:
+      - vosk
     extra_hosts:
       - "helix:host-gateway"
       - "dewfor:host-gateway"
@@ -54,6 +49,38 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # 本项目自带的 Vosk 字母识别 sidecar（不再放在 funASR.docker）
+  vosk:
+    build:
+      context: ./tools/vosk
+    image: spellwell-vosk:local
+    container_name: spellwell-vosk
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./tools/vosk/models:/app/models:ro
+    environment:
+      - VOSK_HOST=0.0.0.0
+      - VOSK_PORT=8767
+      - VOSK_MAX_SESSIONS=8
+      - VOSK_MAX_SESSION_SECONDS=900
+      - TZ=Asia/Shanghai
+    ports:
+      - "127.0.0.1:8767:8767"
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8767/vosk/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     logging:
       driver: json-file
       options:
