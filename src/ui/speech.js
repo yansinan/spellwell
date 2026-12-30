@@ -72,6 +72,7 @@ export function createSpeechService({
   let wordTimer = null;
   let playbackState = 'idle';
   let pendingWordPlayback = false;
+  let spellingToken = 0;
   let levelRaf = null;
   let currentLevel = 0;
   const wordBytesCache = new Map();
@@ -205,7 +206,7 @@ export function createSpeechService({
     return utterance;
   };
 
-  const speak = (text, rate, selectedVoice = voice, allowFallback = true, prepause = false) => {
+  const speak = (text, rate, selectedVoice = voice, allowFallback = true, prepause = false, onFinish = null) => {
     if (!supported || typeof text !== 'string' || text.trim().length === 0) return false;
     if (activeWordSource) finishWordPlayback();
     let utterance = null;
@@ -216,13 +217,16 @@ export function createSpeechService({
       utterance = makeUtterance(text, rate, selectedVoice);
       activeUtterance = utterance;
       clearActiveTimer();
-      const finish = () => {
+      const finish = (skipOnFinish = false) => {
         if (activeUtterance !== utterance) return;
         activeUtterance = null;
         clearActiveTimer();
         setSpeaking(false);
         setPlaybackState('idle');
         notifyPlaybackIdle();
+        if (!skipOnFinish) {
+          try { onFinish?.(); } catch { /* ignore */ }
+        }
       };
       utterance.addEventListener?.('end', () => {
         finish();
@@ -237,8 +241,8 @@ export function createSpeechService({
         if (allowFallback && selectedVoice && !selectedVoice.localService) {
           const fallback = voices.find((item) => item.localService) ?? null;
           if (fallback) {
-            finish();
-            speak(text, rate, fallback, false);
+            finish(true);
+            speak(text, rate, fallback, false, false, onFinish);
             return;
           }
         }
@@ -361,12 +365,18 @@ export function createSpeechService({
     return promise;
   };
 
-  const playWordAudio = (text) => {
+  const playWordAudio = (text, { onEnd = null } = {}) => {
     const clean = typeof text === 'string' ? text.trim() : '';
     if (!clean || !audioSession) return false;
     const context = audioSession.ensureContext?.() ?? audioSession.getContext?.() ?? null;
     if (!context || typeof context.decodeAudioData !== 'function' || typeof context.createBufferSource !== 'function') return false;
     const token = ++wordPlaybackToken;
+    let ended = false;
+    const notifyEnd = () => {
+      if (ended) return;
+      ended = true;
+      try { onEnd?.(); } catch { /* ignore */ }
+    };
     pendingWordPlayback = true;
     setPlaybackState('loading');
     clearWordTimer();
@@ -410,6 +420,7 @@ export function createSpeechService({
           pendingWordPlayback = false;
           setPlaybackState('idle');
           stopLevelMeter();
+          notifyEnd();
         };
         pendingWordPlayback = false;
         setPlaybackState('speaking');
@@ -417,15 +428,21 @@ export function createSpeechService({
         source.start(0, decoded.offset, decoded.duration);
         startLevelMeter(analyser, token);
         wordTimer = setTimeoutImpl(() => {
-          if (token === wordPlaybackToken) finishWordPlayback();
+          if (token === wordPlaybackToken) {
+            finishWordPlayback();
+            notifyEnd();
+          }
         }, Math.min(15000, Math.max(3000, clean.length * 400 + 2000)));
         if (wordTimer && typeof wordTimer.unref === 'function') wordTimer.unref();
       } catch (error) {
         if (token !== wordPlaybackToken) return;
         finishWordPlayback();
-        if (error?.name === 'NotAllowedError' || /suspended/i.test(String(error?.message ?? ''))) return;
+        if (error?.name === 'NotAllowedError' || /suspended/i.test(String(error?.message ?? ''))) {
+          notifyEnd();
+          return;
+        }
         // 只有解码/网络失败才回退 speechSynthesis；回退前同步暂停语音，避免识别到朗读。
-        speak(clean, WORD_RATE, voice, true, true);
+        speak(clean, WORD_RATE, voice, true, true, notifyEnd);
       }
     })();
     return true;
@@ -453,6 +470,41 @@ export function createSpeechService({
     } catch { /* ignore preload failure */ }
   };
 
+  /**
+   * 答对后的复述：先按字母逐个读出（由 speechSynthesis 按逗号停顿），再播放单词音频。
+   * @param {string} text
+   * @param {{ onDone?: (() => void)|null }} [options]
+   */
+  const speakSpellingWord = (text, { onDone = null } = {}) => {
+    const clean = typeof text === 'string' ? text.trim() : '';
+    if (!clean) return false;
+    const letters = [...clean].filter((char) => /[a-z]/i.test(char)).map((char) => char.toUpperCase());
+    if (letters.length === 0) {
+      if (!playWordAudio(clean, { onEnd: onDone })) {
+        refresh();
+        speak(clean, WORD_RATE, voice, true, true, onDone);
+      }
+      return true;
+    }
+    const token = ++spellingToken;
+    let completed = false;
+    const done = () => {
+      if (completed) return;
+      completed = true;
+      try { onDone?.(); } catch { /* ignore */ }
+    };
+    const startWord = () => {
+      if (token !== spellingToken) return;
+      if (!playWordAudio(clean, { onEnd: done })) {
+        refresh();
+        if (!speak(clean, WORD_RATE, voice, true, true, done)) done();
+      }
+    };
+    const started = speak(`${letters.join(', ')}`, 0.82, voice, true, false, startWord);
+    if (!started) startWord();
+    return true;
+  };
+
   return {
     supported,
     ready() { return voicesReady; },
@@ -460,13 +512,16 @@ export function createSpeechService({
     get voices() { return [...voices]; },
     get playbackState() { return playbackState; },
     speakWord(text) {
+      spellingToken += 1;
       refresh();
       return playWordAudio(text) || speak(text, WORD_RATE);
     },
-    speakSentence(text) { refresh(); return speak(text, SENTENCE_RATE); },
-    speakGrapheme(text) { refresh(); return speak(text, 0.8); },
+    speakSpellingWord,
+    speakSentence(text) { spellingToken += 1; refresh(); return speak(text, SENTENCE_RATE); },
+    speakGrapheme(text) { spellingToken += 1; refresh(); return speak(text, 0.8); },
     preloadWord,
     stop() {
+      spellingToken += 1;
       wordPlaybackToken += 1;
       finishWordPlayback();
       setPlaybackState('idle');

@@ -119,6 +119,19 @@ test('voiceCoverage：朗读时语音按钮显示独立 paused 图标，音频�
   assertMatch(speech, /source\.start\(0, decoded\.offset, decoded\.duration\)/);
 });
 
+test('voiceCoverage：答对复述先逐字母再读单词，反馈复用顶部操作行', async () => {
+  assertMatch(speech, /const speakSpellingWord = \(text, \{ onDone = null \} = \{\}\) =>/);
+  assertMatch(speech, /letters\.join\(', '\)/);
+  assertMatch(speech, /playWordAudio\(clean, \{ onEnd: done \}\)/);
+  assertMatch(screen, /#speakCorrectWord\(advance\)/);
+  assertMatch(screen, /#speakCorrectWord\(onDone\)/);
+  assertMatch(screen, /speakSpellingWord\(word, \{ onDone \}\)/);
+  assert(!screen.includes('feedbackSpeechHtml'), '反馈区不再渲染第二套听单词/语音按钮');
+  assert(!screen.includes("querySelector('.sw-speech-actions')?.remove()"), '顶部朗读操作行不能被移除');
+  assertMatch(screen, /#ensureTopSentenceButton\(\)/);
+  assertMatch(screen, /actions\.appendChild\(button\)/);
+});
+
 test('voiceCoverage：错误识别字母在答案输入框内显示，并在正确字母到来时清除', () => {
   assertMatch(screen, /#showVoiceWrongInInput\(/);
   assertMatch(screen, /#showVoiceWrongInSlot\(/);

@@ -108,3 +108,4 @@
 | [0080](0080-next-word-prefetch-and-speech-state-icons.md) | 下一题单词音频预取与朗读/语音图标状态 | Accepted | 当前题预取下一题音频；Hear word loading 沙漏/speaking 耳朵声波；语音按钮图标+颜色状态 |
 | [0081](0081-trim-tts-silence-and-paused-voice-state.md) | 裁剪 TTS 首尾静音与独立 paused 语音状态 | Accepted | 播放有效语音段消除尾部静音空白；paused 暂停图标/颜色与 listening 区分 |
 | [0082](0082-volume-driven-waveform.md) | 基于真实音量的朗读/语音波形动画 | Accepted | 采集 RMS + AnalyserNode 驱动 CSS 柱状波形；speaking/listening 状态显示 |
+| [0083](0083-spell-before-word-and-reuse-top-actions.md) | 答对后逐字母再读单词，反馈复用顶部操作行 | Accepted | speakSpellingWord 先字母后单词；顶部 Hear word/语音/句子同一行，反馈不再新增按钮行 |

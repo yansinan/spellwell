@@ -497,7 +497,8 @@
 }
 
 .sw-feedback {
-  min-height: 26px;
+  min-height: 27px;
+  line-height: 27px;
   margin: 2px 0 0;
   font-family: var(--sw-font-en);
   font-size: 17px;

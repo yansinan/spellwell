@@ -162,9 +162,6 @@ export class PracticeScreen {
       }
     },
     onChange: (speaking) => {
-      for (const button of this.#root?.querySelectorAll?.('[data-action="speak-word"], [data-action="speak-sentence"]') ?? []) {
-        if (button.dataset.action === 'speak-sentence') button.classList.toggle('is-speaking', speaking);
-      }
       this.#speechSpeaking = Boolean(speaking);
       if (speaking) {
         // TTS 会打断当前语音流；开始朗读时清掉上一段的去重前缀，
@@ -178,6 +175,9 @@ export class PracticeScreen {
         if (this.#questionReading) this.#setVoiceInputPaused(false);
         this.#updateVoiceButton();
       } else {
+        for (const button of this.#root?.querySelectorAll?.('[data-action="speak-sentence"]') ?? []) {
+          button.classList.remove('is-speaking');
+        }
         if (this.#questionReading) this.#setQuestionReading(false);
         this.#voice.handleSpeechSpeaking(false);
         this.#updateVoiceButton();
@@ -2156,34 +2156,50 @@ export class PracticeScreen {
     return this.#speech.speakWord(String(this.#current?.bundle?.word?.text ?? ''));
   }
 
-  #speakSentence() {
-    const sentence = this.#current?.bundle?.sentences?.[0]?.text;
-    return sentence ? this.#speech.speakSentence(String(sentence)) : false;
+  #speakCorrectWord(onDone) {
+    const word = String(this.#current?.bundle?.word?.text ?? '');
+    if (!word) {
+      onDone?.();
+      return false;
+    }
+    if (typeof this.#speech.speakSpellingWord === 'function') {
+      return this.#speech.speakSpellingWord(word, { onDone });
+    }
+    onDone?.();
+    return false;
   }
 
-  #feedbackSpeechHtml() {
-    if (!this.#speech.supported) return '';
+  #speakSentence() {
     const sentence = this.#current?.bundle?.sentences?.[0]?.text;
-    return `
-      <div class="sw-feedback__speech">
-        <button type="button" class="sw-speech-button sw-speech-button--icon" data-action="speak-word" data-speech-state="${escapeHtml(this.#speechState)}" aria-label="Hear word">${this.#speechButtonIcon(this.#speechState)}</button>
-        ${this.#voiceInlineButtonHtml()}
-        ${sentence ? `<button type="button" class="sw-speech-button sw-speech-button--secondary" data-action="speak-sentence" aria-label="Hear sentence">${SPEAKER_ICON}<span>Hear sentence</span></button>` : ''}
-      </div>
-    `;
+    const started = sentence ? this.#speech.speakSentence(String(sentence)) : false;
+    const button = this.#root.querySelector('[data-action="speak-sentence"]');
+    if (button) button.classList.toggle('is-speaking', Boolean(started));
+    return started;
   }
 
   #bindFeedbackSpeech(container) {
-    container?.querySelector('[data-action="speak-word"]')?.addEventListener('click', () => {
-      sharedAudioSession.unlock();
-      this.#speakWord();
-    });
-    container?.querySelector('[data-action="speak-sentence"]')?.addEventListener('click', () => {
+    this.#ensureTopSentenceButton();
+    this.#bindVoiceToggle();
+    this.#updateSpeechButtons();
+  }
+
+  /** 反馈时把可复用的 Hear sentence 放进题目上方同一操作行，不在反馈区新建行。 */
+  #ensureTopSentenceButton() {
+    if (!this.#speech.supported) return;
+    const sentence = this.#current?.bundle?.sentences?.[0]?.text;
+    const actions = this.#root.querySelector('.sw-speech-actions');
+    if (!sentence || !actions || actions.querySelector('[data-action="speak-sentence"]')) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'sw-speech-button sw-speech-button--secondary';
+    button.dataset.action = 'speak-sentence';
+    button.setAttribute('aria-label', 'Hear sentence');
+    button.innerHTML = `${SPEAKER_ICON}<span>Hear sentence</span>`;
+    button.addEventListener('click', () => {
       sharedAudioSession.unlock();
       this.#speakSentence();
     });
-    this.#bindVoiceToggle();
-    this.#updateSpeechButtons();
+    actions.appendChild(button);
   }
 
   #scheduleRepair(result, spec) {
@@ -2241,8 +2257,31 @@ export class PracticeScreen {
     if (record && !result.wordCorrect && this.#variant !== 'exam') this.#scheduleRepair(result, spec);
     this.#updateDebug(result);
     // 在 await 之前调用，确保移动端仍处于用户手势上下文。
-    this.#speakWord();
-    this.#root.querySelector('.sw-speech-actions')?.remove();
+    if (result.wordCorrect) {
+      const specId = spec.specId;
+      let advanced = false;
+      let fallbackTimer = null;
+      const advance = () => {
+        if (advanced) return;
+        if (!this.#current || this.#current.spec.specId !== specId) return;
+        advanced = true;
+        if (fallbackTimer !== null) {
+          clearTimeout(fallbackTimer);
+          this.#timers.delete(fallbackTimer);
+          fallbackTimer = null;
+        }
+        this.#schedule(() => {
+          if (!this.#current || this.#current.spec.specId !== specId) return;
+          this.#session.advance();
+          this.#renderCurrent();
+        }, 250);
+      };
+      const wordLength = [...String(this.#current?.bundle?.word?.text ?? '')].length;
+      fallbackTimer = this.#schedule(advance, Math.max(3500, wordLength * 750 + 2800));
+      this.#speakCorrectWord(advance);
+    } else {
+      this.#speakWord();
+    }
     if (record && this.#onResult) {
       try {
         await this.#onResult(result);
@@ -2258,16 +2297,13 @@ export class PracticeScreen {
     if (result.wordCorrect) {
       this.#sound.correct();
       stage?.classList.add('is-correct');
-      if (feedback) feedback.innerHTML = `<strong>Yes! ${answer}.</strong>${this.#feedbackSpeechHtml()}`;
+      if (feedback) feedback.innerHTML = `<strong>Yes! ${answer}.</strong>`;
       this.#bindFeedbackSpeech(feedback);
       for (const button of this.#root.querySelectorAll('button, input')) {
-        if (/** @type {HTMLElement} */ (button).dataset.action?.startsWith('speak')) continue;
+        const action = /** @type {HTMLElement} */ (button).dataset.action;
+        if (action?.startsWith('speak') || action === 'voice' || action === 'voice-status') continue;
         /** @type {HTMLButtonElement|HTMLInputElement} */ (button).disabled = true;
       }
-      this.#schedule(() => {
-        this.#session.advance();
-        this.#renderCurrent();
-      }, 1500);
       return;
     }
 
@@ -2281,13 +2317,11 @@ export class PracticeScreen {
         ? `
           <span class="sw-feedback__title">Not quite.</span>
           <span class="sw-feedback__answer">Select <strong>every</strong> word with <strong>${focusText}</strong>.</span>
-          ${this.#feedbackSpeechHtml()}
           <button type="button" class="sw-text-button" data-action="retry">Try again</button>
         `
         : `
           <span class="sw-feedback__title">Not quite.</span>
           <span class="sw-feedback__answer">The word is <strong>${answer}</strong>.</span>
-          ${this.#feedbackSpeechHtml()}
           <button type="button" class="sw-text-button" data-action="retry">Try again</button>
         `;
       this.#bindFeedbackSpeech(feedback);
@@ -2295,7 +2329,8 @@ export class PracticeScreen {
         // 考试不给第二次机会：只需看到正确答案。
         feedback.querySelector('[data-action="retry"]')?.remove();
         for (const control of this.#root.querySelectorAll('button, input')) {
-          if (control.dataset.action?.startsWith('speak')) continue;
+          const action = control.dataset.action;
+          if (action?.startsWith('speak') || action === 'voice' || action === 'voice-status') continue;
           control.disabled = true;
         }
       } else {

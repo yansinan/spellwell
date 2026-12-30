@@ -143,6 +143,32 @@ test('voiceWordAudio：播放时裁掉首尾静音，按真实语音时长结束
   assert(Math.abs(args[2] - 3.08) < 0.001, '终点留 40ms 余量');
 });
 
+test('voiceWordAudio：答对复述先逐字母再播放单词音频', async () => {
+  const context = new FakeAudioContext();
+  const synth = fakeSynth();
+  const utterances = [];
+  synth.speak = (utterance) => { utterances.push(utterance); synth.spoken.push(utterance); };
+  const service = createSpeechService({
+    synth,
+    Utterance: FakeUtterance,
+    storage: null,
+    audioSession: makeSession(context),
+    fetchImpl: () => Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }),
+  });
+  let done = 0;
+  assertEqual(service.speakSpellingWord('desk', { onDone: () => { done += 1; } }), true);
+  assertEqual(utterances.length, 1);
+  assertEqual(utterances[0].text, 'D, E, S, K');
+  utterances[0].emit('start');
+  utterances[0].emit('end');
+  await flush();
+  assertEqual(context.sources.length, 1);
+  assertEqual(context.sources[0].started, 1);
+  assertEqual(done, 0);
+  context.sources[0].onended();
+  assertEqual(done, 1);
+});
+
 test('voiceWordAudio：AudioContext 未解锁时回退 SpeechSynthesis，不提前暂停语音', async () => {
   const context = new FakeAudioContext();
   context.state = 'suspended';
