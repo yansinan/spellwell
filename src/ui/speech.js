@@ -58,6 +58,7 @@ export function createSpeechService({
   fetchImpl = globalThis.fetch ?? null,
   onPlaybackIdle = null,
   onPlaybackStateChange = null,
+  onLevelChange = null,
   wordAudioUrl = (text) => `/tts/word?text=${encodeURIComponent(String(text ?? '').toLowerCase())}&v=1`,
 } = {}) {
   const supported = Boolean(synth && Utterance && typeof synth.speak === 'function');
@@ -71,6 +72,8 @@ export function createSpeechService({
   let wordTimer = null;
   let playbackState = 'idle';
   let pendingWordPlayback = false;
+  let levelRaf = null;
+  let currentLevel = 0;
   const wordBytesCache = new Map();
   const wordBufferCache = new Map();
   const readyWordUrls = new Set();
@@ -98,6 +101,43 @@ export function createSpeechService({
     playbackState = next;
     try { onPlaybackStateChange?.(next); } catch { /* ignore */ }
   };
+  const setLevel = (level) => {
+    const next = Math.max(0, Math.min(1, Number(level) || 0));
+    if (Math.abs(next - currentLevel) < 0.01) return;
+    currentLevel = next;
+    try { onLevelChange?.(next); } catch { /* ignore */ }
+  };
+  const stopLevelMeter = () => {
+    if (levelRaf !== null && typeof globalThis.cancelAnimationFrame === 'function') {
+      try { globalThis.cancelAnimationFrame(levelRaf); } catch { /* ignore */ }
+    }
+    levelRaf = null;
+    setLevel(0);
+  };
+  const startLevelMeter = (analyser, token) => {
+    const raf = typeof globalThis.requestAnimationFrame === 'function'
+      ? globalThis.requestAnimationFrame.bind(globalThis)
+      : null;
+    if (!analyser || typeof raf !== 'function' || typeof analyser.getByteTimeDomainData !== 'function') return;
+    const data = new Uint8Array(Number(analyser.fftSize) || 32);
+    const tick = () => {
+      if (token !== wordPlaybackToken || !activeWordSource) return;
+      try {
+        analyser.getByteTimeDomainData(data);
+        let sumSquares = 0;
+        for (let index = 0; index < data.length; index += 1) {
+          const value = (data[index] - 128) / 128;
+          sumSquares += value * value;
+        }
+        setLevel(Math.sqrt(sumSquares / data.length) * 4);
+      } catch {
+        setLevel(0);
+        return;
+      }
+      levelRaf = raf(tick);
+    };
+    levelRaf = raf(tick);
+  };
   const clearWordTimer = () => {
     if (wordTimer === null) return;
     clearTimeoutImpl(wordTimer);
@@ -115,6 +155,7 @@ export function createSpeechService({
   const finishWordPlayback = () => {
     clearWordTimer();
     stopWordSource();
+    stopLevelMeter();
     pendingWordPlayback = false;
     setSpeaking(false);
     setPlaybackState('idle');
@@ -329,6 +370,7 @@ export function createSpeechService({
     pendingWordPlayback = true;
     setPlaybackState('loading');
     clearWordTimer();
+    stopLevelMeter();
     stopWordSource();
     if (activeUtterance) {
       activeUtterance = null;
@@ -349,6 +391,16 @@ export function createSpeechService({
         const source = context.createBufferSource();
         source.buffer = decoded.buffer;
         source.connect(context.destination);
+        let analyser = null;
+        if (typeof context.createAnalyser === 'function') {
+          try {
+            analyser = context.createAnalyser();
+            analyser.fftSize = 32;
+            source.connect(analyser);
+          } catch {
+            analyser = null;
+          }
+        }
         activeWordSource = source;
         source.onended = () => {
           if (activeWordSource !== source) return;
@@ -357,11 +409,13 @@ export function createSpeechService({
           setSpeaking(false);
           pendingWordPlayback = false;
           setPlaybackState('idle');
+          stopLevelMeter();
         };
         pendingWordPlayback = false;
         setPlaybackState('speaking');
         setSpeaking(true);
         source.start(0, decoded.offset, decoded.duration);
+        startLevelMeter(analyser, token);
         wordTimer = setTimeoutImpl(() => {
           if (token === wordPlaybackToken) finishWordPlayback();
         }, Math.min(15000, Math.max(3000, clean.length * 400 + 2000)));

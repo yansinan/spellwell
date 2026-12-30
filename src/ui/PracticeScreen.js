@@ -84,7 +84,6 @@ function escapeHtml(value) {
 const SPEAKER_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 const EAR_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 2.6-1.5 3.9-2.8 5-1 1-1.7 1.8-1.7 3.2a2.5 2.5 0 0 1-5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.2-.7 1.9-1.5 2.5-1 .8-1.5 1.4-1.5 2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 const WAIT_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M7 4h10M7 20h10M8 4c0 4 3 5 4 8-1 3-4 4-4 8M16 4c0 4-3 5-4 8 1 3 4 4 4 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const EAR_SPEAK_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5.5 9.5a5.5 5.5 0 0 1 11 0c0 2.6-1.5 3.9-2.8 5-1 1-1.7 1.8-1.7 3.2a2.5 2.5 0 0 1-5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 9.5a2.5 2.5 0 0 1 5 0c0 1.2-.7 1.9-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M18 8.5c1.4 1.5 1.4 5.5 0 7M21 6c2.6 3 2.6 9 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`;
 
 
 export class PracticeScreen {
@@ -129,6 +128,10 @@ export class PracticeScreen {
     sound: this.#sound,
     backend: this.#voiceBackend,
     audioSession: sharedAudioSession,
+    onLevel: (level) => {
+      this.#voiceLevel = level;
+      this.#applyWaveLevel();
+    },
     onTranscript: (text, event) => this.#applyVoiceTranscript(text, event),
     onPartial: (text, event) => this.#applyVoicePartial(text, event),
     onStateChange: (state) => {
@@ -146,6 +149,10 @@ export class PracticeScreen {
     onPlaybackStateChange: (state) => {
       this.#speechState = state;
       this.#updateSpeechButtons();
+    },
+    onLevelChange: (level) => {
+      this.#speechLevel = level;
+      this.#applyWaveLevel();
     },
     onPlaybackIdle: () => {
       if (this.#speechSpeaking) return;
@@ -190,6 +197,8 @@ export class PracticeScreen {
   #speechSpeaking = false;
   #questionReading = false;
   #speechState = 'idle';
+  #voiceLevel = 0;
+  #speechLevel = 0;
 
   /**
    * @param {{
@@ -987,6 +996,7 @@ export class PracticeScreen {
 
   /** 人头说话图标，用附加符号区分 listening / heard / connecting / error。 */
   #voiceStatusIcon(status) {
+    if (status === 'listening') return this.#waveformHtml('voice', this.#voiceLevel);
     const head = '<circle cx="8.5" cy="8" r="3" fill="currentColor"/><path d="M3 19c.6-3.4 2.8-5.2 5.5-5.2s4.9 1.8 5.5 5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
     let mark = '';
     if (status === 'listening') {
@@ -1016,8 +1026,35 @@ export class PracticeScreen {
   /** 朗读按钮图标：idle 耳朵 / loading 沙漏等待 / speaking 耳朵+声波。 */
   #speechButtonIcon(state) {
     if (state === 'loading') return WAIT_ICON;
-    if (state === 'speaking') return EAR_SPEAK_ICON;
+    if (state === 'speaking') return this.#waveformHtml('speech', this.#speechLevel);
     return EAR_ICON;
+  }
+
+  #waveformHtml(kind, level) {
+    const weights = kind === 'voice' ? [0.7, 1, 0.8, 0.55] : [0.65, 0.9, 1, 0.75, 0.5];
+    return `<span class="sw-waveform sw-waveform--${kind}" data-waveform="${kind}" aria-hidden="true">${weights
+      .map((weight) => `<span class="sw-waveform__bar" style="transform: scaleY(${this.#waveScale(level, weight)});"></span>`)
+      .join('')}</span>`;
+  }
+
+  #waveScale(level, weight) {
+    const value = Math.max(0, Math.min(1, Number(level) || 0));
+    return (0.18 + value * weight * 0.82).toFixed(3);
+  }
+
+  #applyWaveLevel() {
+    if (!this.#root?.querySelectorAll) return;
+    const apply = (kind, level) => {
+      const weights = kind === 'voice' ? [0.7, 1, 0.8, 0.55] : [0.65, 0.9, 1, 0.75, 0.5];
+      for (const wave of this.#root.querySelectorAll(`[data-waveform="${kind}"]`)) {
+        const bars = wave.querySelectorAll?.('.sw-waveform__bar') ?? [];
+        bars.forEach((bar, index) => {
+          bar.style.transform = `scaleY(${this.#waveScale(level, weights[index] ?? 0.7)})`;
+        });
+      }
+    };
+    apply('voice', this.#voiceLevel);
+    apply('speech', this.#speechLevel);
   }
 
   #updateSpeechButtons() {
@@ -1028,6 +1065,7 @@ export class PracticeScreen {
       button.classList.toggle('is-speaking', state === 'speaking');
       button.innerHTML = this.#speechButtonIcon(state);
     }
+    this.#applyWaveLevel();
   }
 
   /** 显式暂停/恢复麦克风发送；朗读、答题确认、切题期间由这里统一控制。 */
@@ -1088,6 +1126,7 @@ export class PracticeScreen {
       statusButton.setAttribute('title', `Voice input: ${label}`);
       statusButton.innerHTML = this.#voiceStatusIcon(visual);
     }
+    this.#applyWaveLevel();
   }
 
   #voiceTextInput() {

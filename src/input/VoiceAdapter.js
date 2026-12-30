@@ -101,6 +101,7 @@ function classifyMediaError(error) {
  *   onFinal?: (event: {text: string, final: boolean, streamId: string}) => void,
  *   onInterim?: (text: string) => void,
  *   onError?: (code: string, message?: string) => void,
+ *   onLevel?: (level: number) => void,
  *   mediaDevices?: { getUserMedia?: Function }|null,
  *   AudioContextClass?: any,
  *   WebSocketClass?: any,
@@ -148,6 +149,7 @@ export class VoiceAdapter {
     this.onFinal = options.onFinal ?? null;
     this.onInterim = options.onInterim ?? null;
     this.onError = options.onError ?? null;
+    this.onLevel = options.onLevel ?? null;
 
     this.active = false;
     this.generation = 0;
@@ -262,6 +264,17 @@ export class VoiceAdapter {
     } catch (error) {
       console.warn('[SpellWell] voice state handler failed', error);
     }
+  }
+
+  /**
+   * 将当前麦克风 PCM 的 RMS 归一化为 0..1，供 UI 驱动音量波形。
+   * @param {number} level
+   */
+  emitLevel(level) {
+    const normalized = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0;
+    try {
+      this.onLevel?.(normalized);
+    } catch { /* ignore UI level errors */ }
   }
 
   /** @param {string} code @param {string} [message] */
@@ -410,6 +423,12 @@ export class VoiceAdapter {
     if (!this.active || !this.streaming || generation !== this.generation) return;
     const input = event?.inputBuffer?.getChannelData?.(0);
     if (!input || input.length === 0) return;
+    let sumSquares = 0;
+    for (let index = 0; index < input.length; index += 1) {
+      const sample = Number(input[index]) || 0;
+      sumSquares += sample * sample;
+    }
+    this.emitLevel(Math.sqrt(sumSquares / input.length) * 5);
     const sourceRate = Number(this.context?.sampleRate) || VOICE_SAMPLE_RATE;
     const ratio = sourceRate / VOICE_SAMPLE_RATE;
     const output = [];
@@ -653,6 +672,7 @@ export class VoiceAdapter {
     this.streaming = false;
     this.prebuffer = [];
     this.prebufferBytes = 0;
+    this.emitLevel(0);
   }
 
   /** 恢复发送音频。 */
@@ -680,6 +700,7 @@ export class VoiceAdapter {
     if (this.stopPromise) return this.stopPromise;
     this.stopRequested = true;
     this.streaming = false;
+    this.emitLevel(0);
     this.releaseAudio();
     this.stopPromise = new Promise((resolve) => {
       this.stopResolve = resolve;

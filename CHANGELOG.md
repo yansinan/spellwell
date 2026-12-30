@@ -26,6 +26,7 @@
   前端默认语音后端切换为 Moonshine small-streaming（`?voice=vosk` 可回退 Vosk）。
 - **语音只做逐字母拼写（ADR-0072）**：取消目标词/单位/选项整词热词；Vosk grammar 固定 26 字母 + `[unk]`，Moonshine 不再把普通整词拆成字母，`extractVoiceLetters` 忽略多字母 word token。
 - **错误识别字母可视化（ADR-0073）**：错误字母直接出现在答案输入框值中并以 `--sw-wrong` 警示色显示（不再单独放徽标），正确字母到来后替换；非输入题型保留 inline `!` 徽标。
+- **音量驱动波形（ADR-0082）**：语音 listening 用采集 PCM 的 RMS 驱动 4 柱波形（顶部/行内同步），朗读 speaking 用 AnalyserNode 驱动 5 柱波形；无新增依赖或资源；
 - **裁剪 TTS 静音与 paused 语音状态（ADR-0081）**：单词音频播放裁掉首尾静音（阈值 0.006、40ms 余量），消除朗读结束后约 1s 的无声等待；语音按钮增加 paused 图标/中性色，与 listening 的声波/sky 色区分；
 - **下一题音频预取与状态图标（ADR-0080）**：当前题渲染时后台预取下一题单词音频；Hear word 按播放状态切换耳朵/沙漏/耳朵声波图标与颜色；顶部与行内语音按钮共用图标+颜色状态（listening 为等待用户语音的 sky 色）。
 - **只暂停 ASR 发送与新题输入区灰化（ADR-0079）**：`VoiceAdapter.pause()/resume()` 只切换发送门控，保留麦克风轨/AudioContext/WebSocket，不再重新请求麦克风；开始练习不再 primeMicrophone；新题首次朗读输入区灰化（保留高度）且选项块保持可见可点，成功反馈不隐藏任何输入。

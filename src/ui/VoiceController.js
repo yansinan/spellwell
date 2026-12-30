@@ -46,6 +46,7 @@ function defaultStorage() {
  *   onTranscript?: ((text: string, event?: any) => void)|null,
  *   onPartial?: ((text: string, event?: {source?: string}) => void)|null,
  *   onStateChange?: ((state: {status: string, enabled: boolean, label: string, supported: boolean}) => void)|null,
+ *   onLevel?: ((level: number) => void)|null,
  *   documentRef?: { visibilityState?: string, addEventListener?: Function, removeEventListener?: Function }|null,
  *   windowRef?: { addEventListener?: Function, removeEventListener?: Function }|null,
  *   storageKey?: string,
@@ -63,6 +64,7 @@ export function createVoiceController({
   onTranscript = null,
   onPartial = null,
   onStateChange = null,
+  onLevel = null,
   documentRef = typeof document !== 'undefined' ? document : null,
   windowRef = typeof window !== 'undefined' ? window : null,
   storageKey = VOICE_STORAGE_KEY,
@@ -83,6 +85,7 @@ export function createVoiceController({
   let lifecycleAttached = false;
   let lastError = null;
   let grammarWords = [];
+  let lastLevel = 0;
 
   const log = (...args) => {
     try {
@@ -99,6 +102,10 @@ export function createVoiceController({
       onFinal: (event) => handleFinal(event),
       onInterim: (text, event) => handleInterim(text, event),
       onError: (code, message) => { lastError = { code, message }; },
+      onLevel: (level) => {
+        lastLevel = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0;
+        try { onLevel?.(lastLevel); } catch { /* ignore */ }
+      },
     };
     adapter = typeof createAdapter === 'function'
       ? createAdapter(handlers)
@@ -386,6 +393,7 @@ export function createVoiceController({
     get enabled() { return enabled; },
     get supported() { return supported; },
     get label() { return voiceStatusLabel(status); },
+    get level() { return lastLevel; },
     get lastError() { return lastError; },
   };
 }

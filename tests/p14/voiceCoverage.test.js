@@ -92,7 +92,10 @@ test('voiceCoverage：当前题预取下一题单词音频，朗读按钮与语�
   assertMatch(screen, /const nextSpec = this\.#session\?\.specs\?\.\[this\.#session\?\.currentIndex \+ 1\];/);
   assertMatch(screen, /const nextWord = this\.#session\.getWordText\(nextSpec\.target\.id\);[\s\S]*?this\.#speech\.preloadWord\?\.\(nextWord\);/);
   assertMatch(screen, /const WAIT_ICON = /);
-  assertMatch(screen, /const EAR_SPEAK_ICON = /);
+  assertMatch(screen, /#waveformHtml\('speech', this\.#speechLevel\)/);
+  assertMatch(screen, /#waveformHtml\('voice', this\.#voiceLevel\)/);
+  assertMatch(screen, /data-waveform="\$\{kind\}"/);
+  assertMatch(screen, /#applyWaveLevel\(\)/);
   assertMatch(screen, /#speechButtonIcon\(state\)/);
   assertMatch(screen, /#updateSpeechButtons\(\)/);
   assertMatch(screen, /button\.dataset\.speechState = state;/);

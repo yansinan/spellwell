@@ -16,7 +16,9 @@ HTMLAudioElement）；例句与字母仍使用浏览器原生 `speechSynthesis`�
   pause/resume 只暂停 ASR 发送，保留麦克风与 AudioContext，不重新请求权限（ADR-0079）；
 - 当前题渲染时预取当前词（前景）和下一题单词（后台）；
 - 单词音频播放前裁剪首尾静音（阈值 0.006、40ms 余量），播放状态与真实语音结束对齐；
-- 语音按钮在 TTS/锁定期间显示 `paused`（人头+暂停双竖条、中性色），结束后回到 `listening`（人头+声波、sky 色）；
+- 语音按钮在 TTS/锁定期间显示 `paused`（人头+暂停双竖条、中性色），结束后回到 `listening`（sky 色 4 柱波形，由麦克风 PCM RMS 驱动）；
+- Hear word 的 `speaking` 显示主绿色 5 柱波形（由 AnalyserNode 输出音量驱动）；
+- 朗读状态 3 种（idle/loading/speaking）；语音底层状态 7 种 + paused 视觉状态共 8 种；
 - Hear word 只显示图标：idle 耳朵、loading 沙漏+peach 浅色呼吸、speaking 耳朵声波+主绿色；
 - 顶部与行内语音按钮共用图标+颜色状态（listening 为 sky 色声波，connecting 虚线圆点，heard 勾，error 感叹号）；语音开启时在同一行动态显示人头语音状态图标按钮，
   状态与右上角语音按钮同步（listening 波纹、heard 勾、connecting 圆点、error 感叹号）；

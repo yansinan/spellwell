@@ -1288,6 +1288,39 @@ code {
   display: block;
 }
 
+.sw-waveform {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.sw-waveform--voice {
+  width: 18px;
+  height: 16px;
+}
+
+.sw-waveform--speech {
+  width: 22px;
+  height: 18px;
+}
+
+.sw-waveform__bar {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: var(--sw-radius-pill);
+  background: currentColor;
+  transform-origin: center;
+  transition: transform 90ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-waveform__bar {
+    transition: none;
+  }
+}
+
 
 .sw-admin__sync-status {
   display: grid;
