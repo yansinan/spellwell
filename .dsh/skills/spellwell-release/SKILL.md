@@ -55,7 +55,7 @@ node tests/runTests.js --phase=p0   # 改文档版本/追溯矩阵时也要跑
   与 `/vosk` 只做 302 跳转到 `spellwell.fa.z-core.cn`，以后不再改 dewfor。
 - Vosk grammar：只含 26 字母 + `[unk]`；客户端整词/单位/选项会被忽略，只做逐字母拼写（ADR-0072）。
   Moonshine 不把普通整词拆成字母；错误字母直接显示在文本输入框值内并以警示色区分，
-  正确字母到来后替换（非输入题型用 inline `!` 徽标；ADR-0073）；iOS TTS 后重建麦克风采集
+  正确字母到来后替换；T-SEQUENCE/T-FILL/T-SEGMENT 的错误字母显示在答案槽位；600ms hold 且 ensemble 只显示 Moonshine 错误（ADR-0073/0075）；iOS TTS 后重建麦克风采集
   （ADR-0074），播放按钮按 speech 状态恢复。
 - 浏览器验证可用 Chromium 假麦克风 + 真实 Vosk：`--use-fake-device-for-media-stream
   --use-fake-ui-for-media-stream --use-file-for-fake-audio-capture=<16k mono wav>`；

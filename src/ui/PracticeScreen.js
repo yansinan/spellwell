@@ -21,6 +21,7 @@ import { buildReport, summarizeSession } from './analytics.js';
 import { buildCompletionSummary } from './completionSummary.js';
 import { selectPrompt, selectRecallPrompt } from './promptSelector.js';
 import { createSpeechService } from './speech.js';
+import { createVoiceWrongGate } from './voiceWrongGate.js';
 import { createVoiceController, voiceStatusLabel } from './VoiceController.js';
 import {
   advanceVoiceLetter,
@@ -118,11 +119,12 @@ export class PracticeScreen {
   #variant = 'practice';
   #onRetestWrong;
   #sound = createSoundPlayer();
+  #voiceBackend = voiceBackendFromLocation();
   #voice = createVoiceController({
     sound: this.#sound,
-    backend: voiceBackendFromLocation(),
-    onTranscript: (text) => this.#applyVoiceTranscript(text),
-    onPartial: (text) => this.#applyVoicePartial(text),
+    backend: this.#voiceBackend,
+    onTranscript: (text, event) => this.#applyVoiceTranscript(text, event),
+    onPartial: (text, event) => this.#applyVoicePartial(text, event),
     onStateChange: (state) => {
       if (state.status === 'off' || state.status === 'error' || state.status === 'unavailable') {
         this.#voiceUtteranceFed = '';
@@ -154,6 +156,9 @@ export class PracticeScreen {
   #voiceUnitPending = '';
   #voiceSegmentUnit = 0;
   #voiceWrong = null;
+  #voiceWrongSlot = null;
+  #voiceWrongGate = createVoiceWrongGate();
+  #voiceEventSource = '';
 
   /**
    * @param {{
@@ -273,6 +278,7 @@ export class PracticeScreen {
     this.#clearDrag();
     if (this.#voiceOptionTimer) clearTimeout(this.#voiceOptionTimer);
     this.#voiceOptionTimer = null;
+    this.#voiceWrongGate.dispose();
     this.#speech.stop();
     this.#voice.destroy();
     this.#stopClock();
@@ -520,10 +526,6 @@ export class PracticeScreen {
       : `<button type="button" class="sw-text-button" data-action="clear" data-focus-key="action:clear" ${this.#events.length === 0 ? 'disabled' : ''}>Clear</button>`;
     // 正确输入会自动确认；错误/不会做只有 Don't know 一个主动提交入口。
     const giveUp = '<button type="button" class="sw-dont-know" data-action="dont-know" data-focus-key="action:dont-know">Don\'t know</button>';
-    const wrongBadge = isType || isEdit || isJudge || isCloze
-      ? ''
-      : this.#voiceWrongBadgeHtml('sw-voice-wrong--inline');
-
     return `
       <div class="sw-practice${animate ? '' : ' sw-practice--static'}" data-type="${escapeHtml(spec.typeId)}" data-word-id="${escapeHtml(bundle.word.id)}">
         ${this.#headerTemplate(progress)}
@@ -536,7 +538,6 @@ export class PracticeScreen {
           ${promptHtml}
           ${hintHtml}
           ${wordSpeechHtml}
-          ${wrongBadge}
 
           ${slots}
           ${tiles}
@@ -823,6 +824,7 @@ export class PracticeScreen {
 
   #activateAnswerButton(button) {
     if (this.#locked || /** @type {HTMLButtonElement} */ (button).disabled) return;
+    this.#clearVoiceWrongLetter();
     const spec = this.#current.spec;
     if (button.hasAttribute('data-unit-id')) {
       this.#activateTile(/** @type {HTMLElement} */ (button).dataset.unitId ?? '');
@@ -996,31 +998,13 @@ export class PracticeScreen {
   }
 
   /**
-   * 错误识别字母提示：放在答案输入框内（非输入题型放在语音按钮下方）。
-   * @param {string} [extraClass]
-   * @returns {string}
+   * ensemble 模式下只显示 Moonshine 的错误字母（Vosk partial 抖动大，
+   * 但 Vosk 的正确字母仍会被接受）；同时受 600ms hold gate 节流。
+   * @returns {boolean}
    */
-  #voiceWrongBadgeHtml(extraClass = '') {
-    return `<span class="sw-voice-wrong${extraClass ? ` ${extraClass}` : ''}" data-role="voice-wrong" role="status" aria-live="polite" hidden><span class="sw-voice-wrong__icon" aria-hidden="true">!</span><span class="sw-voice-wrong__letter" data-role="voice-wrong-letter"></span></span>`;
-  }
-
-  /** @returns {HTMLElement|null} */
-  #voiceWrongBadge() {
-    return /** @type {HTMLElement|null} */ (this.#root.querySelector('[data-role="voice-wrong"]'));
-  }
-
-  /** 非文本题型：显示在语音按钮下方的 inline 徽标。 @param {string} letter */
-  #showVoiceWrongLetter(letter) {
-    const normalized = String(letter ?? '').toLowerCase();
-    if (!/^[a-z'-]$/.test(normalized)) return;
-    const badge = this.#voiceWrongBadge();
-    if (!badge) return;
-    badge.hidden = false;
-    badge.setAttribute('aria-label', `Wrong letter ${normalized}`);
-    const letterNode = badge.querySelector('[data-role="voice-wrong-letter"]');
-    if (letterNode) letterNode.textContent = normalized;
-    badge.closest('.sw-type-row')?.classList.add('is-voice-wrong');
-    console.info('[SpellWell voice] wrong-letter', { letter: normalized, surface: 'badge' });
+  #shouldShowVoiceWrong() {
+    if (this.#voiceBackend === 'ensemble' && this.#voiceEventSource === 'vosk') return false;
+    return this.#voiceWrongGate.canShow();
   }
 
   /**
@@ -1033,15 +1017,56 @@ export class PracticeScreen {
   #showVoiceWrongInInput(input, base, letter) {
     const normalized = String(letter ?? '').toLowerCase();
     if (!/^[a-z'-]$/.test(normalized)) return;
+    if (!this.#shouldShowVoiceWrong()) return;
     this.#voiceWrong = { input, base, letter: normalized };
     input.value = `${base}${normalized}`;
     input.closest('.sw-type-row')?.classList.add('is-voice-wrong');
     input.setAttribute('aria-invalid', 'true');
+    this.#voiceWrongGate.markShown();
     console.info('[SpellWell voice] wrong-letter', { letter: normalized, surface: 'input' });
+  }
+
+  /**
+   * T-SEQUENCE/T-FILL：错误字母显示在下一个空槽位；
+   * T-SEGMENT：在字母行末尾临时追加一个警示槽位显示错误字母。
+   * @param {string} letter
+   */
+  #showVoiceWrongInSlot(letter) {
+    const normalized = String(letter ?? '').toLowerCase();
+    if (!/^[a-z'-]$/.test(normalized)) return;
+    if (!this.#shouldShowVoiceWrong()) return;
+    const spec = this.#current?.spec;
+    if (!spec) return;
+    let slot = this.#voiceWrongSlot;
+    if (!slot || !slot.element?.isConnected) {
+      if (spec.typeId === 'T-SEGMENT') {
+        const container = this.#root.querySelector('.sw-segments');
+        if (!container) return;
+        const element = document.createElement('span');
+        element.className = 'sw-slot sw-slot--blank sw-slot--voice-wrong';
+        element.dataset.role = 'voice-segment-wrong';
+        element.setAttribute('aria-label', 'Wrong letter');
+        container.appendChild(element);
+        slot = { element, baseText: '', created: true };
+      } else {
+        const selector = spec.typeId === 'T-FILL'
+          ? '.sw-slot--blank:not(.is-filled)'
+          : '.sw-slots [data-slot-index]:not(.is-filled)';
+        const element = /** @type {HTMLElement|null} */ (this.#root.querySelector(selector));
+        if (!element) return;
+        slot = { element, baseText: element.textContent ?? '', created: false };
+      }
+      this.#voiceWrongSlot = slot;
+    }
+    slot.element.textContent = normalized;
+    slot.element.classList.add('is-voice-wrong');
+    this.#voiceWrongGate.markShown();
+    console.info('[SpellWell voice] wrong-letter', { letter: normalized, surface: 'slot' });
   }
 
   /** @param {{ restore?: boolean }} [options] */
   #clearVoiceWrongLetter({ restore = true } = {}) {
+    this.#voiceWrongGate.reset();
     const wrong = this.#voiceWrong;
     this.#voiceWrong = null;
     if (wrong?.input) {
@@ -1050,13 +1075,13 @@ export class PracticeScreen {
       input.closest('.sw-type-row')?.classList.remove('is-voice-wrong');
       input.removeAttribute('aria-invalid');
     }
-    const badge = this.#voiceWrongBadge();
-    if (!badge) return;
-    badge.hidden = true;
-    badge.removeAttribute('aria-label');
-    const letterNode = badge.querySelector('[data-role="voice-wrong-letter"]');
-    if (letterNode) letterNode.textContent = '';
-    badge.closest('.sw-type-row')?.classList.remove('is-voice-wrong');
+    const slot = this.#voiceWrongSlot;
+    this.#voiceWrongSlot = null;
+    if (slot?.element?.isConnected) {
+      slot.element.classList.remove('is-voice-wrong');
+      if (slot.created) slot.element.remove();
+      else slot.element.textContent = slot.baseText ?? '';
+    }
   }
 
   /**
@@ -1079,9 +1104,15 @@ export class PracticeScreen {
     return targetWord[current.length] ?? '';
   }
 
-  #applyVoicePartial(text) {
+  #applyVoicePartial(text, event) {
     if (!this.#current || this.#locked || !this.#voiceIsStreaming()) return;
-    this.#consumeVoiceLetters(extractVoiceLetters(text), false);
+    const source = typeof event?.source === 'string' ? event.source : '';
+    this.#voiceEventSource = source;
+    try {
+      this.#consumeVoiceLetters(extractVoiceLetters(text), false);
+    } finally {
+      this.#voiceEventSource = '';
+    }
   }
 
   #voiceIsStreaming() {
@@ -1091,11 +1122,17 @@ export class PracticeScreen {
     return Boolean(this.#voiceTextInput());
   }
 
-  #applyVoiceTranscript(text) {
+  #applyVoiceTranscript(text, event) {
     const spec = this.#current?.spec;
     if (!spec || this.#locked) return;
     if (this.#voiceIsStreaming()) {
-      this.#consumeVoiceLetters(extractVoiceLetters(text), true);
+      const source = typeof event?.source === 'string' ? event.source : '';
+      this.#voiceEventSource = source;
+      try {
+        this.#consumeVoiceLetters(extractVoiceLetters(text), true);
+      } finally {
+        this.#voiceEventSource = '';
+      }
       return;
     }
     const buttons = this.#voiceOptionButtons();
@@ -1305,7 +1342,7 @@ export class PracticeScreen {
       return;
     }
     if (letter !== expected[pending.length]) {
-      this.#showVoiceWrongLetter(letter);
+        this.#showVoiceWrongInSlot(letter);
       return;
     }
     this.#clearVoiceWrongLetter();
@@ -1354,7 +1391,7 @@ export class PracticeScreen {
       return;
     }
     if (letter !== expected[pending.length]) {
-      this.#showVoiceWrongLetter(letter);
+      this.#showVoiceWrongInSlot(letter);
       return;
     }
     this.#clearVoiceWrongLetter();

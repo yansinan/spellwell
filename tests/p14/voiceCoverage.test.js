@@ -46,15 +46,19 @@ test('voiceCoverage：TTS 开始朗读时清空上一段语音的 utterance 去�
 });
 
 test('voiceCoverage：错误识别字母在答案输入框内显示，并在正确字母到来时清除', () => {
-  assertMatch(screen, /#voiceWrongBadgeHtml\(/);
-  assertMatch(screen, /data-role="voice-wrong"/);
-  assertMatch(screen, /#showVoiceWrongLetter\(/);
   assertMatch(screen, /#showVoiceWrongInInput\(/);
+  assertMatch(screen, /#showVoiceWrongInSlot\(/);
   assertMatch(screen, /#clearVoiceWrongLetter\(/);
+  assertMatch(screen, /#shouldShowVoiceWrong\(/);
+  assertMatch(screen, /#voiceBackend === 'ensemble' && this\.#voiceEventSource === 'vosk'/);
+  assertMatch(screen, /createVoiceWrongGate/);
   assertMatch(screen, /classList\.add\('is-voice-wrong'\)/);
   assertMatch(screen, /#acceptVoiceTextLetter\(letter, input\)[\s\S]*?#showVoiceWrongInInput/);
   assertMatch(screen, /#showVoiceWrongInInput\(input, base, letter\)[\s\S]*?input\.value = `\$\{base\}\$\{normalized\}`/);
-  assertMatch(screen, /#acceptVoiceUnitLetter\(letter\)[\s\S]*?#showVoiceWrongLetter/);
+  assertMatch(screen, /#acceptVoiceUnitLetter\(letter\)[\s\S]*?#showVoiceWrongInSlot/);
+  assertMatch(screen, /#acceptVoiceSegmentLetter\(letter\)[\s\S]*?#showVoiceWrongInSlot/);
+  assert(!screen.includes('voiceWrongBadgeHtml'), '不再使用独立错误徽标');
+  assert(!screen.includes('sw-voice-wrong'), '输入框外不再有独立错误徽标样式');
   assert(tokens.includes('--sw-wrong:'), '错误字母必须有独立颜色 token');
   assert(tokens.includes('--sw-wrong-soft:'));
 });

@@ -286,6 +286,27 @@ test('VoiceAdapter：识别事件、partial 文本与 logger', async () => {
   adapter.abort();
 });
 
+test('VoiceAdapter：ensemble 的 partial/final source 透传给前端', async () => {
+  const fakes = makeFakes();
+  const interims = [];
+  const finals = [];
+  const adapter = createAdapter(fakes, {
+    onInterim: (text, event) => interims.push({ text, event }),
+    onFinal: (event) => finals.push(event),
+  });
+  const startPromise = adapter.start();
+  await flush();
+  const socket = fakes.createdSockets[0];
+  socket.serverMessage({ type: 'started', stream_id: adapter.streamId });
+  await startPromise;
+  socket.serverMessage({ type: 'partial', text: 'f', source: 'vosk' });
+  socket.serverMessage({ type: 'final', text: 'f', source: 'moonshine' });
+  assertEqual(interims[0].text, 'f');
+  assertEqual(interims[0].event.source, 'vosk');
+  assertEqual(finals[0].source, 'moonshine');
+  adapter.abort();
+});
+
 test('VoiceAdapter：Vosk 协议发送 grammar、partial/final 与 stop/stopped', async () => {
   const fakes = makeFakes();
   const states = [];

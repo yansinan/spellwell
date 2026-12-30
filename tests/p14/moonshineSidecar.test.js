@@ -62,7 +62,8 @@ test('moonshineSidecar：同源代理与前端后端切换', () => {
   assertIncludes(screen, "if (voice === 'vosk') return 'vosk'");
   assertIncludes(screen, "if (voice === 'moonshine') return 'moonshine'");
   assertIncludes(screen, "return 'ensemble'");
-  assertIncludes(screen, 'backend: voiceBackendFromLocation()');
+  assertIncludes(screen, '#voiceBackend = voiceBackendFromLocation()');
+  assertIncludes(screen, 'backend: this.#voiceBackend');
 });
 
 test('moonshineSidecar：依赖 wheel 由宿主脚本准备且不提交', async () => {

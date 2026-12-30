@@ -241,6 +241,11 @@ export class VoiceAdapter {
     return `${scheme}//${host}${pathname}`;
   }
 
+  /** 单引擎后端的事件没有 source 字段时用 backend 兜底。 */
+  defaultSource() {
+    return this.backend === 'ensemble' ? '' : this.backend;
+  }
+
   /** @param {string} state @param {Record<string, unknown>} [detail] */
   emitState(state, detail = {}) {
     try {
@@ -642,14 +647,16 @@ export class VoiceAdapter {
       const text = typeof event.text === 'string' ? event.text : '';
       if (!text) return;
       this.log('interim', text);
-      try { this.onInterim?.(text); } catch { /* ignore */ }
+      const source = typeof event.source === 'string' ? event.source : this.defaultSource();
+      try { this.onInterim?.(text, { source }); } catch { /* ignore */ }
       return;
     }
     if (type === 'final') {
       const text = typeof event.text === 'string' ? event.text : '';
       if (!text) return;
       this.log('final', text, true);
-      this.emitFinal({ text, final: true, streamId: this.streamId ?? '' });
+      const source = typeof event.source === 'string' ? event.source : this.defaultSource();
+      this.emitFinal({ text, final: true, streamId: this.streamId ?? '', source });
       return;
     }
     if (type === 'stopped') {

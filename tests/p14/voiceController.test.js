@@ -60,6 +60,7 @@ function makeHarness({ supported = true, healthOk = true, startRejects = false }
       resume() { calls.resume += 1; },
       primeAudio() { calls.prime += 1; },
       emitFinal(text) { handlers.onFinal?.({ text, final: true }); },
+      emitPartial(text, event) { handlers.onInterim?.(text, event); },
       emitState(state) { handlers.onState?.(state); },
     };
     latest = adapter;
@@ -93,6 +94,7 @@ function makeController({
   harness = makeHarness(),
   timers = makeTimers(),
   onTranscript = null,
+  onPartial = null,
   onStateChange = null,
   documentRef = null,
   windowRef = null,
@@ -107,6 +109,7 @@ function makeController({
       sound,
       createAdapter: harness.createAdapter,
       onTranscript,
+      onPartial,
       onStateChange,
       documentRef,
       windowRef,
@@ -127,6 +130,17 @@ test('VoiceController：默认关闭，init 不请求麦克风；状态标签完
   assertEqual(voiceStatusLabel('listening'), 'Listening');
   assertEqual(voiceStatusLabel('heard'), 'Heard');
   assertEqual(voiceStatusLabel('unknown'), 'Voice off');
+});
+
+test('VoiceController：partial 回调透传 ensemble source', async () => {
+  const partials = [];
+  const { controller, harness } = makeController({ onPartial: (text, event) => partials.push({ text, event }) });
+  controller.init();
+  await controller.toggle();
+  harness.getAdapter().emitPartial('f', { source: 'vosk' });
+  assertEqual(partials[0].text, 'f');
+  assertEqual(partials[0].event.source, 'vosk');
+  await controller.toggle();
 });
 
 test('VoiceController：开关打开→聆听提示音→final→heard/提示音→回到聆听→关闭', async () => {
@@ -232,4 +246,3 @@ test('VoiceController：页面隐藏时释放麦克风并保留缓存，重新�
   assertEqual(listeners.size, 0);
   assertEqual(harness.calls.abort >= 1, true);
 });
-

@@ -16,8 +16,9 @@
    直接作为输入框的值显示（`base + wrong`），看起来像普通输入；输入框整体使用
    `--sw-wrong` 文字/边框/浅色背景提示错误，设置 `aria-invalid=true`。正确字母到来时
    用 `base + correct` 替换错误字母并恢复正常样式。
-2. 其他无输入框的题型（T-SEQUENCE/T-FILL/T-SEGMENT）仍使用语音按钮下方的 inline
-   `!` 徽标。
+2. 其他有字母流的题型不再使用语音按钮下方的独立徽标：T-SEQUENCE/T-FILL 把错误字母
+   直接显示在下一个空槽位；T-SEGMENT 在字母行末尾临时追加一个警示槽位；正确字母到来
+   时清除/替换。
 3. 颜色 token：`--sw-wrong: #c4573f`、`--sw-wrong-deep: #9e3d2c`、
    `--sw-wrong-soft: rgba(196, 87, 63, 0.14)`；与正确绿色、普通天蓝区分。
 4. 手动编辑、换题、语音关闭/错误、提交时清除错误字母状态（换题/关闭恢复 base，

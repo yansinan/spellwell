@@ -100,3 +100,4 @@
 | [0072](0072-letters-only-no-whole-word.md) | 语音只做逐字母拼写 | Accepted | 去掉整词/选项热词；Vosk 只保留 26 字母 + [unk]；Moonshine 不拆普通单词 |
 | [0073](0073-wrong-letter-indicator.md) | 错误识别字母可视化 | Accepted | 输入框内 `!` + 警示色徽标；正确字母到来清除替换 |
 | [0074](0074-ios-tts-mic-recovery-and-speak-button.md) | iOS TTS 后重建麦克风采集与播放按钮状态 | Accepted | iOS/异常音频 TTS 后重建 capture、保留 WebSocket；播放按钮按 speech 状态恢复 |
+| [0075](0075-wrong-letter-hold-and-source-filter.md) | 错误字母显示节流与来源过滤 | Accepted | 600ms hold；ensemble 只显示 Moonshine 错误；T-SEQUENCE/T-FILL/T-SEGMENT 槽位内显示 |
