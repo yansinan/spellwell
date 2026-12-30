@@ -268,6 +268,36 @@ export function createSpeechService({
     return promise;
   };
 
+  /**
+   * Edge TTS mp3 常带约 1s 尾部静音；按振幅裁掉首尾静音并留 40ms 余量，
+   * 让播放状态在真正说完时结束，而不是等整段静音播完。
+   */
+  const trimSilenceBounds = (buffer, { threshold = 0.006, padMs = 40 } = {}) => {
+    const length = Number(buffer?.length ?? 0);
+    if (!length) return { start: 0, end: 1 };
+    const channelCount = Math.max(1, Number(buffer.numberOfChannels ?? 1));
+    const channels = [];
+    for (let channel = 0; channel < channelCount; channel += 1) {
+      channels.push(buffer.getChannelData(channel));
+    }
+    let first = length;
+    let last = -1;
+    for (let index = 0; index < length; index += 1) {
+      let peak = 0;
+      for (const data of channels) peak = Math.max(peak, Math.abs(data[index] ?? 0));
+      if (peak > threshold) {
+        if (first === length) first = index;
+        last = index;
+      }
+    }
+    if (last < first) return { start: 0, end: length };
+    const rate = Number(buffer.sampleRate ?? 16000);
+    const pad = Math.max(0, Math.floor(rate * (padMs / 1000)));
+    const start = Math.max(0, first - pad);
+    const end = Math.min(length, last + 1 + pad);
+    return { start, end: Math.max(start + 1, end) };
+  };
+
   const getWordBuffer = (text) => {
     const url = wordAudioUrl(text);
     if (wordBufferCache.has(url)) return wordBufferCache.get(url);
@@ -276,7 +306,14 @@ export function createSpeechService({
       const context = audioSession?.ensureContext?.() ?? audioSession?.getContext?.() ?? null;
       if (!context?.decodeAudioData) throw new Error('decodeAudioData unavailable');
       // decodeAudioData detaches its input; keep the cached bytes reusable.
-      return context.decodeAudioData(bytes.slice(0));
+      const buffer = await context.decodeAudioData(bytes.slice(0));
+      const bounds = trimSilenceBounds(buffer);
+      const sampleRate = Number(buffer.sampleRate ?? context.sampleRate ?? 16000);
+      return {
+        buffer,
+        offset: bounds.start / sampleRate,
+        duration: Math.max(0.02, (bounds.end - bounds.start) / sampleRate),
+      };
     })();
     wordBufferCache.set(url, promise);
     promise.catch(() => wordBufferCache.delete(url));
@@ -306,11 +343,11 @@ export function createSpeechService({
         }
         if (token !== wordPlaybackToken) return;
         if (context.state !== 'running') throw new Error('audio context is suspended');
-        const buffer = await getWordBuffer(clean);
+        const decoded = await getWordBuffer(clean);
         if (token !== wordPlaybackToken) return;
         readyWordUrls.add(wordAudioUrl(clean));
         const source = context.createBufferSource();
-        source.buffer = buffer;
+        source.buffer = decoded.buffer;
         source.connect(context.destination);
         activeWordSource = source;
         source.onended = () => {
@@ -324,7 +361,7 @@ export function createSpeechService({
         pendingWordPlayback = false;
         setPlaybackState('speaking');
         setSpeaking(true);
-        source.start();
+        source.start(0, decoded.offset, decoded.duration);
         wordTimer = setTimeoutImpl(() => {
           if (token === wordPlaybackToken) finishWordPlayback();
         }, Math.min(15000, Math.max(3000, clean.length * 400 + 2000)));

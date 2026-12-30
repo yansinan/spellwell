@@ -106,3 +106,4 @@
 | [0078](0078-mute-asr-during-speech-and-hide-answer.md) | TTS/ASR 状态机、朗读屏蔽与新题首次朗读隐藏答题区 | Accepted | speechActive + inputPaused 统一状态机；新题 is-reading visibility 隐藏保留高度；成功反馈不隐藏 |
 | [0079](0079-pause-asr-send-only-and-gray-input.md) | 只暂停 ASR 发送不重建麦克风；新题朗读输入区灰化保留选项 | Accepted | pause 只停 streaming；resume 不 getUserMedia；is-reading 灰化输入区，选项保留 |
 | [0080](0080-next-word-prefetch-and-speech-state-icons.md) | 下一题单词音频预取与朗读/语音图标状态 | Accepted | 当前题预取下一题音频；Hear word loading 沙漏/speaking 耳朵声波；语音按钮图标+颜色状态 |
+| [0081](0081-trim-tts-silence-and-paused-voice-state.md) | 裁剪 TTS 首尾静音与独立 paused 语音状态 | Accepted | 播放有效语音段消除尾部静音空白；paused 暂停图标/颜色与 listening 区分 |

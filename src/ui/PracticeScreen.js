@@ -169,9 +169,11 @@ export class PracticeScreen {
         // 自动朗读开始时把“朗读结束后希望 ASR 处于的状态”设为打开；
         // 朗读期间 speechActive 仍保证暂停，结束后由状态机恢复。
         if (this.#questionReading) this.#setVoiceInputPaused(false);
+        this.#updateVoiceButton();
       } else {
         if (this.#questionReading) this.#setQuestionReading(false);
         this.#voice.handleSpeechSpeaking(false);
+        this.#updateVoiceButton();
       }
     },
   });
@@ -968,17 +970,19 @@ export class PracticeScreen {
 
   #voiceButtonHtml() {
     const status = this.#voice.status;
-    const label = voiceStatusLabel(status);
+    const visual = this.#voiceVisualStatus(status);
+    const label = visual === 'paused' ? 'Paused' : voiceStatusLabel(status);
     const disabled = this.#voice.supported ? '' : ' disabled aria-disabled="true"';
-    return `<button type="button" class="sw-sound sw-voice" data-action="voice" data-voice-state="${escapeHtml(status)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}"${disabled}>${this.#voiceStatusIcon(status)}<span class="sw-voice__label">${escapeHtml(label)}</span></button>`;
+    return `<button type="button" class="sw-sound sw-voice" data-action="voice" data-voice-state="${escapeHtml(visual)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}"${disabled}>${this.#voiceStatusIcon(visual)}<span class="sw-voice__label">${escapeHtml(label)}</span></button>`;
   }
 
   /** 语音开关旁、Hear word 同行的图标状态按钮；状态与右上角语音按钮同步。 */
   #voiceInlineButtonHtml() {
     const status = this.#voice.status;
-    const label = voiceStatusLabel(status);
+    const visual = this.#voiceVisualStatus(status);
+    const label = visual === 'paused' ? 'Paused' : voiceStatusLabel(status);
     const hidden = this.#voice.enabled ? '' : ' hidden';
-    return `<button type="button" class="sw-voice-status" data-action="voice-status" data-voice-state="${escapeHtml(status)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}" title="Voice input: ${escapeHtml(label)}"${hidden}>${this.#voiceStatusIcon(status)}</button>`;
+    return `<button type="button" class="sw-voice-status" data-action="voice-status" data-voice-state="${escapeHtml(visual)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}" title="Voice input: ${escapeHtml(label)}"${hidden}>${this.#voiceStatusIcon(visual)}</button>`;
   }
 
   /** 人头说话图标，用附加符号区分 listening / heard / connecting / error。 */
@@ -993,10 +997,20 @@ export class PracticeScreen {
       mark = '<circle cx="15.5" cy="9" r="1" fill="currentColor"/><circle cx="18.5" cy="9" r="1" fill="currentColor"/><circle cx="21.5" cy="9" r="1" fill="currentColor"/>';
     } else if (status === 'error') {
       mark = '<path d="M18.5 5.8v5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18.5" cy="14" r="1.1" fill="currentColor"/>';
+    } else if (status === 'paused') {
+      mark = '<path d="M15.5 6.5v5.5M19.5 6.5v5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>';
     } else if (status === 'unavailable' || status === 'off') {
       mark = '<path d="M4.5 4.5l15 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
     }
     return `<svg class="sw-voice-status__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">${head}${mark}</svg>`;
+  }
+
+  /** 实际发送给 ASR 暂停（TTS 播放或锁定等待）时，语音按钮显示独立的 paused 状态。 */
+  #voiceVisualStatus(status = this.#voice.status) {
+    const paused = this.#voice.enabled
+      && (this.#voiceInputPaused || this.#speechSpeaking)
+      && ['connecting', 'listening', 'heard', 'retrying'].includes(status);
+    return paused ? 'paused' : status;
   }
 
   /** 朗读按钮图标：idle 耳朵 / loading 沙漏等待 / speaking 耳朵+声波。 */
@@ -1022,9 +1036,10 @@ export class PracticeScreen {
     if (this.#voiceInputPaused === next) return;
     this.#voiceInputPaused = next;
     this.#voice.setInputPaused?.(next);
+    this.#updateVoiceButton();
   }
 
-  /** 新题首次朗读时隐藏答题区（visibility 保留高度）。 */
+  /** 新题首次朗读时给答题区加 is-reading（输入区灰化、选项保留）。 */
   #setQuestionReading(active) {
     this.#questionReading = Boolean(active);
     this.#root.querySelector('.sw-practice__stage')?.classList.toggle('is-reading', this.#questionReading);
@@ -1052,9 +1067,10 @@ export class PracticeScreen {
     const button = this.#root.querySelector('[data-action="voice"]');
     if (!button) return;
     const status = this.#voice.status;
-    const label = voiceStatusLabel(status);
-    button.innerHTML = `${this.#voiceStatusIcon(status)}<span class="sw-voice__label">${escapeHtml(label)}</span>`;
-    button.dataset.voiceState = status;
+    const visual = this.#voiceVisualStatus(status);
+    const label = visual === 'paused' ? 'Paused' : voiceStatusLabel(status);
+    button.innerHTML = `${this.#voiceStatusIcon(visual)}<span class="sw-voice__label">${escapeHtml(label)}</span>`;
+    button.dataset.voiceState = visual;
     button.setAttribute('aria-pressed', String(Boolean(this.#voice.enabled)));
     button.setAttribute('aria-label', `Voice input: ${label}`);
     if (this.#voice.supported) {
@@ -1066,11 +1082,11 @@ export class PracticeScreen {
     }
     for (const statusButton of this.#root.querySelectorAll('[data-action="voice-status"]')) {
       statusButton.hidden = !this.#voice.enabled;
-      statusButton.dataset.voiceState = status;
+      statusButton.dataset.voiceState = visual;
       statusButton.setAttribute('aria-pressed', String(Boolean(this.#voice.enabled)));
       statusButton.setAttribute('aria-label', `Voice input: ${label}`);
       statusButton.setAttribute('title', `Voice input: ${label}`);
-      statusButton.innerHTML = this.#voiceStatusIcon(status);
+      statusButton.innerHTML = this.#voiceStatusIcon(visual);
     }
   }
 

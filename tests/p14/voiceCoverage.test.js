@@ -72,9 +72,9 @@ test('voiceCoverage：Hear word 改为耳朵图标按钮，开启语音时同行
   assertMatch(screen, /#voiceInlineButtonHtml\(/);
   assertMatch(screen, /data-action="voice-status"/);
   assertMatch(screen, /#voiceStatusIcon\(/);
-  assertMatch(screen, /statusButton\.dataset\.voiceState = status;/);
+  assertMatch(screen, /statusButton\.dataset\.voiceState = visual;/);
   assertMatch(screen, /statusButton\.hidden = !this\.#voice\.enabled;/);
-  assertMatch(screen, /statusButton\.innerHTML = this\.#voiceStatusIcon\(status\);/);
+  assertMatch(screen, /statusButton\.innerHTML = this\.#voiceStatusIcon\(visual\);/);
 });
 
 test('voiceCoverage：新题首次朗读输入区灰化且选项保留，不隐藏', async () => {
@@ -99,8 +99,21 @@ test('voiceCoverage：当前题预取下一题单词音频，朗读按钮与语�
   assertMatch(screen, /onPlaybackStateChange/);
   assertMatch(speech, /setPlaybackState\('loading'\)/);
   assertMatch(speech, /setPlaybackState\('speaking'\)/);
-  assertMatch(screen, /#voiceButtonHtml\(\)[\s\S]*?this\.#voiceStatusIcon\(status\)\}<span class="sw-voice__label">/);
-  assertMatch(screen, /button\.innerHTML = `\$\{this\.#voiceStatusIcon\(status\)\}<span class="sw-voice__label">/);
+  assertMatch(screen, /#voiceButtonHtml\(\)[\s\S]*?this\.#voiceStatusIcon\(visual\)\}<span class="sw-voice__label">/);
+  assertMatch(screen, /button\.innerHTML = `\$\{this\.#voiceStatusIcon\(visual\)\}<span class="sw-voice__label">/);
+});
+
+test('voiceCoverage：朗读时语音按钮显示独立 paused 图标，音频裁剪首尾静音', async () => {
+  assertMatch(screen, /#voiceVisualStatus\(/);
+  assertMatch(screen, /return paused \? 'paused' : status;/);
+  assertMatch(screen, /status === 'paused'\) \{[\s\S]*?M15\.5 6\.5v5\.5/);
+  assertMatch(screen, /this\.#voiceInputPaused \|\| this\.#speechSpeaking/);
+  const appCss = await readFile(path.join(root, 'styles/app.css'), 'utf8');
+  const practiceCss = await readFile(path.join(root, 'styles/practice.css'), 'utf8');
+  assertMatch(appCss, /\.sw-voice-status\[data-voice-state="paused"\]/);
+  assertMatch(practiceCss, /\.sw-voice\[data-voice-state="paused"\]/);
+  assertMatch(speech, /trimSilenceBounds/);
+  assertMatch(speech, /source\.start\(0, decoded\.offset, decoded\.duration\)/);
 });
 
 test('voiceCoverage：错误识别字母在答案输入框内显示，并在正确字母到来时清除', () => {

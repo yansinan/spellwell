@@ -1273,6 +1273,12 @@ code {
   color: var(--sw-wrong-deep);
 }
 
+.sw-voice-status[data-voice-state="paused"] {
+  border-color: var(--sw-line-strong);
+  background: var(--sw-surface);
+  color: var(--sw-ink-soft);
+}
+
 .sw-voice-status:focus-visible {
   outline: 2px solid var(--sw-sky-deep);
   outline-offset: 2px;

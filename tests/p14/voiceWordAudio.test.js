@@ -25,12 +25,13 @@ class FakeSource {
     this.buffer = null;
     this.connected = false;
     this.started = 0;
+    this.startArgs = null;
     this.stopped = 0;
     this.onended = null;
   }
   connect() { this.connected = true; }
   disconnect() {}
-  start() { this.started += 1; }
+  start(...args) { this.started += 1; this.startArgs = args; }
   stop() { this.stopped += 1; }
 }
 
@@ -43,7 +44,10 @@ class FakeAudioContext {
     this.resumeCount = 0;
   }
   async resume() { this.resumeCount += 1; this.state = 'running'; }
-  async decodeAudioData(bytes) { return { duration: 0.5, bytes: bytes.byteLength }; }
+  async decodeAudioData(bytes) {
+    const samples = new Float32Array(1600).fill(0.5);
+    return { duration: 0.1, sampleRate: 16000, length: samples.length, numberOfChannels: 1, bytes: bytes.byteLength, getChannelData: () => samples };
+  }
   createBufferSource() { const source = new FakeSource(); this.sources.push(source); return source; }
   createBuffer(seconds, length, rate) { return { seconds, length, rate }; }
   async close() { this.state = 'closed'; }
@@ -112,6 +116,31 @@ test('voiceWordAudio：单词用共享 AudioContext 播放缓存 mp3，不走 HT
   const speech = await readFile(path.join(root, 'src/ui/speech.js'), 'utf8');
   assert(!speech.includes('AudioCtor'), '不再使用 HTMLAudioElement 播放单词');
   assert(!speech.includes('new Audio'), '不再创建 Audio 元素');
+});
+
+test('voiceWordAudio：播放时裁掉首尾静音，按真实语音时长结束', async () => {
+  class SilenceContext extends FakeAudioContext {
+    async decodeAudioData() {
+      const sampleRate = 1000;
+      const samples = new Float32Array(10000);
+      for (let index = 2000; index < 5000; index += 1) samples[index] = 0.5;
+      return { duration: 10, sampleRate, length: samples.length, numberOfChannels: 1, getChannelData: () => samples };
+    }
+  }
+  const context = new SilenceContext();
+  const service = createSpeechService({
+    synth: fakeSynth(),
+    Utterance: FakeUtterance,
+    storage: null,
+    audioSession: makeSession(context),
+    fetchImpl: () => Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }),
+  });
+  assertEqual(service.speakWord('desk'), true);
+  await flush();
+  const args = context.sources[0].startArgs;
+  assertEqual(args[0], 0);
+  assert(Math.abs(args[1] - 1.96) < 0.001, '起点留 40ms 余量');
+  assert(Math.abs(args[2] - 3.08) < 0.001, '终点留 40ms 余量');
 });
 
 test('voiceWordAudio：AudioContext 未解锁时回退 SpeechSynthesis，不提前暂停语音', async () => {

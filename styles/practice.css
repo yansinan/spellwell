@@ -205,6 +205,12 @@
   color: var(--sw-wrong-deep);
 }
 
+.sw-voice[data-voice-state="paused"] {
+  border-color: var(--sw-line-strong);
+  background: var(--sw-surface);
+  color: var(--sw-ink-soft);
+}
+
 @keyframes sw-voice-listen {
   from { box-shadow: 0 0 0 0 var(--sw-sky-soft); }
   to { box-shadow: 0 0 0 4px transparent; }
