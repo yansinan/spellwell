@@ -121,8 +121,9 @@ test('voiceCoverage：朗读时语音按钮显示独立 paused 图标，音频�
 
 test('voiceCoverage：答对复述先逐字母再读单词，反馈复用顶部操作行', async () => {
   assertMatch(speech, /const speakSpellingWord = \(text, \{ onDone = null \} = \{\}\) =>/);
-  assertMatch(speech, /letters\.join\(', '\)/);
-  assertMatch(speech, /playWordAudio\(clean, \{ onEnd: done \}\)/);
+  assertMatch(speech, /const phrase = letters\.length > 0 \? `\$\{letters\.join\(', '\)\}, \$\{clean\}` : clean;/);
+  assertMatch(speech, /url: spellAudioUrl\(clean\)/);
+  assertMatch(screen, /preloadSpellingWord\?\.\(word\)/);
   assertMatch(screen, /#speakCorrectWord\(advance\)/);
   assertMatch(screen, /#speakCorrectWord\(onDone\)/);
   assertMatch(screen, /speakSpellingWord\(word, \{ onDone \}\)/);

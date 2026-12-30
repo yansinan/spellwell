@@ -1,6 +1,6 @@
 # ADR-0083：答对后逐字母再读单词，反馈复用顶部朗读/语音操作行
 
-- 状态：Accepted（分支 `feat/p14-voice-ensemble`）
+- 状态：Superseded in part（逐字母+单词两段音频由 ADR-0084 改为单条 /tts/spell；顶部操作行复用仍有效）
 - 日期：2026-12-30
 - 影响条款：R-VOICE-25
 - 相关文件：`src/ui/speech.js`、`src/ui/PracticeScreen.js`、`styles/practice.css`

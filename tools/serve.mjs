@@ -100,13 +100,16 @@ function forwardHealth(response, url) {
 
 /**
  * 生成/读取单词朗读 mp3；按 word 缓存，浏览器与 Easy TTS 两侧也缓存。
+ * spelling=true 时把整词拼写和单词合成一条 TTS（例如 "D, E, S, K, desk"）。
  * @param {import('node:http').IncomingMessage} request
  * @param {import('node:http').ServerResponse} response
+ * @param {{ spelling?: boolean }} [options]
  */
-async function handleWordTts(request, response) {
+async function handleWordTts(request, response, { spelling = false } = {}) {
   let word = '';
   try {
-    word = String(new URL(request.url ?? '/', 'http://localhost').searchParams.get('text') ?? '')
+    const query = new URL(request.url ?? '/', 'http://localhost').searchParams;
+    word = String(query.get(spelling ? 'word' : 'text') ?? '')
       .trim()
       .toLowerCase();
   } catch {
@@ -117,7 +120,10 @@ async function handleWordTts(request, response) {
     sendText(response, 400, 'Invalid word');
     return;
   }
-  const key = `${ttsWordVoice}|${ttsWordRate}|${word}`;
+  const phrase = spelling
+    ? `${[...word].map((letter) => letter.toUpperCase()).join(', ')}, ${word}`
+    : word;
+  const key = `${ttsWordVoice}|${ttsWordRate}|${phrase}`;
   let audio = wordAudioCache.get(key);
   if (!audio) {
     try {
@@ -125,7 +131,7 @@ async function handleWordTts(request, response) {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          text: word,
+          text: phrase,
           provider: 'edge',
           voice: ttsWordVoice,
           rate: ttsWordRate,
@@ -193,6 +199,10 @@ const server = createServer(async (request, response) => {
   }
   if (pathname === '/tts/word') {
     await handleWordTts(request, response);
+    return;
+  }
+  if (pathname === '/tts/spell') {
+    await handleWordTts(request, response, { spelling: true });
     return;
   }
   if (pathname === '/sync' || pathname.startsWith('/sync/')) {

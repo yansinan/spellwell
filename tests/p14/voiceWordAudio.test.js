@@ -148,20 +148,22 @@ test('voiceWordAudio：答对复述先逐字母再播放单词音频', async () 
   const synth = fakeSynth();
   const utterances = [];
   synth.speak = (utterance) => { utterances.push(utterance); synth.spoken.push(utterance); };
+  const fetched = [];
   const service = createSpeechService({
     synth,
     Utterance: FakeUtterance,
     storage: null,
     audioSession: makeSession(context),
-    fetchImpl: () => Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }),
+    fetchImpl: (url) => {
+      fetched.push(url);
+      return Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    },
   });
   let done = 0;
   assertEqual(service.speakSpellingWord('desk', { onDone: () => { done += 1; } }), true);
-  assertEqual(utterances.length, 1);
-  assertEqual(utterances[0].text, 'D, E, S, K');
-  utterances[0].emit('start');
-  utterances[0].emit('end');
   await flush();
+  assertEqual(fetched[0], '/tts/spell?word=desk&v=1');
+  assertEqual(utterances.length, 0);
   assertEqual(context.sources.length, 1);
   assertEqual(context.sources[0].started, 1);
   assertEqual(done, 0);

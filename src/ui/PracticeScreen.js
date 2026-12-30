@@ -2116,6 +2116,7 @@ export class PracticeScreen {
   async #autoSpeakWord() {
     const word = String(this.#current?.bundle?.word?.text ?? '');
     this.#speech.preloadWord?.(word, { foreground: true });
+    this.#speech.preloadSpellingWord?.(word);
     const nextSpec = this.#session?.specs?.[this.#session?.currentIndex + 1];
     if (nextSpec) {
       const nextWord = this.#session.getWordText(nextSpec.target.id);

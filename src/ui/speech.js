@@ -60,6 +60,7 @@ export function createSpeechService({
   onPlaybackStateChange = null,
   onLevelChange = null,
   wordAudioUrl = (text) => `/tts/word?text=${encodeURIComponent(String(text ?? '').toLowerCase())}&v=1`,
+  spellAudioUrl = (text) => `/tts/spell?word=${encodeURIComponent(String(text ?? '').toLowerCase())}&v=1`,
 } = {}) {
   const supported = Boolean(synth && Utterance && typeof synth.speak === 'function');
   let voices = [];
@@ -72,7 +73,6 @@ export function createSpeechService({
   let wordTimer = null;
   let playbackState = 'idle';
   let pendingWordPlayback = false;
-  let spellingToken = 0;
   let levelRaf = null;
   let currentLevel = 0;
   const wordBytesCache = new Map();
@@ -299,8 +299,7 @@ export function createSpeechService({
     }
   };
 
-  const getWordBytes = (text) => {
-    const url = wordAudioUrl(text);
+  const getAudioBytes = (url) => {
     if (!url) return Promise.reject(new Error('invalid word audio url'));
     if (wordBytesCache.has(url)) return wordBytesCache.get(url);
     if (!fetchImpl) return Promise.reject(new Error('fetch unavailable'));
@@ -312,6 +311,8 @@ export function createSpeechService({
     promise.catch(() => wordBytesCache.delete(url));
     return promise;
   };
+
+  const getWordBytes = (text) => getAudioBytes(wordAudioUrl(text));
 
   /**
    * Edge TTS mp3 常带约 1s 尾部静音；按振幅裁掉首尾静音并留 40ms 余量，
@@ -343,11 +344,10 @@ export function createSpeechService({
     return { start, end: Math.max(start + 1, end) };
   };
 
-  const getWordBuffer = (text) => {
-    const url = wordAudioUrl(text);
+  const getAudioBuffer = (url) => {
     if (wordBufferCache.has(url)) return wordBufferCache.get(url);
     const promise = (async () => {
-      const bytes = await getWordBytes(text);
+      const bytes = await getAudioBytes(url);
       const context = audioSession?.ensureContext?.() ?? audioSession?.getContext?.() ?? null;
       if (!context?.decodeAudioData) throw new Error('decodeAudioData unavailable');
       // decodeAudioData detaches its input; keep the cached bytes reusable.
@@ -365,9 +365,13 @@ export function createSpeechService({
     return promise;
   };
 
-  const playWordAudio = (text, { onEnd = null } = {}) => {
+  const getWordBuffer = (text) => getAudioBuffer(wordAudioUrl(text));
+
+  const playWordAudio = (text, { onEnd = null, url = null, fallbackText = null, timeoutMs = null } = {}) => {
     const clean = typeof text === 'string' ? text.trim() : '';
     if (!clean || !audioSession) return false;
+    const audioUrl = url ?? wordAudioUrl(clean);
+    if (!audioUrl) return false;
     const context = audioSession.ensureContext?.() ?? audioSession.getContext?.() ?? null;
     if (!context || typeof context.decodeAudioData !== 'function' || typeof context.createBufferSource !== 'function') return false;
     const token = ++wordPlaybackToken;
@@ -395,9 +399,9 @@ export function createSpeechService({
         }
         if (token !== wordPlaybackToken) return;
         if (context.state !== 'running') throw new Error('audio context is suspended');
-        const decoded = await getWordBuffer(clean);
+        const decoded = await getAudioBuffer(audioUrl);
         if (token !== wordPlaybackToken) return;
-        readyWordUrls.add(wordAudioUrl(clean));
+        readyWordUrls.add(audioUrl);
         const source = context.createBufferSource();
         source.buffer = decoded.buffer;
         source.connect(context.destination);
@@ -432,7 +436,7 @@ export function createSpeechService({
             finishWordPlayback();
             notifyEnd();
           }
-        }, Math.min(15000, Math.max(3000, clean.length * 400 + 2000)));
+        }, timeoutMs ?? Math.min(20000, Math.max(3000, (Number(decoded.duration) + 2) * 1000)));
         if (wordTimer && typeof wordTimer.unref === 'function') wordTimer.unref();
       } catch (error) {
         if (token !== wordPlaybackToken) return;
@@ -442,7 +446,7 @@ export function createSpeechService({
           return;
         }
         // 只有解码/网络失败才回退 speechSynthesis；回退前同步暂停语音，避免识别到朗读。
-        speak(clean, WORD_RATE, voice, true, true, notifyEnd);
+        speak(fallbackText ?? clean, WORD_RATE, voice, true, true, notifyEnd);
       }
     })();
     return true;
@@ -470,8 +474,20 @@ export function createSpeechService({
     } catch { /* ignore preload failure */ }
   };
 
+  const preloadSpellingWord = (text) => {
+    if (!fetchImpl || typeof text !== 'string' || !text.trim()) return;
+    const url = spellAudioUrl(text.trim());
+    if (!url) return;
+    try {
+      const context = audioSession?.ensureContext?.() ?? audioSession?.getContext?.() ?? null;
+      const loading = context?.decodeAudioData ? getAudioBuffer(url) : getAudioBytes(url);
+      loading.catch(() => {});
+    } catch { /* ignore preload failure */ }
+  };
+
   /**
-   * 答对后的复述：先按字母逐个读出（由 speechSynthesis 按逗号停顿），再播放单词音频。
+   * 答对后的复述：由 /tts/spell 生成单条 TTS（例如 "D, E, S, K, desk"），
+   * 用同一 AudioContext 一次播放；失败时回退单条 speechSynthesis utterance。
    * @param {string} text
    * @param {{ onDone?: (() => void)|null }} [options]
    */
@@ -479,29 +495,24 @@ export function createSpeechService({
     const clean = typeof text === 'string' ? text.trim() : '';
     if (!clean) return false;
     const letters = [...clean].filter((char) => /[a-z]/i.test(char)).map((char) => char.toUpperCase());
-    if (letters.length === 0) {
-      if (!playWordAudio(clean, { onEnd: onDone })) {
-        refresh();
-        speak(clean, WORD_RATE, voice, true, true, onDone);
-      }
-      return true;
-    }
-    const token = ++spellingToken;
+    const phrase = letters.length > 0 ? `${letters.join(', ')}, ${clean}` : clean;
     let completed = false;
     const done = () => {
       if (completed) return;
       completed = true;
       try { onDone?.(); } catch { /* ignore */ }
     };
-    const startWord = () => {
-      if (token !== spellingToken) return;
-      if (!playWordAudio(clean, { onEnd: done })) {
-        refresh();
-        if (!speak(clean, WORD_RATE, voice, true, true, done)) done();
-      }
-    };
-    const started = speak(`${letters.join(', ')}`, 0.82, voice, true, false, startWord);
-    if (!started) startWord();
+    if (playWordAudio(clean, {
+      onEnd: done,
+      url: spellAudioUrl(clean),
+      fallbackText: phrase,
+      timeoutMs: Math.max(5000, clean.length * 700 + 3000),
+    })) return true;
+    refresh();
+    if (!speak(phrase, 0.82, voice, true, true, done)) {
+      done();
+      return false;
+    }
     return true;
   };
 
@@ -512,16 +523,15 @@ export function createSpeechService({
     get voices() { return [...voices]; },
     get playbackState() { return playbackState; },
     speakWord(text) {
-      spellingToken += 1;
       refresh();
       return playWordAudio(text) || speak(text, WORD_RATE);
     },
     speakSpellingWord,
-    speakSentence(text) { spellingToken += 1; refresh(); return speak(text, SENTENCE_RATE); },
-    speakGrapheme(text) { spellingToken += 1; refresh(); return speak(text, 0.8); },
+    preloadSpellingWord,
+    speakSentence(text) { refresh(); return speak(text, SENTENCE_RATE); },
+    speakGrapheme(text) { refresh(); return speak(text, 0.8); },
     preloadWord,
     stop() {
-      spellingToken += 1;
       wordPlaybackToken += 1;
       finishWordPlayback();
       setPlaybackState('idle');
