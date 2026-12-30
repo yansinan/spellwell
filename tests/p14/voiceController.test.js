@@ -132,6 +132,26 @@ test('VoiceController：默认关闭，init 不请求麦克风；状态标签完
   assertEqual(voiceStatusLabel('unknown'), 'Voice off');
 });
 
+test('VoiceController：朗读期间忽略在途 partial/final，避免 TTS 被识别成答案', async () => {
+  const transcripts = [];
+  const partials = [];
+  const { controller, harness } = makeController({
+    onTranscript: (text) => transcripts.push(text),
+    onPartial: (text) => partials.push(text),
+  });
+  controller.init();
+  await controller.toggle();
+  controller.handleSpeechSpeaking(true);
+  harness.getAdapter().emitPartial('my', { source: 'moonshine' });
+  harness.getAdapter().emitFinal('my');
+  assertEqual(partials.length, 0);
+  assertEqual(transcripts.length, 0);
+  controller.handleSpeechSpeaking(false);
+  harness.getAdapter().emitFinal('my');
+  assertEqual(transcripts[0], 'my');
+  await controller.toggle();
+});
+
 test('VoiceController：partial 回调透传 ensemble source', async () => {
   const partials = [];
   const { controller, harness } = makeController({ onPartial: (text, event) => partials.push({ text, event }) });

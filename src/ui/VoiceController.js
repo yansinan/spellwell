@@ -186,7 +186,7 @@ export function createVoiceController({
   };
 
   const handleInterim = (text, event) => {
-    if (disposed) return;
+    if (disposed || speechActive) return;
     log('interim', text);
     try {
       onPartial?.(text, event);
@@ -196,7 +196,7 @@ export function createVoiceController({
   };
 
   const handleFinal = (event) => {
-    if (disposed) return;
+    if (disposed || speechActive) return;
     const text = typeof event?.text === 'string' ? event.text : '';
     if (text) {
       log('final', text, { active: adapter?.active, ready: adapter?.ready });

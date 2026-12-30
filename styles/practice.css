@@ -486,6 +486,16 @@
   color: var(--sw-mint-deep);
 }
 
+/* 成功确认朗读期间隐藏答案输入区，明确告诉孩子现在不输入。 */
+.sw-practice__stage.is-correct .sw-type-row,
+.sw-practice__stage.is-correct .sw-slots,
+.sw-practice__stage.is-correct .sw-tiles,
+.sw-practice__stage.is-correct .sw-segments,
+.sw-practice__stage.is-correct .sw-match,
+.sw-practice__stage.is-correct .sw-judge {
+  display: none;
+}
+
 .sw-actions {
   display: flex;
   align-items: center;

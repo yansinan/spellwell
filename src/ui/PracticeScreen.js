@@ -914,6 +914,7 @@ export class PracticeScreen {
       this.#onChangePractice?.();
     });
     this.#root.querySelector('[data-action="speak-word"]')?.addEventListener('click', () => {
+      sharedAudioSession.unlock();
       this.#speakWord();
     });
 
@@ -2041,9 +2042,11 @@ export class PracticeScreen {
 
   #bindFeedbackSpeech(container) {
     container?.querySelector('[data-action="speak-word"]')?.addEventListener('click', () => {
+      sharedAudioSession.unlock();
       this.#speakWord();
     });
     container?.querySelector('[data-action="speak-sentence"]')?.addEventListener('click', () => {
+      sharedAudioSession.unlock();
       this.#speakSentence();
     });
     this.#bindVoiceToggle();

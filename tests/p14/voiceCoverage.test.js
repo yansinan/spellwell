@@ -77,6 +77,11 @@ test('voiceCoverage：Hear word 改为耳朵图标按钮，开启语音时同行
   assertMatch(screen, /statusButton\.innerHTML = this\.#voiceStatusIcon\(status\);/);
 });
 
+test('voiceCoverage：成功确认朗读期间隐藏答案输入区', async () => {
+  const practiceCss = await readFile(path.join(root, 'styles/practice.css'), 'utf8');
+  assertMatch(practiceCss, /\.sw-practice__stage\.is-correct \.sw-type-row,[\s\S]*?\.sw-practice__stage\.is-correct \.sw-judge \{\s*display: none;/);
+});
+
 test('voiceCoverage：错误识别字母在答案输入框内显示，并在正确字母到来时清除', () => {
   assertMatch(screen, /#showVoiceWrongInInput\(/);
   assertMatch(screen, /#showVoiceWrongInSlot\(/);

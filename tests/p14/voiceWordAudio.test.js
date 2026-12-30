@@ -128,7 +128,7 @@ test('voiceWordAudio：AudioContext 未解锁时回退 SpeechSynthesis，不提�
   await flush();
   assertEqual(changes.length, 0);
   assertEqual(context.sources.length, 0);
-  assertEqual(synth.spoken.length, 1);
+  assertEqual(synth.spoken.length, 0);
 });
 
 test('voiceWordAudio：共享 AudioSession 在手势内解锁并预取麦克风权限', async () => {

@@ -148,7 +148,7 @@ export function createSpeechService({
     return utterance;
   };
 
-  const speak = (text, rate, selectedVoice = voice, allowFallback = true) => {
+  const speak = (text, rate, selectedVoice = voice, allowFallback = true, prepause = false) => {
     if (!supported || typeof text !== 'string' || text.trim().length === 0) return false;
     if (activeWordSource) finishWordPlayback();
     let utterance = null;
@@ -188,6 +188,7 @@ export function createSpeechService({
       utterance.addEventListener?.('start', () => {
         if (activeUtterance === utterance) setSpeaking(true);
       });
+      if (prepause) setSpeaking(true);
       synth.speak(utterance);
       // 部分移动端/后台标签不会触发 end/error；看门狗避免语音一直被 TTS 暂停。
       const estimate = Math.min(20000, Math.max(2000, text.length * 180 + 1200));
@@ -301,8 +302,9 @@ export function createSpeechService({
       } catch (error) {
         if (token !== wordPlaybackToken) return;
         finishWordPlayback();
-        if (error?.name === 'NotAllowedError') return;
-        speak(clean, WORD_RATE);
+        if (error?.name === 'NotAllowedError' || /suspended/i.test(String(error?.message ?? ''))) return;
+        // 只有解码/网络失败才回退 speechSynthesis；回退前同步暂停语音，避免识别到朗读。
+        speak(clean, WORD_RATE, voice, true, true);
       }
     })();
     return true;
