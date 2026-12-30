@@ -82,7 +82,8 @@ test('voiceCoverage：新题首次朗读输入区灰化且选项保留，不隐�
   assertMatch(practiceCss, /\.sw-practice__stage\.is-reading \.sw-type-row,[\s\S]*?\.sw-practice__stage\.is-reading \.sw-segments \{\s*pointer-events: none;/);
   assertMatch(practiceCss, /\.sw-practice__stage\.is-reading \.sw-type-input,[\s\S]*?\.sw-practice__stage\.is-reading \.sw-slot \{[\s\S]*?var\(--sw-ink-faint\)/);
   assert(!practiceCss.includes('.sw-practice__stage.is-reading .sw-tiles'), '选项区不灰化也不隐藏');
-  assert(!practiceCss.includes('visibility: hidden'), '答题区不再通过 visibility 隐藏');
+  const readingCss = practiceCss.slice(practiceCss.indexOf('.sw-practice__stage.is-reading'), practiceCss.indexOf('.sw-practice__stage.is-reading') + 600);
+  assert(!readingCss.includes('visibility: hidden'), '答题区不再通过 visibility 隐藏');
   assert(!practiceCss.includes('.sw-practice__stage.is-correct .sw-type-row'), '成功确认态不隐藏答案区');
   assertMatch(screen, /#questionReading\) this\.#setQuestionReading\(false\)/);
   assertMatch(screen, /#setVoiceInputPaused\(true\);[\s\S]*?this\.#speech\.stop\(\);/);

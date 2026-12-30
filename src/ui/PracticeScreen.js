@@ -33,6 +33,7 @@ import {
 } from '../input/voiceTranscript.js';
 import { addSpeedRecord, bestSpeed, formatElapsed, formatPace } from './speedStats.js';
 import { syncBadgeMarkup } from './SyncStatus.js';
+import { pinyinForText } from './pinyinData.js';
 
 const TYPE_COPY = Object.freeze({
   'T-SEQUENCE': {
@@ -511,6 +512,19 @@ export class PracticeScreen {
     `;
   }
 
+  /** 中文翻译逐字上方显示拼音（非中文占位为空，保持基线对齐）。 */
+  #pinyinTextHtml(text) {
+    const value = String(text ?? '');
+    const readings = pinyinForText(value);
+    return `<span class="sw-pinyin-text">${[...value].map((char, index) => {
+      const reading = readings[index] ?? '';
+      const pinyin = reading
+        ? `<span class="sw-pinyin">${escapeHtml(reading)}</span>`
+        : '<span class="sw-pinyin sw-pinyin--empty" aria-hidden="true"></span>';
+      return `<span class="sw-pinyin-char">${pinyin}<span class="sw-pinyin-hanzi">${escapeHtml(char)}</span></span>`;
+    }).join('')}</span>`;
+  }
+
   #questionTemplate({ animate = true } = {}) {
     const { spec, bundle } = this.#current;
     const copy = this.#typeCopy();
@@ -537,8 +551,11 @@ export class PracticeScreen {
     const secondary = prompt?.secondary
       ? `<span class="sw-practice__prompt-secondary">${escapeHtml(prompt.secondary.text)}</span>`
       : '';
+    const promptTextHtml = prompt?.kind === 'translation'
+      ? this.#pinyinTextHtml(prompt.text)
+      : escapeHtml(prompt?.text ?? '');
     const promptHtml = prompt
-      ? `<p class="sw-practice__prompt is-${prompt.kind}" aria-label="${escapeHtml(prompt.label)} clue">${escapeHtml(prompt.text)}${secondary}</p>`
+      ? `<p class="sw-practice__prompt is-${prompt.kind}" aria-label="${escapeHtml(prompt.label)} clue">${promptTextHtml}${secondary}</p>`
       : '';
     const hint = copy.hint;
     const hintHtml = hint ? `<p class="sw-practice__hint">${escapeHtml(hint)}</p>` : '';
@@ -573,8 +590,6 @@ export class PracticeScreen {
         ${this.#headerTemplate(progress)}
 
         <main class="sw-practice__stage">
-          <p class="sw-practice__kind">${copy.title}</p>
-          ${this.#mix ? `<p class="sw-practice__mix" aria-label="Question mix">${this.#mix}</p>` : ''}
           ${familyHtml}
           ${magicHtml}
           ${promptHtml}
@@ -769,7 +784,7 @@ export class PracticeScreen {
     return `
       <div class="sw-cloze" data-role="cloze">
         <p class="sw-cloze__sentence">${escapeHtml(this.#current.renderModel.fixedText ?? '')}</p>
-        ${this.#current.spec.params?.sentenceTranslation ? `<p class="sw-cloze__translation">${escapeHtml(this.#current.spec.params.sentenceTranslation)}</p>` : ''}
+        ${this.#current.spec.params?.sentenceTranslation ? `<p class="sw-cloze__translation">${this.#pinyinTextHtml(this.#current.spec.params.sentenceTranslation)}</p>` : ''}
         <div class="sw-type-row">
           <input
             class="sw-type-input"

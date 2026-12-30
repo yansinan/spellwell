@@ -19,6 +19,7 @@ HTMLAudioElement）；例句与字母仍使用浏览器原生 `speechSynthesis`�
 - 语音按钮在 TTS/锁定期间显示 `paused`（人头+暂停双竖条、中性色），结束后回到 `listening`（sky 色 4 柱波形，由麦克风 PCM RMS 驱动）；
 - Hear word 的 `speaking` 显示主绿色 5 柱波形（由 AnalyserNode 输出音量驱动）；
 - 答对后使用 `/tts/spell?word=desk` 生成单条拼读音频（`D, E, S, K, desk`），当前题预取后一次播放；失败回退单条 speechSynthesis；复述结束后才切下一题（ADR-0084）；
+- 首界面「开始练习」「开始挑战」两个按钮都在手势内解锁共享 AudioContext（ADR-0085）；
 - Hear word/语音状态/Hear sentence 始终复用题目上方同一操作行，反馈不新增按钮行；
 - 朗读状态 3 种（idle/loading/speaking）；语音底层状态 7 种 + paused 视觉状态共 8 种；
 - Hear word 只显示图标：idle 耳朵、loading 沙漏+peach 浅色呼吸、speaking 耳朵声波+主绿色；

@@ -56,6 +56,7 @@ export class PracticeSetupScreen {
     this.preview = null;
     this.previewToken = 0;
     this.loading = false;
+    this.startingMode = null;
     const currentTermIds = workspace.terms
       .filter((term) => term.units.some((unit) => progress.nextNews.some((next) => next.id === unit.id)))
       .map((term) => term.id);
@@ -129,9 +130,6 @@ export class PracticeSetupScreen {
           </div>
         </header>
         <main class="sw-practice__stage sw-setup__stage">
-          <h1 class="sw-setup__title">准备好拼写了吗？</h1>
-
-
           <section class="sw-setup__plan" aria-label="本次练习">
             <div class="sw-setup__plan-head">
               <span>本次练习</span>
@@ -148,10 +146,15 @@ export class PracticeSetupScreen {
             <p class="sw-setup__auto-note">复习单元会自动加入，下一个新单元可选。</p>
           ` : ''}
 
-          <section class="sw-setup__section">
+          <section class="sw-setup__section sw-setup__section--units">
             <h2>年级 / 单元</h2>
             <div class="sw-setup__terms">
               ${terms.map((term) => {
+                const shortUnitLabel = (unit) => {
+                  const label = String(unit.label ?? '');
+                  if (!label.startsWith(term.label)) return label;
+                  return label.slice(term.label.length).replace(/^[\s·:：-]+/, '') || label;
+                };
                 const selectableUnits = term.units.filter((unit) => !this.reviewUnitIds.has(unit.id));
                 const selectedCount = selectableUnits.filter((unit) => this.selectedUnits.has(unit.id)).length;
                 const allSelected = selectableUnits.length > 0 && selectedCount === selectableUnits.length;
@@ -173,7 +176,7 @@ export class PracticeSetupScreen {
                           return `
                             <div class="sw-setup__unit is-review" style="--unit-progress:${unit.percent ?? 0}%">
                               <span class="sw-setup__unit-fill" aria-hidden="true"></span>
-                              <span>${escape(unit.label)}</span>
+                              <span>${escape(shortUnitLabel(unit))}</span>
                               <small>自动复习 · ${unit.percent ?? 0}%</small>
                             </div>
                           `;
@@ -182,7 +185,7 @@ export class PracticeSetupScreen {
                         <label class="sw-setup__unit ${this.selectedUnits.has(unit.id) ? 'is-selected' : ''} is-current" style="--unit-progress:${unit.percent ?? 0}%">
                           <span class="sw-setup__unit-fill" aria-hidden="true"></span>
                           <input type="checkbox" data-setup-unit="${escape(unit.id)}" ${this.selectedUnits.has(unit.id) ? 'checked' : ''} />
-                          <span>${escape(unit.label)}</span>
+                          <span>${escape(shortUnitLabel(unit))}</span>
                           <small>${unit.percent ?? 0}% · ${unit.practiced ?? 0}/${unit.count}</small>
                         </label>
                       `;
@@ -194,25 +197,18 @@ export class PracticeSetupScreen {
             </div>
           </section>
 
-          <section class="sw-setup__section">
-            <h2>模式</h2>
-            <div class="sw-setup__modes">
-              <button type="button" class="sw-setup__mode ${this.mode === 'review' ? 'is-selected' : ''}"
-                data-setup-mode="review" title="日常最多 ${simpleCap} 个新词；第一次练新单元时按题量出题">
-                <strong>简单</strong>
-                <span>少推新词 · 最多 ${simpleCap} 个</span>
-              </button>
-              <button type="button" class="sw-setup__mode ${this.mode === 'effort' ? 'is-selected' : ''}"
-                data-setup-mode="effort" title="日常最多 ${effortCap} 个新词；第一次练新单元时按题量出题">
-                <strong>挑战</strong>
-                <span>多推新词 · 最多 ${effortCap} 个</span>
-              </button>
-            </div>
-          </section>
-
-          <button type="button" class="sw-check" data-setup-start ${this.selectedUnits.size === 0 || this.loading ? 'disabled' : ''}>
-            ${this.loading ? '准备中…' : '开始练习'}
-          </button>
+          <div class="sw-setup__start-actions">
+            <button type="button" class="sw-check" data-setup-start="review"
+              title="日常最多 ${simpleCap} 个新词；第一次练新单元时按题量出题"
+              ${this.selectedUnits.size === 0 || this.loading ? 'disabled' : ''}>
+              ${this.loading && this.startingMode === 'review' ? '准备中…' : '开始练习'}
+            </button>
+            <button type="button" class="sw-check sw-check--effort" data-setup-start="effort"
+              title="日常最多 ${effortCap} 个新词；第一次练新单元时按题量出题"
+              ${this.selectedUnits.size === 0 || this.loading ? 'disabled' : ''}>
+              ${this.loading && this.startingMode === 'effort' ? '准备中…' : '开始挑战'}
+            </button>
+          </div>
 
           <div class="sw-setup__links">
             ${this.onExam ? '<button type="button" class="sw-text-button" data-setup-exam>考试 · 错题回顾</button>' : ''}
@@ -259,36 +255,30 @@ export class PracticeSetupScreen {
         this.render();
       });
     }
-    for (const button of this.root.querySelectorAll('[data-setup-mode]')) {
-      button.addEventListener('click', () => {
-        const nextMode = button.dataset.setupMode;
-        if (nextMode === this.mode) return;
-        this.mode = nextMode;
-        // 模式变了：新词预算跟着变，自动带入的单元和计划数字一起重算。
-        this.auto = this.workspace.autoSelection(this.workspace.settings.questionsPerPractice, nextMode);
-        this.preview = null;
-        this.#applyAutoSelection();
-        this.render();
-      });
-    }
     void this.#refreshPreview();
     this.root.querySelector('[data-setup-exam]')?.addEventListener('click', () => this.onExam?.());
-    this.root.querySelector('[data-setup-start]')?.addEventListener('click', async () => {
-      if (this.loading || this.selectedUnits.size === 0) return;
-      // 用户手势内同步解锁整场共享 AudioContext；麦克风权限由语音按钮/语音启动统一申请一次。
-      sharedAudioSession.unlock();
-      this.loading = true;
-      this.render();
-      try {
-        const result = await this.workspace.startPractice({
-          units: [...this.selectedUnits],
-          mode: this.mode,
-        });
-        this.onStart(result);
-      } catch (error) {
-        this.loading = false;
-        this.render(`开始失败：${String(error.message ?? error)}`);
-      }
-    });
+    for (const button of this.root.querySelectorAll('[data-setup-start]')) {
+      button.addEventListener('click', async () => {
+        if (this.loading || this.selectedUnits.size === 0) return;
+        const mode = button.dataset.setupStart === 'effort' ? 'effort' : 'review';
+        // 两个开始按钮都在用户手势内同步解锁整场共享 AudioContext。
+        sharedAudioSession.unlock();
+        this.mode = mode;
+        this.startingMode = mode;
+        this.loading = true;
+        this.render();
+        try {
+          const result = await this.workspace.startPractice({
+            units: [...this.selectedUnits],
+            mode,
+          });
+          this.onStart(result);
+        } catch (error) {
+          this.loading = false;
+          this.startingMode = null;
+          this.render(`开始失败：${String(error.message ?? error)}`);
+        }
+      });
+    }
   }
 }

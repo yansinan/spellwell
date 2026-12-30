@@ -110,3 +110,4 @@
 | [0082](0082-volume-driven-waveform.md) | 基于真实音量的朗读/语音波形动画 | Accepted | 采集 RMS + AnalyserNode 驱动 CSS 柱状波形；speaking/listening 状态显示 |
 | [0083](0083-spell-before-word-and-reuse-top-actions.md) | 答对后逐字母再读单词，反馈复用顶部操作行 | Accepted | speakSpellingWord 先字母后单词；顶部 Hear word/语音/句子同一行，反馈不再新增按钮行 |
 | [0084](0084-single-tts-spelling-audio.md) | 答对复述改为单条 TTS 拼读音频 | Accepted | `/tts/spell` 生成 `D, E, S, K, desk` 单条 mp3；前端预取并一次播放，失败回退单条 utterance |
+| [0085](0085-mobile-setup-layout-and-pinyin.md) | 手机单屏布局、开始按钮合并与中文翻译拼音 | Accepted | 首界面两按钮+单元短标签网格内部滚动；答题去标题；中文翻译逐字拼音 |

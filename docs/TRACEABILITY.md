@@ -104,7 +104,7 @@
 | R-P7-07 | 批量录入 + 自动切分建议 + 翻译/音标 | `WordImporter` + AdminApp | `tests/p7/import.test.js` + 浏览器 | P7 | ✅ |
 | R-P7-08 | 后台列表按 unit 折叠，显示错/对次数 | `AttemptStats` + AdminApp | `tests/p7/attemptStats.test.js` | P7 | ✅ |
 | R-P9-01 | 内容 revision 与下一轮重新读取 | `bootstrap` / AdminApp | `tests/p9/practiceSettings.test.js` + 浏览器 | P9 | ✅ |
-| R-P9-02 | 单元多选、Review/Effort、前台不选题量 | `PracticeSetupScreen` | 浏览器 setup + `tests/p9/unitSelection.test.js` | P9 | ✅ |
+| R-P9-02 | 单元多选、Review/Effort、前台不选题量；开始练习/开始挑战两按钮直接选模式并解锁 AudioContext | `PracticeSetupScreen` | 浏览器 setup（两按钮 AudioContext running）+ `tests/p9/unitSelection.test.js` + `setupPinyinUi.test.js` | P9 | ✅ |
 | R-P9-03 | 后台题量默认20、范围5—30 | `practiceSettings.js` + settings 页 | `tests/p9/practiceSettings.test.js` | P9 | ✅ |
 | R-P9-04 | 计划项 reason/mode/policyVersion | `Scheduler` + `PlanPolicy` | `tests/p9/unitSelection.test.js` + `planPolicy.test.js` | P9 | ✅ |
 | R-P9-05 | 真实 attempts 校准选词权重 | `SelectionWeights` + Scheduler | `tests/p9/selectionWeights.test.js` + `unitSelection.test.js` | P9 | ✅ |
@@ -197,6 +197,7 @@
 | R-SYNC-03 | 首次绑定远端优先，之后设备平等 | `mergeSnapshots` + `SyncManager.firstBind` | `tests/p12/sync.test.js` / `syncManager.test.js` | P12 | ✅ |
 | R-P9-28 | 每个年级/学期独立推导下一个新单元 | `unitProgress` + `PracticeSetupScreen` | `tests/p9/unitProgress.test.js` | P9 | ✅ |
 | R-P9-29 | 学期末自动激活下一学期 | `unitProgress` | `tests/p9/unitProgress.test.js` | P9 | ✅ |
+| R-P9-30 | 手机单屏布局与翻译拼音（ADR-0085）：首界面去大标题、开始按钮合并；单元短标签网格+内部滚动；答题去多余标题，中文翻译逐字拼音（静态表） | `PracticeSetupScreen` + `PracticeScreen` + `pinyinData.js` + `styles/practice.css` | `tests/p9/setupPinyinUi.test.js`；390×844 doc=844、360×640 注入 31 单元仍 doc=640 且单元区内部滚动；`--phase=p14` 通过 | P9 | ✅ |
 | R-P7-12 | 例句库与混淆项预制 | `sentences.json` + `confusables.json` | content tests | P7 | ✅ |
 | R-P7-09 | 批量单元标题行切换后续词单元 | `WordImporter.parseBatch` + AdminApp | `tests/p7/import.test.js` + `tests/p7/editor.test.js` | P7 | ✅ |
 | R-P7-10 | 词库单独导入/导出与重复词合并/替换/不动 | `WordLibrary` + AdminApp | `tests/p7/wordLibrary.test.js` + 浏览器 | P7 | ✅ |
