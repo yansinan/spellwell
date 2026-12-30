@@ -190,6 +190,38 @@ test('VoiceAdapter：编码 PCM16LE 且检查浏览器支持', () => {
   assertEqual(new VoiceAdapter({ mediaDevices: null, AudioContextClass: null, WebSocketClass: null }).isSupported(), false);
 });
 
+test('VoiceAdapter：backend=moonshine 使用 /moonshine/asr 与 /moonshine/health', async () => {
+  const fakes = makeFakes();
+  const adapter = createAdapter(fakes, {}, {
+    url: undefined,
+    backend: 'moonshine',
+    location: { protocol: 'https:', host: 'example.test' },
+  });
+  assertEqual(adapter.socketUrl(), 'wss://example.test/moonshine/asr');
+
+  const healthUrls = [];
+  const moonshineHealth = createAdapter(fakes, {}, {
+    url: undefined,
+    backend: 'moonshine',
+    fetchImpl: async (url) => {
+      healthUrls.push(url);
+      return { ok: true, json: async () => ({ status: 'ok' }) };
+    },
+  });
+  const health = await moonshineHealth.health();
+  assertEqual(health.ok, true);
+  assertEqual(healthUrls[0], '/moonshine/health');
+});
+
+test('VoiceAdapter：未指定 backend 时默认 Moonshine', () => {
+  const fakes = makeFakes();
+  const adapter = createAdapter(fakes, {}, {
+    url: undefined,
+    location: { protocol: 'https:', host: 'example.test' },
+  });
+  assertEqual(adapter.socketUrl(), 'wss://example.test/moonshine/asr');
+});
+
 test('VoiceAdapter：点击时先解锁 AudioContext，start 复用且麦克风约束用 ideal', async () => {
   const fakes = makeFakes();
   const adapter = createAdapter(fakes);

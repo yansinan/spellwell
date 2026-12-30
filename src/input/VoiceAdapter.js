@@ -3,7 +3,8 @@
  * @phase P14
  * @doc §3.2 三层解耦架构
  *
- * 麦克风 → 16kHz 单声道 PCM16LE → 同源 Vosk `/vosk/asr` 适配器。
+ * 麦克风 → 16kHz 单声道 PCM16LE → 同源 Vosk `/vosk/asr`（或实验 Moonshine
+ * `/moonshine/asr`）适配器。
  * 只负责采集、Vosk 流式协议、重连与资源释放；不解析字母、不判定对错、不碰 DOM。
  */
 
@@ -127,6 +128,8 @@ export class VoiceAdapter {
     this.location = options.location ?? globalThis.location ?? null;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch ?? null;
     this.logger = options.logger ?? null;
+    // 默认使用 Moonshine；?voice=vosk 可回退旧 Vosk 后端。
+    this.backend = options.backend === 'vosk' ? 'vosk' : 'moonshine';
     this.grammar = Array.isArray(options.grammar)
       ? options.grammar.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim().toLowerCase()).slice(0, 96)
       : [];
@@ -219,7 +222,8 @@ export class VoiceAdapter {
     if (this.options.url) return this.options.url;
     const scheme = this.location?.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = this.location?.host || 'localhost';
-    return `${scheme}//${host}/vosk/asr`;
+    const pathname = this.backend === 'moonshine' ? '/moonshine/asr' : '/vosk/asr';
+    return `${scheme}//${host}${pathname}`;
   }
 
   /** @param {string} state @param {Record<string, unknown>} [detail] */
@@ -256,7 +260,7 @@ export class VoiceAdapter {
   async health() {
     return checkVoiceHealth({
       fetchImpl: this.fetchImpl,
-      url: this.options.healthUrl ?? '/vosk/health',
+      url: this.options.healthUrl ?? (this.backend === 'moonshine' ? '/moonshine/health' : '/vosk/health'),
       setTimeoutImpl: this.setTimeoutImpl,
       clearTimeoutImpl: this.clearTimeoutImpl,
     });
@@ -350,7 +354,8 @@ export class VoiceAdapter {
     this.resamplePosition = 0;
     this.resampleTail = 0;
     this.source = this.context.createMediaStreamSource(this.stream);
-    this.processor = this.context.createScriptProcessor(4096, 1, 1);
+    // 1024 samples @16k ≈ 64ms，缩短单字母显示的端到端延迟。
+    this.processor = this.context.createScriptProcessor(1024, 1, 1);
     this.processor.onaudioprocess = (event) => this.handleAudio(event, generation);
     this.source.connect(this.processor);
     this.mute = this.context.createGain();

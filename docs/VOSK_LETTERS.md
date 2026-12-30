@@ -67,6 +67,10 @@ grammar = `["a"..."z","[unk]"]`（JSON 数组）。
   `tools/vosk/models` 只读挂载）；`spellwell` 通过 `ws://vosk:8767/vosk/asr` 访问。
 - 2026-12-29 追加：grammar 去掉目标词/选项（26 字母 + `[unk]`），侧车镜像重建；
   `PracticeScreen` 改为单字母流式填入；语音开启时不朗读字母/选项。
+- 2026-12-29 再追加（ADR-0065）：实测字母 grammar 下说整词 `fish` 只得到 partial `v`，
+  因此 grammar 恢复受限整词（目标词/单位/选项，白名单 `a-z'-`、上限 96），客户端继续
+  拆成单字符流校验；真实 Vosk 中 grammar=`[fish]` 时整词 `fish` 得到 `fish`，单字母
+  `f`/`i` 仍是 `f`/`i`；T-CLOZE 不依赖焦点，T-SEGMENT 按单位流选中间隙。
 - 本地真实链路：成人 `en-us-b` 录音经 Vosk 服务返回 `interim b` → T-TYPE 立即写入
   `b`；T-SEQUENCE 的连续字母由模拟 Vosk 流验证逐块填入（整词直接完成已被 ADR-0063 取代）。
 - 生产部署（2026-12-29，tailnet）：x1tablet `docker compose up -d vosk` 并重建

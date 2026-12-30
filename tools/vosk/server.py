@@ -2,7 +2,8 @@
 
 Standalone FastAPI/WebSocket sidecar; browser only reaches this through SpellWell's
 same-origin `/vosk/asr` proxy. The grammar always contains the 26 letters plus
-`[unk]`; the client may add the current target word and visible options.
+`[unk]`; the client may add the current target word, grapheme units and visible
+options so both single-letter and whole-word speech are recognized.
 """
 from __future__ import annotations
 

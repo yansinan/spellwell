@@ -98,11 +98,12 @@ export function normalizeVoiceSpelling(raw) {
 }
 
 /**
- * 把 Vosk 的过程文本拆成单个字母流。
+ * 把 Vosk 的过程文本拆成单字符输入流。
  *
- * Vosk 的 partial/final 可能一次返回多个字母（或历史整词 grammar 的
- * `pencil`），客户端必须按单字母逐个校验并填入；不能把 `pencil` 当成
+ * Vosk 的 partial/final 可能一次返回多个字母（或 grammar 里的整词
+ * `pencil`），客户端必须按单字符逐个校验并填入；不能把 `pencil` 当成
  * 一次拼写结果。字母名 token（如 `bee`）先按原规则折叠成单个字母。
+ * 整词里的撇号/连字符也属于目标词的一部分，随流返回。
  * @param {unknown} raw
  * @returns {string[]}
  */
@@ -111,7 +112,9 @@ export function extractVoiceLetters(raw) {
   const letters = [];
   for (const token of parseVoiceTokens(text)) {
     for (const char of token.text) {
-      if (char >= 'a' && char <= 'z') letters.push(char);
+      if ((char >= 'a' && char <= 'z') || char === "'" || char === '-') {
+        letters.push(char);
+      }
     }
   }
   return letters;

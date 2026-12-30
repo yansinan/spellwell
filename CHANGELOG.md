@@ -1,5 +1,53 @@
 # CHANGELOG
 
+## [未发布] — 2026-12-29 · 同步上游显式指向 `sync.z-core.cn/sync`
+
+- **letter-KWS 实验结论与清理（ADR-0066）**：sherpa-onnx English GigaSpeech KWS
+  模型不适合孤立字母识别；真人录音（约 12 秒“school bag”字母串）只命中
+  `l`/`b`，Vosk 字母 grammar 可解出更多字母；boost/threshold sweep 无效，
+  词表 token 已用模型 `bpe.model` 核对。已移除 `tools/kws`、`kws` Compose 服务、
+  `/kws` 代理、`?voice=kws` 开关、相关测试与容器/镜像；Vosk 默认链路不变。
+  调研记录见 `docs/LETTER_RECOGNITION_RESEARCH.md`；下一步在 `feat/p14-moonshine`
+  分支测试 Moonshine Voice 的 spelling 模式。
+- **新开 `feat/p14-moonshine` 分支跑 Moonshine（ADR-0067）**：新增
+  `tools/moonshine/` sidecar，English tiny-streaming + spelling-CNN +
+  AlphanumericListener；`docker-compose.yml` 增加 `moonshine`（8768，代码/模型只读挂载），
+  `tools/serve.mjs` 代理 `/moonshine/asr`、`/moonshine/health`，
+  `VoiceAdapter`/`VoiceController` 支持 `backend: 'moonshine'`，
+  `PracticeScreen` 用 `?voice=moonshine` 切换（默认仍 Vosk）。新增
+  `tests/p14/moonshineSidecar.test.js` 与 `VoiceAdapter` 后端测试；容器真人录音
+  输出 `c,l,b,o,m`，浏览器假麦克风 `F` → `f`；后续改为按行解析连续字母
+  （`A B C` → `abc`、`A B C D E` → `abcde`），spelling-CNN 默认关闭；
+  默认消费 `LineTextChanged` + `LineCompleted` 按最长公共前缀增量发送，
+  说完单字母即可显示（`MOONSHINE_LINE_COMPLETED_ONLY=1` 可退回整行）。
+  延迟调参：`transcription_interval=0.2`、`return_audio_data=false`、
+  浏览器音频块 1024 samples；模型可通过 `MOONSHINE_MODEL_ARCH` 切
+  tiny/small/medium streaming，`download-model.sh` 支持三种模型。
+  前端默认语音后端切换为 Moonshine small-streaming（`?voice=vosk` 可回退 Vosk）。
+- **整站迁回 X1 Tablet（ADR-0068）**：X1 Tablet `/home/dr/workspace/spellwell`
+  运行 `spellwell` + `spellwell-vosk` + `spellwell-moonshine`（4173/8767/8768），
+  当前 Moonshine medium-streaming；serverhome/fa nginx 反代指向 X1 Tablet，
+  dewfor 的 `/en`、`/vosk` 只做 302 跳转到 `spellwell.fa.z-core.cn`（避开
+  dewfor 流量，以后不再改 dewfor）；Helix 旧容器、Compose 网络和 `spellwell-vosk:local`/
+  `spellwell-moonshine:local` 镜像已清理（保留源码与模型）。
+- **语音输入支持整词并补齐 T-SEGMENT（ADR-0065）**：Vosk grammar 恢复受限整词
+  （目标词、多字母单位、可见选项），客户端仍把 partial/final 拆成字符流逐字符校验；
+  修复例句填空（T-CLOZE）说整词 `fish` 时只得到错误单字母、界面无反应的问题；
+  文本输入框不依赖焦点即可写入；`extractVoiceLetters` 保留整词里的撇号/连字符；
+  `T-SEGMENT` 接入语音，按目标单位流依次选中单位后间隙。新增
+  `tests/p14/voiceCoverage.test.js` 与整词字符流测试；`--phase=p14` 通过（426）。
+  DESIGN 升至 v1.4。Compose 的 `vosk` 服务改为只读挂载 `./tools/vosk:/app`，
+  改 `server.py`/`vosk_service.py` 后重启容器即可，不再每次重建镜像；
+  `.dsh/skills/spellwell-release` 补充本地预览/门禁/sidecar 挂载运维/日志排查。
+- `tools/serve.mjs` 之前忽略 `SYNC_SERVER_URL` 的路径部分，只能写域名根再配合
+  `SYNC_KEEP_PREFIX=1` 补 `/sync` 前缀；新增 `tools/sync-upstream.mjs` 统一解析上游
+  （推荐 `https://sync.z-core.cn/sync`，旧域名根 + `SYNC_KEEP_PREFIX=1` 与直连 `IP:4010` 仍兼容），
+  本地预览默认上游由已不存在的 `http://127.0.0.1:4010` 改为 `https://sync.z-core.cn/sync`。
+- `docker-compose.yml` 改为 `SYNC_SERVER_URL=https://sync.z-core.cn/sync`（去掉
+  `SYNC_KEEP_PREFIX`）；同步浏览器端仍是同源 `/sync` 代理，不改协议。
+- `tests/p12/config.test.js` 增加上游解析测试；更新 `docs/SYNC.md`、ADR-0048、`docs/STATUS.md`、
+  `AGENTS.md`、`docs/TRACEABILITY.md`（R-SYNC-08）。
+
 ## [0.22.9] — 2026-12-28 · 语音输入方案确认与 P14 阶段插入
 
 - 新增 [`docs/VOICE_INPUT_PLAN.md`](docs/VOICE_INPUT_PLAN.md)：FunASR `/v2/asr` 同源链路、

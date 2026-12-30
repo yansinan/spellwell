@@ -15,6 +15,12 @@ node_modules/
 # Vosk 本地模型（体积大，不提交）
 tools/vosk/models/
 
+# Moonshine 本地模型（体积大，不提交）
+tools/moonshine/models/
+
+# Moonshine 构建用 wheel（体积大，不提交；download-deps.sh 生成）
+tools/moonshine/wheels/
+
 # Python 缓存
 __pycache__/
 *.pyc

@@ -1,11 +1,61 @@
 ---
 name: spellwell-release
-description: 用一条命令完成 SpellWell 的测试门禁、git 提交、推送到 GitHub 与生产部署（含远端备份和线上校验）。用户要求提交、推送、上线、发版或部署生产时使用，不要手敲 ssh/scp 或逐条 git 命令。
+description: SpellWell 日常常用操作与发布：本地预览、测试门禁、语音 sidecar 挂载与重启、日志排查，以及用一条命令完成提交、推送、生产部署与线上校验。用户要求开发验证、排查语音服务、提交/推送/上线/发版时使用，不要手敲 ssh/scp 或逐条 git 命令。
 ---
 
-# SpellWell 发布技能
+# SpellWell 常用操作与发布技能
 
-适用于本仓库的提交、推送与生产发布。优先调用 `tools/release.mjs`，不要手工拼 `ssh`/`scp`/`git push` 命令。
+适用于本仓库的日常开发验证、语音 sidecar 运维，以及提交、推送与生产发布。
+优先调用仓库脚本 / `tools/release.mjs`，不要手工拼 `ssh`/`scp`/`git push` 命令。
+
+## 日常开发
+
+```bash
+# 本地预览（必须 HTTP；默认 4173）
+node tools/serve.mjs
+# → http://127.0.0.1:4173
+
+# 阶段门禁（当前 P14；改动后先跑）
+node tests/runTests.js --phase=p14
+node tests/runTests.js --phase=p0   # 改文档版本/追溯矩阵时也要跑
+```
+
+- 系统 PATH 无 `node` 时使用实际可执行文件路径（当前主机常用 `/home/dr/.hermes/node/bin/node`）。
+- 改完代码后 grep 目标文件确认新代码在、旧代码已删；按 `AGENTS.md` 同步 `TRACEABILITY` / `CHANGELOG` / ADR / DESIGN。
+- 学习端界面不出现中文；不新增依赖、不引入构建工具；内容改动才需要 bump `CLEAN_VERSION`。
+
+## Docker / 语音 sidecar
+
+- `spellwell` 与 `vosk` 都把宿主代码只读 bind mount 到 `/app`：
+  - 改 `src/**`、`styles/**`、`tools/serve.mjs`：刷新浏览器即可，无需重建容器；如改服务端代理配置，重启 `spellwell` 容器。
+  - 改 `tools/vosk/server.py` / `vosk_service.py`：**只需重启容器**，不重建镜像：
+    ```bash
+    docker compose up -d --force-recreate vosk   # 或 docker compose restart vosk
+    ```
+  - 只有 `tools/vosk/Dockerfile` / `requirements.txt` 依赖变化时才需要 `docker compose build vosk`。
+- 模型在宿主 `tools/vosk/models/vosk-model-small-en-us-0.15`（gitignore），随 `/app` 只读挂载。
+- 实验 Moonshine sidecar（`feat/p14-moonshine` 分支）：`./tools/moonshine/app:/app/src:ro`
+  与 `./tools/moonshine/models:/app/models:ro` 挂载；依赖 wheel 由
+  `tools/moonshine/download-deps.sh` 预下载（gitignore），模型由 `download-model.sh` 下载；
+  改 server.py/模型只需 `docker compose restart moonshine`，仅 Dockerfile 变化才 build。
+  端口 `127.0.0.1:8768`，同源 `/moonshine/asr`、`/moonshine/health`；前端默认
+  Moonshine，URL 加 `?voice=vosk` 回退 Vosk；用 `MOONSHINE_MODEL_ARCH` 切模型。
+- 健康检查与排查：
+  ```bash
+  curl -s http://127.0.0.1:8767/vosk/health
+  curl -s http://127.0.0.1:4173/vosk/health
+  docker logs --tail 100 spellwell-vosk
+  docker logs --tail 100 spellwell
+```
+- 当前整站运行在 X1 Tablet（`100.66.66.249:4173`），X1 的 `/home/dr/workspace/spellwell`
+  同时保留源码与模型；Helix 上旧 SpellWell 容器和自定义镜像已清理（工作区源码仍保留）。
+  serverhome/fa nginx 反代均指向 X1 Tablet；dewfor 公网 `wx.z-core.cn` 的 `/en`
+  与 `/vosk` 只做 302 跳转到 `spellwell.fa.z-core.cn`，以后不再改 dewfor。
+- Vosk grammar：26 字母 + `[unk]` + 客户端下发的目标词/多字母单位/可见选项（白名单 `a-z'-`，上限 96）；
+  单字母和整词都要能识别，整词由客户端拆成单字符流逐字符校验（ADR-0065）。
+- 浏览器验证可用 Chromium 假麦克风 + 真实 Vosk：`--use-fake-device-for-media-stream
+  --use-fake-ui-for-media-stream --use-file-for-fake-audio-capture=<16k mono wav>`；
+  测试临时文件/容器用完即删，不要留在生产目录。
 
 ## 发布前
 
@@ -30,7 +80,7 @@ node tools/release.mjs release -m "..." --dry-run     # 只演练，不改动
 
 ## 脚本行为与注意
 
-- 门禁固定跑 `node tests/runTests.js --phase=p13`；失败会阻止提交/部署。可用 `--no-gate` 跳过（不建议）。
+- 门禁固定跑 `node tests/runTests.js --phase=p14`；失败会阻止提交/部署。可用 `--no-gate` 跳过（不建议）。
 - `commit` 使用 `git add -A` 提交当前工作区全部改动；未提供 `-m` 且有改动时失败。
 - `push` 先试 HTTPS；本机无 HTTPS 凭据时自动改用 GitHub SSH，并在需要时加 `ssh -F /dev/null` 绕过本机损坏的 `/etc/ssh/ssh_config.d` 权限问题。若 SSH 主机密钥未知，先确认 `~/.ssh/known_hosts`，或传 `--ssh-config <path>` / 设置 `SPELLWELL_SSH_CONFIG`。
 - `deploy`/`release` 只允许在 `main` 分支且工作区干净时执行；部署前自动在 dewfor 生成 `en-backup-<旧版本>-<时间戳>.tgz`，随后运行 `tools/deploy-en.mjs` 并校验线上 base、`practice.css?v=<release>` 与版本化入口 `/en/<release>/`。

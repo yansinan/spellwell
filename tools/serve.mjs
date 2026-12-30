@@ -12,17 +12,22 @@ import { request as httpsRequest } from 'node:https';
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveSyncUpstream } from './sync-upstream.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const port = Number(process.env.PORT ?? 4173);
 const host = process.env.HOST ?? '0.0.0.0';
-const syncServer = process.env.SYNC_SERVER_URL ?? 'http://127.0.0.1:4010';
-// 直连服务(http://IP:4010) 需要去掉 /sync 前缀；
-// 经 nginx 域名(https://sync.z-core.cn) 必须保留 /sync 前缀
+// 上游默认是对外的同步入口（dewfor nginx，路径自带 /sync）。
+// 覆写时可直接写全路径 https://sync.z-core.cn/sync；直连 IP:4010 则不带 /sync。
+const syncServer = process.env.SYNC_SERVER_URL ?? 'https://sync.z-core.cn/sync';
+// 兼容旧配置：上游为域名根（https://sync.z-core.cn）时用 1 保留 /sync 前缀。
 const syncKeepPrefix = process.env.SYNC_KEEP_PREFIX === '1';
 // Vosk 受限词表字母模式：本项目自带的 sidecar（tools/vosk），默认本机 8767。
 const asrVoskUrl = process.env.ASR_VOSK_URL ?? 'ws://127.0.0.1:8767/vosk/asr';
 const asrVoskHealthUrl = process.env.ASR_VOSK_HEALTH_URL ?? 'http://127.0.0.1:8767/vosk/health';
+// 实验 Moonshine sidecar（tools/moonshine），默认本机 8768；?voice=moonshine 时使用。
+const asrMoonshineUrl = process.env.ASR_MOONSHINE_URL ?? 'ws://127.0.0.1:8768/moonshine/asr';
+const asrMoonshineHealthUrl = process.env.ASR_MOONSHINE_HEALTH_URL ?? 'http://127.0.0.1:8768/moonshine/health';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -98,18 +103,27 @@ const server = createServer(async (request, response) => {
     forwardHealth(response, asrVoskHealthUrl);
     return;
   }
+  if (pathname === '/moonshine/health') {
+    forwardHealth(response, asrMoonshineHealthUrl);
+    return;
+  }
   if (pathname === '/sync' || pathname.startsWith('/sync/')) {
     const search = new URL(request.url ?? '/', 'http://localhost').search;
-    const target = new URL(syncServer);
-    const targetPath = `${(syncKeepPrefix ? pathname : pathname.slice('/sync'.length)) || '/'}${search}`;
-    const transport = target.protocol === 'https:' ? httpsRequest : httpRequest;
+    let upstreamUrl;
+    try {
+      upstreamUrl = resolveSyncUpstream({ syncServer, keepPrefix: syncKeepPrefix, pathname, search });
+    } catch (error) {
+      sendText(response, 502, `Bad sync upstream: ${error.message ?? error}`);
+      return;
+    }
+    const transport = upstreamUrl.protocol === 'https:' ? httpsRequest : httpRequest;
     const upstream = transport({
-      protocol: target.protocol,
-      hostname: target.hostname,
-      port: target.port || (target.protocol === 'https:' ? 443 : 80),
+      protocol: upstreamUrl.protocol,
+      hostname: upstreamUrl.hostname,
+      port: upstreamUrl.port,
       method: request.method,
-      path: targetPath,
-      headers: { ...request.headers, host: target.host },
+      path: upstreamUrl.path,
+      headers: { ...request.headers, host: upstreamUrl.host },
       timeout: 10000,
     }, (upstreamResponse) => {
       response.writeHead(upstreamResponse.statusCode ?? 502, upstreamResponse.headers);
@@ -163,6 +177,7 @@ server.listen(port, host, () => {
   console.log(`Admin → http://${host}:${port}/admin`);
   console.log(`Sync proxy → ${syncServer}`);
   console.log(`Vosk ASR proxy → ${asrVoskUrl}`);
+  console.log(`Moonshine ASR proxy → ${asrMoonshineUrl}`);
   console.log('Press Ctrl+C to stop.');
 });
 
@@ -176,7 +191,9 @@ server.on('upgrade', (request, socket, head) => {
   }
   const upstreamUrl = pathname === '/vosk/asr'
     ? asrVoskUrl
-    : null;
+    : pathname === '/moonshine/asr'
+      ? asrMoonshineUrl
+      : null;
   if (!upstreamUrl) {
     socket.destroy();
     return;

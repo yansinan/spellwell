@@ -7,7 +7,8 @@
 - 默认端口：`8767`，默认只监听 `127.0.0.1`；容器内由 Compose 网络访问。
 - 协议：`start(stream_id, grammar)` → `ready`/`started` → 二进制 16k PCM16LE →
   `partial`（流式过程文本）→ `final` → `stop` → `stopped`；换题可发 `set_grammar`。
-- grammar 固定为 26 个小写字母与 `[unk]`；不接受目标词/选项整词，客户端按单字母流校验当前期待位置。
+- grammar 固定含 26 个小写字母与 `[unk]`，并接受受限目标词/多字母单位/可见选项整词；
+  客户端把识别结果拆成单字符流，按当前期待位置校验（ADR-0065）。
 
 ## 本地运行
 

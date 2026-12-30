@@ -1,8 +1,26 @@
 # P14 语音输入部署与验收记录
 
-**更新：2026-12-29**
+**更新：2026-12-30**
 
-## 公网发布与 Helix 迁移（2026-12-29）
+## 当前部署：X1 Tablet 整站（2026-12-30）
+
+- X1 Tablet（tailnet `100.66.66.249`，LAN `192.168.1.104`）的
+  `/home/dr/workspace/spellwell` 运行完整 Compose：`spellwell` 4173、
+  `spellwell-vosk` 127.0.0.1:8767、`spellwell-moonshine` 127.0.0.1:8768。
+  当前 X1 运行 Moonshine `medium-streaming`；仓库 compose 默认
+  `small-streaming`。
+- serverhome nginx：`spellwell` / `spellwell.local` → `100.66.66.249:4173`；
+  fa nginx：`spellwell.fa.z-core.cn` → `192.168.1.104:4173`；
+  dewfor nginx：`wx.z-core.cn` 的 `/en`、`/en/...`、`/vosk/health`、
+  `/vosk/asr` → **302 跳转到 `https://spellwell.fa.z-core.cn`**
+  （由 EdgeOne→fa→X1 Tablet 承载，不再反代，后续不再改 dewfor）。
+- Helix 上的旧 SpellWell 三个容器、Compose 网络和 `spellwell-vosk:local`、
+  `spellwell-moonshine:local` 镜像已清理；Helix 工作区源码/模型保留用于开发。
+- 验证：serverhome/fa 的 `/moonshine/health` 返回 X1 的 `moonshine-letters`；
+  `https://wx.z-core.cn/en/`、`/en/admin`、`/vosk/health` 均 302 到
+  `spellwell.fa.z-core.cn`，跟随跳转后首页/后台 HTTP 200。
+
+## 公网发布与 Helix 迁移（2026-12-29，历史）
 
 - `wx.z-core.cn` 解除冻结，公网发布 `r14-13`（dewfor `~/workspace/amberHomework/en`，
   发布前保留 `en-backup-r14-12-*.tgz`）；公网 `/vosk/health`、`/vosk/asr` 由 dewfor
@@ -28,6 +46,19 @@
   2026-12-29 进一步改为 grammar 仅 26 字母 + `[unk]`、逐字母流式校验，并重建 Vosk sidecar；
   不再支持一次说整词直接完成。
 - `wx.z-core.cn` 仍冻结在 `r14-11`，没有增加任何 ASR/语音反代。
+- 2026-12-29 后续修复（ADR-0065）：grammar 恢复受限整词（目标词/多字母单位/可见选项），
+  客户端仍拆成单字符流逐字符校验，因此说整词（如 `fish`）也会立即填入；文本输入不依赖
+  输入框焦点；T-SEGMENT 接入语音单位流。本地真实 Vosk + Chrome 假麦克风验证
+  `fish` → T-CLOZE `fish`（焦点在/不在输入框）与 T-SEGMENT 间隙 1、2 判对。
+  `docker-compose.yml` 已把 `./tools/vosk` 只读挂载到 `/app`：本地 sidecar 已用挂载代码
+  重启验证（`grammar=["fish"]` 返回 partial `fish`），改 Python 只需
+  `docker compose up -d --force-recreate vosk`，不再重建镜像；生产生效仍需部署静态文件并同步
+  更新目标主机上的 compose 挂载配置。
+- 2026-12-30 实验：letter-KWS 已放弃并清理（ADR-0066）；`feat/p14-moonshine`
+  新增 `tools/moonshine`（English tiny-streaming + `spelling_cnn.ort` +
+  AlphanumericListener），端口 8768，同源 `/moonshine/asr`、`/moonshine/health`；
+  前端默认使用 Moonshine，`?voice=vosk` 可回退。真实 12.2 秒录音容器输出
+  `c,l,b,o,m`；Chrome 假麦克风 `F` → T-CLOZE `f`。
 
 > 下面“当前状态/FunASR 网关”等章节是 2026-12-28 FunASR 旧方案的部署记录，
 > 当前 `feat/p14-voice-vosk` 分支已不再使用 FunASR；保留作为历史与回退参考。

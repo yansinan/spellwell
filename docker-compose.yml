@@ -11,8 +11,8 @@
 #   - 纯静态前端，无运行时数据，不挂载任何状态目录
 #   - 以宿主机 uid 1000 运行；HOME=/tmp 避免任何 ~/.cache 外溢
 #   - /sync 反代到同步服务；上游地址由 SYNC_SERVER_URL 决定
+#     推荐写全路径（https://sync.z-core.cn/sync）；同步服务经 nginx 挂在 /sync 下
 #     直连 IP:端口（http://100.66.66.210:4010）→ 不保留 /sync 前缀
-#     经 nginx 域名（https://sync.z-core.cn）→ 必须保留 /sync 前缀，用 SYNC_KEEP_PREFIX=1
 #   - 最小权限：cap_drop ALL（非特权端口，无需任何 cap）
 
 services:
@@ -30,14 +30,17 @@ services:
     environment:
       - HOME=/tmp
       - TZ=Asia/Shanghai
-      # 经 nginx 域名访问：sync.z-core.cn 把 /sync/* 转发到同步服务，所以保留前缀。
-      - SYNC_SERVER_URL=https://sync.z-core.cn
-      - SYNC_KEEP_PREFIX=1
+      # 同步服务经 nginx 挂在 /sync 下：上游路径显式写全，不再依赖 SYNC_KEEP_PREFIX。
+      - SYNC_SERVER_URL=https://sync.z-core.cn/sync
       # 语音识别只走本项目自带的 vosk sidecar；不再接入 FunASR。
       - ASR_VOSK_URL=ws://vosk:8767/vosk/asr
       - ASR_VOSK_HEALTH_URL=http://vosk:8767/vosk/health
+      # Moonshine 字母口述实验 sidecar（?voice=moonshine；默认仍走 Vosk）
+      - ASR_MOONSHINE_URL=ws://moonshine:8768/moonshine/asr
+      - ASR_MOONSHINE_HEALTH_URL=http://moonshine:8768/moonshine/health
     depends_on:
       - vosk
+      - moonshine
     extra_hosts:
       - "helix:host-gateway"
       - "dewfor:host-gateway"
@@ -64,7 +67,9 @@ services:
     restart: unless-stopped
     working_dir: /app
     volumes:
-      - ./tools/vosk/models:/app/models:ro
+      # 代码与模型都从宿主目录只读挂载：改 vosk_service.py/server.py 后
+      # 只需重启容器，不再每次重建镜像。
+      - ./tools/vosk:/app:ro
     environment:
       - VOSK_HOST=0.0.0.0
       - VOSK_PORT=8767
@@ -77,6 +82,44 @@ services:
       - ALL
     healthcheck:
       test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8767/vosk/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Moonshine 字母口述实验 sidecar：镜像只含 Python 依赖，代码与模型只读挂载
+  moonshine:
+    build:
+      context: ./tools/moonshine
+    image: spellwell-moonshine:local
+    container_name: spellwell-moonshine
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python", "/app/src/server.py"]
+    volumes:
+      - ./tools/moonshine/app:/app/src:ro
+      - ./tools/moonshine/models:/app/models:ro
+    environment:
+      - MOONSHINE_PORT=8768
+      - MOONSHINE_HOST=0.0.0.0
+      - MOONSHINE_MODEL_ARCH=${MOONSHINE_MODEL_ARCH:-small-streaming}
+      - MOONSHINE_MODEL_DIR=/app/models/${MOONSHINE_MODEL_ARCH:-small-streaming}-en
+      - MOONSHINE_SPELLING_MODEL=/app/models/${MOONSHINE_MODEL_ARCH:-small-streaming}-en/spelling_cnn.ort
+      - MOONSHINE_TRANSCRIPTION_INTERVAL=${MOONSHINE_TRANSCRIPTION_INTERVAL:-0.2}
+      - MOONSHINE_VAD_THRESHOLD=${MOONSHINE_VAD_THRESHOLD:-0.5}
+      - MOONSHINE_MAX_SESSIONS=4
+      - TZ=Asia/Shanghai
+    ports:
+      - "127.0.0.1:8768:8768"
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8768/moonshine/health', timeout=3).status == 200 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
