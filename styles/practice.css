@@ -486,15 +486,23 @@
   color: var(--sw-mint-deep);
 }
 
-/* 新题首次朗读期间隐藏答题区；visibility 保留原有布局高度，朗读结束原样显示。 */
+/* 新题首次朗读期间只把输入区域转灰并禁止输入；选项块保留可点，布局高度不变。 */
 .sw-practice__stage.is-reading .sw-type-row,
 .sw-practice__stage.is-reading .sw-slots,
-.sw-practice__stage.is-reading .sw-tiles,
-.sw-practice__stage.is-reading .sw-segments,
-.sw-practice__stage.is-reading .sw-match,
-.sw-practice__stage.is-reading .sw-judge {
-  visibility: hidden;
+.sw-practice__stage.is-reading .sw-segments {
   pointer-events: none;
+}
+
+.sw-practice__stage.is-reading .sw-type-input,
+.sw-practice__stage.is-reading .sw-slot {
+  border-color: var(--sw-line-strong);
+  background: var(--sw-surface);
+  color: var(--sw-ink-faint);
+  box-shadow: none;
+}
+
+.sw-practice__stage.is-reading .sw-segments {
+  opacity: 0.55;
 }
 
 .sw-actions {

@@ -62,7 +62,7 @@ test('voiceCoverage：共享 AudioContext、手势解锁与音频预取，保留
   assertMatch(audioSession, /const unlock = \(\) => \{/);
   assertMatch(audioSession, /source\.start\(0\)/);
   assertMatch(setupScreen, /sharedAudioSession\.unlock\(\);/);
-  assertMatch(setupScreen, /if \(voiceEnabled\) \{[\s\S]*?sharedAudioSession\.primeMicrophone/);
+  assert(!setupScreen.includes('primeMicrophone'), '开始练习不再重复请求麦克风权限');
 });
 
 test('voiceCoverage：Hear word 改为耳朵图标按钮，开启语音时同行显示头部语音状态按钮', () => {
@@ -77,10 +77,13 @@ test('voiceCoverage：Hear word 改为耳朵图标按钮，开启语音时同行
   assertMatch(screen, /statusButton\.innerHTML = this\.#voiceStatusIcon\(status\);/);
 });
 
-test('voiceCoverage：新题首次朗读隐藏答题区但保留高度，成功态不隐藏', async () => {
+test('voiceCoverage：新题首次朗读输入区灰化且选项保留，不隐藏', async () => {
   const practiceCss = await readFile(path.join(root, 'styles/practice.css'), 'utf8');
-  assertMatch(practiceCss, /\.sw-practice__stage\.is-reading \.sw-type-row,[\s\S]*?\.sw-practice__stage\.is-reading \.sw-judge \{[\s\S]*?visibility: hidden;/);
-  assert(!practiceCss.includes('.sw-practice__stage.is-correct .sw-type-row'), '成功确认态不再隐藏答案区');
+  assertMatch(practiceCss, /\.sw-practice__stage\.is-reading \.sw-type-row,[\s\S]*?\.sw-practice__stage\.is-reading \.sw-segments \{\s*pointer-events: none;/);
+  assertMatch(practiceCss, /\.sw-practice__stage\.is-reading \.sw-type-input,[\s\S]*?\.sw-practice__stage\.is-reading \.sw-slot \{[\s\S]*?var\(--sw-ink-faint\)/);
+  assert(!practiceCss.includes('.sw-practice__stage.is-reading .sw-tiles'), '选项区不灰化也不隐藏');
+  assert(!practiceCss.includes('visibility: hidden'), '答题区不再通过 visibility 隐藏');
+  assert(!practiceCss.includes('.sw-practice__stage.is-correct .sw-type-row'), '成功确认态不隐藏答案区');
   assertMatch(screen, /#questionReading\) this\.#setQuestionReading\(false\)/);
   assertMatch(screen, /#setVoiceInputPaused\(true\);[\s\S]*?this\.#speech\.stop\(\);/);
 });

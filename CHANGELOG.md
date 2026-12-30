@@ -26,6 +26,7 @@
   前端默认语音后端切换为 Moonshine small-streaming（`?voice=vosk` 可回退 Vosk）。
 - **语音只做逐字母拼写（ADR-0072）**：取消目标词/单位/选项整词热词；Vosk grammar 固定 26 字母 + `[unk]`，Moonshine 不再把普通整词拆成字母，`extractVoiceLetters` 忽略多字母 word token。
 - **错误识别字母可视化（ADR-0073）**：错误字母直接出现在答案输入框值中并以 `--sw-wrong` 警示色显示（不再单独放徽标），正确字母到来后替换；非输入题型保留 inline `!` 徽标。
+- **只暂停 ASR 发送与新题输入区灰化（ADR-0079）**：`VoiceAdapter.pause()/resume()` 只切换发送门控，保留麦克风轨/AudioContext/WebSocket，不再重新请求麦克风；开始练习不再 primeMicrophone；新题首次朗读输入区灰化（保留高度）且选项块保持可见可点，成功反馈不隐藏任何输入。
 - **TTS/ASR 状态机（ADR-0078）**：VoiceController 以 speechActive + inputPaused 统一门控，TTS 开始暂停 ASR、结束恢复朗读前状态；朗读期间忽略在途 partial/final；新题首次朗读以 `is-reading` + `visibility:hidden` 隐藏答题区且高度不变，成功复述朗读不隐藏输入区。
 - **共享 AudioContext 与语音状态 UI（ADR-0077）**：单词 TTS 与麦克风采集复用同一 AudioContext（Web Audio decode + AudioBufferSourceNode，移除 HTMLAudioElement）；开始练习点击同步解锁上下文，上次开启语音时预取麦克风权限，保留自动朗读；Hear word 改耳朵图标并去掉文字；语音开启时同行增加人头说话状态图标按钮，与右上角语音按钮状态同步。
 - **单词朗读缓存（ADR-0076）**：新增 `/tts/word` 代理 Easy TTS（Edge TTS，服务端内存 + 浏览器长缓存），单词优先用音频播放并支持预取/回退 speechSynthesis；iOS 不自动朗读但预取当前词，点击 Hear word 同步播放；speech 只在真实开始播放后暂停语音，自动播放被拦截不会丢开头字母。

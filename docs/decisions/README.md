@@ -104,3 +104,4 @@
 | [0076](0076-word-tts-cache-and-ios-autoplay.md) | 单词朗读缓存与 iOS 自动播放策略 | Accepted | `/tts/word` 代理 Easy TTS + 内存/浏览器缓存；iOS 不自动朗读但预取，点击手势播放 |
 | [0077](0077-shared-audio-context-and-voice-status-ui.md) | 共享 AudioContext、手势解锁与语音状态按钮 | Accepted | 播放/采集共用 AudioContext；Start/语音按钮手势解锁；Hear word 耳朵图标 + 行内语音状态图标 |
 | [0078](0078-mute-asr-during-speech-and-hide-answer.md) | TTS/ASR 状态机、朗读屏蔽与新题首次朗读隐藏答题区 | Accepted | speechActive + inputPaused 统一状态机；新题 is-reading visibility 隐藏保留高度；成功反馈不隐藏 |
+| [0079](0079-pause-asr-send-only-and-gray-input.md) | 只暂停 ASR 发送不重建麦克风；新题朗读输入区灰化保留选项 | Accepted | pause 只停 streaming；resume 不 getUserMedia；is-reading 灰化输入区，选项保留 |

@@ -430,7 +430,7 @@ test('VoiceAdapter：TTS 暂停丢弃开头缓存，恢复时唤醒 suspended Au
   adapter.abort();
 });
 
-test('VoiceAdapter：iOS TTS 后恢复采集会重建麦克风流但保留连接', async () => {
+test('VoiceAdapter：TTS 后恢复只打开发送门控，不重新请求麦克风也不断连接', async () => {
   const fakes = makeFakes();
   const adapter = createAdapter(fakes, {}, {
     navigator: {
@@ -445,10 +445,12 @@ test('VoiceAdapter：iOS TTS 后恢复采集会重建麦克风流但保留连接
   socket.serverMessage({ type: 'started', stream_id: adapter.streamId });
   await startPromise;
   assertEqual(fakes.mediaDevices.calls, 1);
+  assertEqual(fakes.mediaDevices.stream.tracks[0].stopCount, 0);
   adapter.pause();
   adapter.resume();
   await flush(12);
-  assertEqual(fakes.mediaDevices.calls, 2);
+  assertEqual(fakes.mediaDevices.calls, 1);
+  assertEqual(fakes.mediaDevices.stream.tracks[0].stopCount, 0);
   assertEqual(fakes.contexts.length, 1);
   assertEqual(adapter.active, true);
   assertEqual(socket.readyState, socket.constructor.OPEN);

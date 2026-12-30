@@ -1,4 +1,4 @@
-# ADR-0078：TTS/ASR 状态机、朗读屏蔽与新题首次朗读隐藏答题区
+# ADR-0078：TTS/ASR 状态机与朗读屏蔽（新题输入区显示见 ADR-0079）
 
 - 状态：Accepted（分支 `feat/p14-voice-ensemble`）
 - 日期：2026-12-30
@@ -31,10 +31,9 @@
 3. `VoiceController` 在 `speechActive` 为 true 时忽略 `onInterim`/`onFinal`，避免在途
    partial/final 或 TTS 回退被当成答案；单词 WebAudio 失败时 suspended/NotAllowed 不
    回退 speechSynthesis，解码/网络失败回退前同步暂停语音（`prepause`）。
-4. **新题首次朗读隐藏答题区**：`#questionReading` 给 `.sw-practice__stage` 加
-   `is-reading`，CSS 对 `.sw-type-row`/`.sw-slots`/`.sw-tiles`/`.sw-segments`/`.sw-match`/
-   `.sw-judge` 使用 `visibility: hidden`（保留布局高度，不使用 `display:none`）；
-   朗读开始/结束控制显隐。成功确认反馈不再隐藏输入区，保留 disabled 状态。
+4. **新题首次朗读输入区状态**：`#questionReading` 给 `.sw-practice__stage` 加
+   `is-reading`；ADR-0079 已把最初的 `visibility:hidden` 改为输入区灰化、选项区保留，
+   不再隐藏任何答题区。成功确认反馈保持原样可见（disabled）。
 5. 点击 Hear word / Hear sentence 时在手势内解锁共享 AudioContext；`onPlaybackIdle`
    处理播放失败/取消，恢复状态机，避免 ASR 永久暂停。
 

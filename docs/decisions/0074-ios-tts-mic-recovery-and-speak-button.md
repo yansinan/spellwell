@@ -1,6 +1,6 @@
 # ADR-0074：iOS TTS 后重建麦克风采集与播放按钮状态
 
-- 状态：Accepted（分支 `feat/p14-voice-ensemble`）
+- 状态：Superseded in part（重新 getUserMedia 恢复采集已由 ADR-0079 取消，改为仅暂停 ASR 发送；播放按钮状态修复仍有效）
 - 日期：2026-12-30
 - 影响条款：R-VOICE-16
 - 相关文件：`src/input/VoiceAdapter.js`、`src/ui/PracticeScreen.js`、`styles/app.css`
