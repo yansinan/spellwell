@@ -31,6 +31,14 @@ const asrMoonshineHealthUrl = process.env.ASR_MOONSHINE_HEALTH_URL ?? 'http://12
 // Vosk + Moonshine 聚合 sidecar（tools/ensemble），默认本机 8769；前端默认使用。
 const asrEnsembleUrl = process.env.ASR_ENSEMBLE_URL ?? 'ws://127.0.0.1:8769/ensemble/asr';
 const asrEnsembleHealthUrl = process.env.ASR_ENSEMBLE_HEALTH_URL ?? 'http://127.0.0.1:8769/ensemble/health';
+// 单词朗读音频缓存：上游是项目既有 Easy TTS（Edge TTS，内部 tailnet 服务）；
+// 服务端内存缓存 + Easy TTS 自己的磁盘缓存 + 浏览器长期 HTTP 缓存。
+const ttsWordUrl = process.env.TTS_WORD_URL ?? 'http://100.66.66.102:4011/api/tts';
+const ttsWordVoice = process.env.TTS_WORD_VOICE ?? 'en-US-JennyNeural';
+const ttsWordRate = Number(process.env.TTS_WORD_RATE ?? -10);
+const ttsWordTimeoutMs = Number(process.env.TTS_WORD_TIMEOUT_MS ?? 20000);
+const wordAudioCache = new Map();
+const WORD_AUDIO_CACHE_LIMIT = 512;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -90,6 +98,75 @@ function forwardHealth(response, url) {
   upstream.end();
 }
 
+/**
+ * 生成/读取单词朗读 mp3；按 word 缓存，浏览器与 Easy TTS 两侧也缓存。
+ * @param {import('node:http').IncomingMessage} request
+ * @param {import('node:http').ServerResponse} response
+ */
+async function handleWordTts(request, response) {
+  let word = '';
+  try {
+    word = String(new URL(request.url ?? '/', 'http://localhost').searchParams.get('text') ?? '')
+      .trim()
+      .toLowerCase();
+  } catch {
+    sendText(response, 400, 'Bad Request');
+    return;
+  }
+  if (!/^[a-z'-]{1,32}$/.test(word)) {
+    sendText(response, 400, 'Invalid word');
+    return;
+  }
+  const key = `${ttsWordVoice}|${ttsWordRate}|${word}`;
+  let audio = wordAudioCache.get(key);
+  if (!audio) {
+    try {
+      const upstream = await fetch(ttsWordUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          text: word,
+          provider: 'edge',
+          voice: ttsWordVoice,
+          rate: ttsWordRate,
+        }),
+        signal: AbortSignal.timeout(ttsWordTimeoutMs),
+      });
+      if (!upstream.ok) {
+        const detail = await upstream.text().catch(() => '');
+        console.warn('[tts] upstream failed', upstream.status, detail.slice(0, 200));
+        sendText(response, 502, `TTS upstream ${upstream.status}`);
+        return;
+      }
+      const contentType = String(upstream.headers.get('content-type') ?? '');
+      if (!contentType.includes('audio')) {
+        sendText(response, 502, 'TTS upstream did not return audio');
+        return;
+      }
+      audio = Buffer.from(await upstream.arrayBuffer());
+      if (!audio.length) {
+        sendText(response, 502, 'TTS upstream returned empty audio');
+        return;
+      }
+      wordAudioCache.set(key, audio);
+      while (wordAudioCache.size > WORD_AUDIO_CACHE_LIMIT) {
+        wordAudioCache.delete(wordAudioCache.keys().next().value);
+      }
+    } catch (error) {
+      console.warn('[tts] word request failed', error?.message ?? error);
+      sendText(response, 502, 'TTS unavailable');
+      return;
+    }
+  }
+  response.writeHead(200, {
+    'content-type': 'audio/mpeg',
+    'content-length': audio.byteLength,
+    'cache-control': 'public, max-age=31536000, immutable',
+  });
+  if (request.method === 'HEAD') response.end();
+  else response.end(audio);
+}
+
 const server = createServer(async (request, response) => {
   let pathname;
   try {
@@ -112,6 +189,10 @@ const server = createServer(async (request, response) => {
   }
   if (pathname === '/ensemble/health') {
     forwardHealth(response, asrEnsembleHealthUrl);
+    return;
+  }
+  if (pathname === '/tts/word') {
+    await handleWordTts(request, response);
     return;
   }
   if (pathname === '/sync' || pathname.startsWith('/sync/')) {
@@ -186,6 +267,7 @@ server.listen(port, host, () => {
   console.log(`Vosk ASR proxy → ${asrVoskUrl}`);
   console.log(`Moonshine ASR proxy → ${asrMoonshineUrl}`);
   console.log(`Ensemble ASR proxy → ${asrEnsembleUrl}`);
+  console.log(`Word TTS cache → ${ttsWordUrl}`);
   console.log('Press Ctrl+C to stop.');
 });
 

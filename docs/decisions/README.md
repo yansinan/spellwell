@@ -101,3 +101,4 @@
 | [0073](0073-wrong-letter-indicator.md) | 错误识别字母可视化 | Accepted | 输入框内 `!` + 警示色徽标；正确字母到来清除替换 |
 | [0074](0074-ios-tts-mic-recovery-and-speak-button.md) | iOS TTS 后重建麦克风采集与播放按钮状态 | Accepted | iOS/异常音频 TTS 后重建 capture、保留 WebSocket；播放按钮按 speech 状态恢复 |
 | [0075](0075-wrong-letter-hold-and-source-filter.md) | 错误字母显示节流与来源过滤 | Accepted | 600ms hold；ensemble 只显示 Moonshine 错误；T-SEQUENCE/T-FILL/T-SEGMENT 槽位内显示 |
+| [0076](0076-word-tts-cache-and-ios-autoplay.md) | 单词朗读缓存与 iOS 自动播放策略 | Accepted | `/tts/word` 代理 Easy TTS + 内存/浏览器缓存；iOS 不自动朗读但预取，点击手势播放 |

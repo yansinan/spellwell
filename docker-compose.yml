@@ -41,6 +41,10 @@ services:
       # Vosk + Moonshine 聚合 sidecar（前端默认）
       - ASR_ENSEMBLE_URL=ws://ensemble:8769/ensemble/asr
       - ASR_ENSEMBLE_HEALTH_URL=http://ensemble:8769/ensemble/health
+      # 单词朗读音频缓存：上游 Easy TTS（X1 tailnet 上的 Edge TTS 服务）
+      - TTS_WORD_URL=http://100.66.66.102:4011/api/tts
+      - TTS_WORD_VOICE=en-US-JennyNeural
+      - TTS_WORD_RATE=-10
     depends_on:
       - vosk
       - moonshine

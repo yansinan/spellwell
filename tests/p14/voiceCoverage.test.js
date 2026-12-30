@@ -45,6 +45,15 @@ test('voiceCoverage：TTS 开始朗读时清空上一段语音的 utterance 去�
   assertMatch(screen, /#speech = createSpeechService\(\{[\s\S]*?if \(speaking\) \{[\s\S]*?this\.#voiceUtteranceFed = '';/);
 });
 
+test('voiceCoverage：iOS 不自动播放但预取音频，播放按钮由真实音频状态驱动', async () => {
+  assertMatch(screen, /#autoSpeakWord\(\)[\s\S]*?this\.#speech\.preloadWord\?\.\(word\);/);
+  assertMatch(screen, /isIOSAudioAutoplayRestricted\(\)\) return false;/);
+  const speech = await readFile(path.join(root, 'src/ui/speech.js'), 'utf8');
+  assertMatch(speech, /playWordAudio/);
+  assertMatch(speech, /utterance\.addEventListener\?\.\('start', \(\) => \{[\s\S]*?setSpeaking\(true\);/);
+  assertMatch(speech, /preloadWord/);
+});
+
 test('voiceCoverage：错误识别字母在答案输入框内显示，并在正确字母到来时清除', () => {
   assertMatch(screen, /#showVoiceWrongInInput\(/);
   assertMatch(screen, /#showVoiceWrongInSlot\(/);

@@ -62,8 +62,21 @@ function voiceBackendFromLocation() {
     if (voice === 'moonshine') return 'moonshine';
     return 'ensemble';
   } catch {
-    return 'ensemble';
-  }
+  return 'ensemble';
+}
+
+/**
+ * iOS/iPadOS WebKit 默认阻止无用户手势的音频播放（speechSynthesis 和 Audio.play）。
+ * 自动朗读在 iOS 上既播不出声，又可能影响麦克风，因此进入新题时不自动播放；
+ * 音频仍会通过 preloadWord 预取，用户点击 Hear word 时同步播放。
+ */
+function isIOSAudioAutoplayRestricted() {
+  const nav = globalThis.navigator;
+  if (!nav) return false;
+  const ua = String(nav.userAgent ?? '');
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  return nav.platform === 'MacIntel' && Number(nav.maxTouchPoints) > 1;
+}
 }
 
 /**
@@ -1955,7 +1968,10 @@ export class PracticeScreen {
   }
 
   async #autoSpeakWord() {
+    const word = String(this.#current?.bundle?.word?.text ?? '');
+    this.#speech.preloadWord?.(word);
     if (!this.#speech.supported) return false;
+    if (isIOSAudioAutoplayRestricted()) return false;
     const specId = this.#current?.spec?.specId;
     // 首轮 voice 列表可能还没就绪；等待 voiceschanged，避免先用默认音色。
     await this.#speech.ready();

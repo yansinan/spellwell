@@ -41,7 +41,7 @@ node tests/runTests.js --phase=p0   # 改文档版本/追溯矩阵时也要跑
   端口 `127.0.0.1:8768`，同源 `/moonshine/asr`、`/moonshine/health`；
   `spellwell-ensemble` 聚合服务（127.0.0.1:8769，`/ensemble/asr`、`/ensemble/health`）
   同时使用 Vosk + Moonshine；前端默认聚合，`?voice=vosk` / `?voice=moonshine` 单独对照；
-  用 `MOONSHINE_MODEL_ARCH` 切模型；Moonshine 起始首字优化见 ADR-0070（前端 1.5s prebuffer + VAD 0.45/0.3/12288）；TTS 状态轮询与 ensemble Vosk 先行见 ADR-0071。
+  用 `MOONSHINE_MODEL_ARCH` 切模型；Moonshine 起始首字优化见 ADR-0070（前端 1.5s prebuffer + VAD 0.45/0.3/12288）；TTS 状态轮询与 ensemble Vosk 先行见 ADR-0071；单词朗读缓存与 iOS 不自动朗读见 ADR-0076（`/tts/word` 经 Easy TTS，需 spellwell 容器能访问 100.66.66.102:4011）。
 - 健康检查与排查：
   ```bash
   curl -s http://127.0.0.1:8767/vosk/health

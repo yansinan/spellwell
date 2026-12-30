@@ -43,10 +43,20 @@ test('朗读：开始/结束通过 onChange 通知，stop 也会复位', () => {
     onChange: (speaking) => changes.push(speaking),
   });
   service.speakWord('cat');
+  synth.spoken[0].emit('start');
   synth.spoken[0].emit('end');
   service.speakWord('dog');
+  synth.spoken[1].emit('start');
   service.stop();
   assertDeepEqual(changes, [true, false, true, false]);
+});
+
+test('朗读：TTS 未真正开始（自动播放被阻止）时不会通知暂停语音', () => {
+  const synth = { spoken: [], cancelled: 0, speaking: false, pending: false, getVoices() { return []; }, speak(u) { this.spoken.push(u); }, cancel() { this.cancelled += 1; }, addEventListener() {} };
+  const changes = [];
+  const service = createSpeechService({ synth, Utterance: FakeUtterance, storage: null, onChange: (speaking) => changes.push(speaking) });
+  service.speakWord('book');
+  assertDeepEqual(changes, []);
 });
 
 test('朗读：移动端不触发 end 时看门狗仍会复位，避免语音永久暂停', () => {
@@ -68,6 +78,7 @@ test('朗读：移动端不触发 end 时看门狗仍会复位，避免语音永
     },
   });
   service.speakWord('book');
+  synth.spoken[0].emit('start');
   assertDeepEqual(changes, [true]);
   const timer = timers.find((item) => !item.cancelled);
   assert(timer);
