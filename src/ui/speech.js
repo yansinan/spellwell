@@ -57,6 +57,7 @@ export function createSpeechService({
   audioSession = null,
   fetchImpl = globalThis.fetch ?? null,
   onPlaybackIdle = null,
+  onPlaybackStateChange = null,
   wordAudioUrl = (text) => `/tts/word?text=${encodeURIComponent(String(text ?? '').toLowerCase())}&v=1`,
 } = {}) {
   const supported = Boolean(synth && Utterance && typeof synth.speak === 'function');
@@ -68,8 +69,11 @@ export function createSpeechService({
   let wordPlaybackToken = 0;
   let activeWordSource = null;
   let wordTimer = null;
+  let playbackState = 'idle';
+  let pendingWordPlayback = false;
   const wordBytesCache = new Map();
   const wordBufferCache = new Map();
+  const readyWordUrls = new Set();
   let speaking = false;
   const clearActiveTimer = () => {
     if (activeTimer !== null) {
@@ -89,6 +93,11 @@ export function createSpeechService({
   const notifyPlaybackIdle = () => {
     try { onPlaybackIdle?.(); } catch { /* ignore */ }
   };
+  const setPlaybackState = (next) => {
+    if (playbackState === next) return;
+    playbackState = next;
+    try { onPlaybackStateChange?.(next); } catch { /* ignore */ }
+  };
   const clearWordTimer = () => {
     if (wordTimer === null) return;
     clearTimeoutImpl(wordTimer);
@@ -106,7 +115,9 @@ export function createSpeechService({
   const finishWordPlayback = () => {
     clearWordTimer();
     stopWordSource();
+    pendingWordPlayback = false;
     setSpeaking(false);
+    setPlaybackState('idle');
     notifyPlaybackIdle();
   };
   let voicesReadySettled = false;
@@ -169,6 +180,7 @@ export function createSpeechService({
         activeUtterance = null;
         clearActiveTimer();
         setSpeaking(false);
+        setPlaybackState('idle');
         notifyPlaybackIdle();
       };
       utterance.addEventListener?.('end', () => {
@@ -192,7 +204,10 @@ export function createSpeechService({
         finish();
       });
       utterance.addEventListener?.('start', () => {
-        if (activeUtterance === utterance) setSpeaking(true);
+        if (activeUtterance === utterance) {
+          setSpeaking(true);
+          setPlaybackState('speaking');
+        }
       });
       if (prepause) setSpeaking(true);
       synth.speak(utterance);
@@ -232,6 +247,7 @@ export function createSpeechService({
         activeUtterance = null;
         clearActiveTimer();
         setSpeaking(false);
+        setPlaybackState('idle');
         notifyPlaybackIdle();
       }
       return false;
@@ -273,6 +289,8 @@ export function createSpeechService({
     const context = audioSession.ensureContext?.() ?? audioSession.getContext?.() ?? null;
     if (!context || typeof context.decodeAudioData !== 'function' || typeof context.createBufferSource !== 'function') return false;
     const token = ++wordPlaybackToken;
+    pendingWordPlayback = true;
+    setPlaybackState('loading');
     clearWordTimer();
     stopWordSource();
     if (activeUtterance) {
@@ -290,6 +308,7 @@ export function createSpeechService({
         if (context.state !== 'running') throw new Error('audio context is suspended');
         const buffer = await getWordBuffer(clean);
         if (token !== wordPlaybackToken) return;
+        readyWordUrls.add(wordAudioUrl(clean));
         const source = context.createBufferSource();
         source.buffer = buffer;
         source.connect(context.destination);
@@ -299,7 +318,11 @@ export function createSpeechService({
           activeWordSource = null;
           clearWordTimer();
           setSpeaking(false);
+          pendingWordPlayback = false;
+          setPlaybackState('idle');
         };
+        pendingWordPlayback = false;
+        setPlaybackState('speaking');
         setSpeaking(true);
         source.start();
         wordTimer = setTimeoutImpl(() => {
@@ -317,16 +340,25 @@ export function createSpeechService({
     return true;
   };
 
-  const preloadWord = (text) => {
+  const preloadWord = (text, { foreground = false } = {}) => {
     if (!fetchImpl || typeof text !== 'string' || !text.trim()) return;
     const url = wordAudioUrl(text.trim());
     if (!url) return;
     try {
-      const bytes = getWordBytes(text.trim());
-      // 若共享 AudioContext 已存在则顺便解码，点击播放时无需等待。
       const context = audioSession?.ensureContext?.() ?? audioSession?.getContext?.() ?? null;
-      if (context?.decodeAudioData) void getWordBuffer(text.trim()).catch(() => {});
-      bytes.catch(() => {});
+      const loading = context?.decodeAudioData
+        ? getWordBuffer(text.trim())
+        : getWordBytes(text.trim());
+      if (foreground && !readyWordUrls.has(url)) {
+        setPlaybackState('loading');
+        Promise.resolve(loading).then(() => {
+          readyWordUrls.add(url);
+          if (!pendingWordPlayback && playbackState === 'loading') setPlaybackState('idle');
+        }, () => {
+          if (!pendingWordPlayback && playbackState === 'loading') setPlaybackState('idle');
+        });
+      }
+      loading.catch(() => {});
     } catch { /* ignore preload failure */ }
   };
 
@@ -335,6 +367,7 @@ export function createSpeechService({
     ready() { return voicesReady; },
     get voice() { return voice; },
     get voices() { return [...voices]; },
+    get playbackState() { return playbackState; },
     speakWord(text) {
       refresh();
       return playWordAudio(text) || speak(text, WORD_RATE);
@@ -345,6 +378,7 @@ export function createSpeechService({
     stop() {
       wordPlaybackToken += 1;
       finishWordPlayback();
+      setPlaybackState('idle');
       if (!supported) return;
       try { synth.cancel(); } catch { /* ignore */ }
       activeUtterance = null;

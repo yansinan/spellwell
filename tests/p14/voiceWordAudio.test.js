@@ -80,6 +80,7 @@ test('voiceWordAudio：单词用共享 AudioContext 播放缓存 mp3，不走 HT
   const context = new FakeAudioContext();
   const synth = fakeSynth();
   const changes = [];
+  const states = [];
   const fetched = [];
   const service = createSpeechService({
     synth,
@@ -91,8 +92,9 @@ test('voiceWordAudio：单词用共享 AudioContext 播放缓存 mp3，不走 HT
       return Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
     },
     onChange: (speaking) => changes.push(speaking),
+    onPlaybackStateChange: (state) => states.push(state),
   });
-  service.preloadWord('desk');
+  service.preloadWord('desk', { foreground: true });
   assertEqual(fetched[0].url, '/tts/word?text=desk&v=1');
   assertEqual(fetched[0].options.cache, 'force-cache');
   await flush();
@@ -101,8 +103,11 @@ test('voiceWordAudio：单词用共享 AudioContext 播放缓存 mp3，不走 HT
   assertEqual(context.sources.length, 1);
   assertEqual(context.sources[0].started, 1);
   assertEqual(changes[0], true);
+  assert(states.includes('loading'));
+  assertEqual(states.at(-1), 'speaking');
   context.sources[0].onended();
   assertEqual(changes.at(-1), false);
+  assertEqual(states.at(-1), 'idle');
   assertEqual(synth.spoken.length, 0);
   const speech = await readFile(path.join(root, 'src/ui/speech.js'), 'utf8');
   assert(!speech.includes('AudioCtor'), '不再使用 HTMLAudioElement 播放单词');

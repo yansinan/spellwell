@@ -1183,6 +1183,27 @@ code {
   color: var(--sw-surface-strong);
 }
 
+.sw-speech-button[data-speech-state="loading"] {
+  border-color: var(--sw-peach);
+  background: var(--sw-peach-soft);
+  color: var(--sw-ink);
+}
+
+.sw-speech-button[data-speech-state="loading"] .sw-speech-button__icon {
+  animation: sw-wait-pulse var(--sw-motion-soft) ease-in-out infinite alternate;
+}
+
+.sw-speech-button[data-speech-state="speaking"] {
+  border-color: var(--sw-primary-deep);
+  background: var(--sw-primary);
+  color: var(--sw-surface-strong);
+}
+
+@keyframes sw-wait-pulse {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
 @media (hover: hover) {
   .sw-speech-button:hover {
     border-color: var(--sw-primary-deep);

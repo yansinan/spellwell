@@ -49,7 +49,7 @@ test('voiceCoverage：TTS 开始朗读时清空上一段语音的 utterance 去�
 });
 
 test('voiceCoverage：共享 AudioContext、手势解锁与音频预取，保留自动朗读', () => {
-  assertMatch(screen, /#autoSpeakWord\(\)[\s\S]*?this\.#speech\.preloadWord\?\.\(word\);/);
+  assertMatch(screen, /#autoSpeakWord\(\)[\s\S]*?this\.#speech\.preloadWord\?\.\(word, \{ foreground: true \}\);/);
   assert(!screen.includes('isIOSAudioAutoplayRestricted'), '不再直接关闭 iOS 自动朗读，改用已解锁的共享上下文');
   assertMatch(screen, /#speech = createSpeechService\(\{\s*audioSession: sharedAudioSession,/);
   assertMatch(screen, /#voice = createVoiceController\(\{[\s\S]*?audioSession: sharedAudioSession,/);
@@ -86,6 +86,21 @@ test('voiceCoverage：新题首次朗读输入区灰化且选项保留，不隐�
   assert(!practiceCss.includes('.sw-practice__stage.is-correct .sw-type-row'), '成功确认态不隐藏答案区');
   assertMatch(screen, /#questionReading\) this\.#setQuestionReading\(false\)/);
   assertMatch(screen, /#setVoiceInputPaused\(true\);[\s\S]*?this\.#speech\.stop\(\);/);
+});
+
+test('voiceCoverage：当前题预取下一题单词音频，朗读按钮与语音按钮用图标状态表达', () => {
+  assertMatch(screen, /const nextSpec = this\.#session\?\.specs\?\.\[this\.#session\?\.currentIndex \+ 1\];/);
+  assertMatch(screen, /const nextWord = this\.#session\.getWordText\(nextSpec\.target\.id\);[\s\S]*?this\.#speech\.preloadWord\?\.\(nextWord\);/);
+  assertMatch(screen, /const WAIT_ICON = /);
+  assertMatch(screen, /const EAR_SPEAK_ICON = /);
+  assertMatch(screen, /#speechButtonIcon\(state\)/);
+  assertMatch(screen, /#updateSpeechButtons\(\)/);
+  assertMatch(screen, /button\.dataset\.speechState = state;/);
+  assertMatch(screen, /onPlaybackStateChange/);
+  assertMatch(speech, /setPlaybackState\('loading'\)/);
+  assertMatch(speech, /setPlaybackState\('speaking'\)/);
+  assertMatch(screen, /#voiceButtonHtml\(\)[\s\S]*?this\.#voiceStatusIcon\(status\)\}<span class="sw-voice__label">/);
+  assertMatch(screen, /button\.innerHTML = `\$\{this\.#voiceStatusIcon\(status\)\}<span class="sw-voice__label">/);
 });
 
 test('voiceCoverage：错误识别字母在答案输入框内显示，并在正确字母到来时清除', () => {

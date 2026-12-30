@@ -83,6 +83,8 @@ function escapeHtml(value) {
 
 const SPEAKER_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 const EAR_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 2.6-1.5 3.9-2.8 5-1 1-1.7 1.8-1.7 3.2a2.5 2.5 0 0 1-5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.2-.7 1.9-1.5 2.5-1 .8-1.5 1.4-1.5 2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+const WAIT_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M7 4h10M7 20h10M8 4c0 4 3 5 4 8-1 3-4 4-4 8M16 4c0 4-3 5-4 8 1 3 4 4 4 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const EAR_SPEAK_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5.5 9.5a5.5 5.5 0 0 1 11 0c0 2.6-1.5 3.9-2.8 5-1 1-1.7 1.8-1.7 3.2a2.5 2.5 0 0 1-5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M8.5 9.5a2.5 2.5 0 0 1 5 0c0 1.2-.7 1.9-1.5 2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M18 8.5c1.4 1.5 1.4 5.5 0 7M21 6c2.6 3 2.6 9 0 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>`;
 
 
 export class PracticeScreen {
@@ -141,6 +143,10 @@ export class PracticeScreen {
   });
   #speech = createSpeechService({
     audioSession: sharedAudioSession,
+    onPlaybackStateChange: (state) => {
+      this.#speechState = state;
+      this.#updateSpeechButtons();
+    },
     onPlaybackIdle: () => {
       if (this.#speechSpeaking) return;
       if (this.#questionReading) {
@@ -150,7 +156,7 @@ export class PracticeScreen {
     },
     onChange: (speaking) => {
       for (const button of this.#root?.querySelectorAll?.('[data-action="speak-word"], [data-action="speak-sentence"]') ?? []) {
-        button.classList.toggle('is-speaking', speaking);
+        if (button.dataset.action === 'speak-sentence') button.classList.toggle('is-speaking', speaking);
       }
       this.#speechSpeaking = Boolean(speaking);
       if (speaking) {
@@ -181,6 +187,7 @@ export class PracticeScreen {
   #voiceInputPaused = false;
   #speechSpeaking = false;
   #questionReading = false;
+  #speechState = 'idle';
 
   /**
    * @param {{
@@ -526,8 +533,8 @@ export class PracticeScreen {
     const hintHtml = hint ? `<p class="sw-practice__hint">${escapeHtml(hint)}</p>` : '';
     // 所有题型都显示播放入口；朗读作为拼写提示，不承担中英文对照考察。
     const speechButton = this.#speech.supported
-      ? `<div class="sw-speech-actions"><button type="button" class="sw-speech-button sw-speech-button--icon" data-action="speak-word" aria-label="Hear word">${EAR_ICON}</button>${this.#voiceInlineButtonHtml()}</div>`
-      : `<div class="sw-speech-actions"><button type="button" class="sw-speech-button sw-speech-button--icon" disabled aria-disabled="true" title="Speech is not available in this browser" aria-label="Hear word unavailable">${EAR_ICON}</button>${this.#voiceInlineButtonHtml()}</div>`;
+      ? `<div class="sw-speech-actions"><button type="button" class="sw-speech-button sw-speech-button--icon" data-action="speak-word" data-speech-state="${escapeHtml(this.#speechState)}" aria-label="Hear word">${this.#speechButtonIcon(this.#speechState)}</button>${this.#voiceInlineButtonHtml()}</div>`
+      : `<div class="sw-speech-actions"><button type="button" class="sw-speech-button sw-speech-button--icon" data-speech-state="idle" disabled aria-disabled="true" title="Speech is not available in this browser" aria-label="Hear word unavailable">${EAR_ICON}</button>${this.#voiceInlineButtonHtml()}</div>`;
     const wordSpeechHtml = speechButton;
     const slots = isType
       ? this.#typeInputTemplate()
@@ -942,6 +949,7 @@ export class PracticeScreen {
       this.#bindTypingAutoCheck(input, { focus: true });
     }
     this.#voice.setGrammar(this.#voiceGrammar());
+    this.#updateSpeechButtons();
   }
 
   #bindSoundToggle() {
@@ -962,7 +970,7 @@ export class PracticeScreen {
     const status = this.#voice.status;
     const label = voiceStatusLabel(status);
     const disabled = this.#voice.supported ? '' : ' disabled aria-disabled="true"';
-    return `<button type="button" class="sw-sound sw-voice" data-action="voice" data-voice-state="${escapeHtml(status)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}"${disabled}>${escapeHtml(label)}</button>`;
+    return `<button type="button" class="sw-sound sw-voice" data-action="voice" data-voice-state="${escapeHtml(status)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}"${disabled}>${this.#voiceStatusIcon(status)}<span class="sw-voice__label">${escapeHtml(label)}</span></button>`;
   }
 
   /** 语音开关旁、Hear word 同行的图标状态按钮；状态与右上角语音按钮同步。 */
@@ -985,10 +993,27 @@ export class PracticeScreen {
       mark = '<circle cx="15.5" cy="9" r="1" fill="currentColor"/><circle cx="18.5" cy="9" r="1" fill="currentColor"/><circle cx="21.5" cy="9" r="1" fill="currentColor"/>';
     } else if (status === 'error') {
       mark = '<path d="M18.5 5.8v5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18.5" cy="14" r="1.1" fill="currentColor"/>';
-    } else if (status === 'unavailable') {
+    } else if (status === 'unavailable' || status === 'off') {
       mark = '<path d="M4.5 4.5l15 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
     }
     return `<svg class="sw-voice-status__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">${head}${mark}</svg>`;
+  }
+
+  /** 朗读按钮图标：idle 耳朵 / loading 沙漏等待 / speaking 耳朵+声波。 */
+  #speechButtonIcon(state) {
+    if (state === 'loading') return WAIT_ICON;
+    if (state === 'speaking') return EAR_SPEAK_ICON;
+    return EAR_ICON;
+  }
+
+  #updateSpeechButtons() {
+    const state = this.#speechState;
+    for (const button of this.#root?.querySelectorAll?.('[data-action="speak-word"]') ?? []) {
+      button.dataset.speechState = state;
+      button.classList.toggle('is-loading', state === 'loading');
+      button.classList.toggle('is-speaking', state === 'speaking');
+      button.innerHTML = this.#speechButtonIcon(state);
+    }
   }
 
   /** 显式暂停/恢复麦克风发送；朗读、答题确认、切题期间由这里统一控制。 */
@@ -1028,7 +1053,7 @@ export class PracticeScreen {
     if (!button) return;
     const status = this.#voice.status;
     const label = voiceStatusLabel(status);
-    button.textContent = label;
+    button.innerHTML = `${this.#voiceStatusIcon(status)}<span class="sw-voice__label">${escapeHtml(label)}</span>`;
     button.dataset.voiceState = status;
     button.setAttribute('aria-pressed', String(Boolean(this.#voice.enabled)));
     button.setAttribute('aria-label', `Voice input: ${label}`);
@@ -2035,7 +2060,12 @@ export class PracticeScreen {
 
   async #autoSpeakWord() {
     const word = String(this.#current?.bundle?.word?.text ?? '');
-    this.#speech.preloadWord?.(word);
+    this.#speech.preloadWord?.(word, { foreground: true });
+    const nextSpec = this.#session?.specs?.[this.#session?.currentIndex + 1];
+    if (nextSpec) {
+      const nextWord = this.#session.getWordText(nextSpec.target.id);
+      if (nextWord) this.#speech.preloadWord?.(nextWord);
+    }
     if (!this.#speech.supported) {
       this.#setQuestionReading(false);
       if (!this.#locked) this.#setVoiceInputPaused(false);
@@ -2081,7 +2111,7 @@ export class PracticeScreen {
     const sentence = this.#current?.bundle?.sentences?.[0]?.text;
     return `
       <div class="sw-feedback__speech">
-        <button type="button" class="sw-speech-button sw-speech-button--icon" data-action="speak-word" aria-label="Hear word">${EAR_ICON}</button>
+        <button type="button" class="sw-speech-button sw-speech-button--icon" data-action="speak-word" data-speech-state="${escapeHtml(this.#speechState)}" aria-label="Hear word">${this.#speechButtonIcon(this.#speechState)}</button>
         ${this.#voiceInlineButtonHtml()}
         ${sentence ? `<button type="button" class="sw-speech-button sw-speech-button--secondary" data-action="speak-sentence" aria-label="Hear sentence">${SPEAKER_ICON}<span>Hear sentence</span></button>` : ''}
       </div>
@@ -2098,6 +2128,7 @@ export class PracticeScreen {
       this.#speakSentence();
     });
     this.#bindVoiceToggle();
+    this.#updateSpeechButtons();
   }
 
   #scheduleRepair(result, spec) {
