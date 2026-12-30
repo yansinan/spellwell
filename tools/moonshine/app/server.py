@@ -11,7 +11,6 @@ import array
 import asyncio
 import json
 import os
-import re
 import sys
 from http import HTTPStatus
 from pathlib import Path
@@ -104,8 +103,8 @@ class LetterLineListener:
     MOONSHINE_LINE_COMPLETED_ONLY=1 可退回只等整行完成。
 
     默认不使用 spelling-CNN（它会将连续字母行截断成单个字母）；
-    先用 AlphanumericMatcher.classify_sequence 处理 "A b c"、字母名、NATO 词，
-    再兜底处理 "Abcde" 这类连续字母串。
+    只接受 AlphanumericMatcher.classify_sequence 能识别的字母/字母名/NATO 词，
+    不把 `Desk` 这类多字母普通单词拆成字母（整词不再作为识别对象）。
     """
 
     def __init__(self, matcher, on_letters):
@@ -124,9 +123,6 @@ class LetterLineListener:
         for match in self.matcher.classify_sequence(text):
             if match.type.name == "CHARACTER" and match.character:
                 chars.append(match.character.lower())
-        cleaned = re.sub(r"[^A-Za-z]", "", text)
-        if not chars and 1 <= len(cleaned) <= 32:
-            chars = [ch.lower() for ch in cleaned]
         previous = self._previous.get(line_id, [])
         if line_id is not None:
             if chars == previous:

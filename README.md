@@ -238,8 +238,8 @@ tools/serve.mjs   零依赖静态服务器
 
 ## 下一步
 
-**P14：语音输入**——`main` 使用 Vosk 受限词表（26 字母 + 目标词/单位/可见选项）
-（项目内 `tools/vosk/` sidecar，同源 `/vosk/asr`，有流式 partial/final）；把「念字母/整词/选项」接入
+**P14：语音输入**——项目内 `tools/vosk` + `tools/moonshine` 聚合 sidecar（同源 `/ensemble/asr`），
+只接受逐字母拼写（固定字母 grammar，不接受整词热词）；把「念字母」接入
 全部 9 个题型（含 T-SEGMENT 单位流选间隙）；开关在 Sound 旁、默认关闭、缓存启用意图并跨题保持，
 开始/识别结束有提示音（只跟随语音开关）。FunASR 实现已从该分支移除。
 

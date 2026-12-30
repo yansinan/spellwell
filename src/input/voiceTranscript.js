@@ -98,12 +98,11 @@ export function normalizeVoiceSpelling(raw) {
 }
 
 /**
- * 把 Vosk 的过程文本拆成单字符输入流。
+ * 把 Vosk/Moonshine 的过程文本拆成单字符输入流。
  *
- * Vosk 的 partial/final 可能一次返回多个字母（或 grammar 里的整词
- * `pencil`），客户端必须按单字符逐个校验并填入；不能把 `pencil` 当成
- * 一次拼写结果。字母名 token（如 `bee`）先按原规则折叠成单个字母。
- * 整词里的撇号/连字符也属于目标词的一部分，随流返回。
+ * 只展开字母名/单字母/NATO/符号词；普通多字母 token（如 `desk`）不展开，
+ * 避免把整词当成识别结果。目标词必须逐字母拼出，撇号/连字符由字母名或符号词
+ * token 显式产生（如 `apostrophe s`、`dash`）。
  * @param {unknown} raw
  * @returns {string[]}
  */
@@ -111,6 +110,7 @@ export function extractVoiceLetters(raw) {
   const text = String(raw ?? '').replace(/\[unk\]/gi, ' ');
   const letters = [];
   for (const token of parseVoiceTokens(text)) {
+    if (token.kind !== 'letters') continue;
     for (const char of token.text) {
       if ((char >= 'a' && char <= 'z') || char === "'" || char === '-') {
         letters.push(char);

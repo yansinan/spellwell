@@ -26,6 +26,10 @@
   --sw-primary: #58cc02;
   --sw-primary-deep: #46a302;
   --sw-primary-soft: #eaf8d9;
+  /* 错误识别字母：柔和砖红警示色（与正确绿色、普通天蓝区分） */
+  --sw-wrong: #c4573f;
+  --sw-wrong-deep: #9e3d2c;
+  --sw-wrong-soft: rgba(196, 87, 63, 0.14);
 
   /* 形状 */
   --sw-radius-sm: 16px;

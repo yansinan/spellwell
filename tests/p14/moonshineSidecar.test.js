@@ -36,6 +36,7 @@ test('moonshineSidecar：镜像只含依赖，server.py/模型由 Compose 只读
   assertIncludes(server, 'MOONSHINE_FLAG_SPELLING_MODE');
   assertIncludes(server, 'LetterLineListener');
   assertIncludes(server, 'classify_sequence');
+  assert(!server.includes('cleaned = re.sub'), 'Moonshine 不能把整词拆成字母');
   assertIncludes(server, 'LineTextChanged');
   assertIncludes(server, 'transcription_interval');
   assertIncludes(server, 'vad_threshold');

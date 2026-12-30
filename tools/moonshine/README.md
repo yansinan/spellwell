@@ -12,8 +12,9 @@
 - 协议兼容现有 Vosk adapter：`start` → `started` → 二进制 16k PCM16LE →
   `final`（小写单字母）→ `stop` → `stopped`；同时输出 `{type:'letter'}`。
 - 识别链路：Moonshine `Transcriber` + `AlphanumericMatcher.classify_sequence`；
-  一行可以包含多个连续字母（如 `A b c` / `Abcde`），服务端拆成多个 `final`
-  发给前端；默认关闭 `MOONSHINE_FLAG_SPELLING_MODE`（它会将连续字母行截断成首字母），
+  一行可以包含多个单字母/字母名（如 `A b c`），服务端拆成多个 `final`
+  发给前端；普通多字母单词（如 `Desk`）不再拆分，避免把整词当成热词/识别对象。
+  默认关闭 `MOONSHINE_FLAG_SPELLING_MODE`（它会将连续字母行截断成首字母），
   单字母仍可识别。需要试 spelling 融合时设置 `MOONSHINE_SPELLING_MODE=1`。
 - 默认消费 `LineTextChanged` + `LineCompleted`，按最长公共前缀增量发送新增字母，
   说完一个字母即可尽快显示；Moonshine 中间结果可能回改，错误字母由前端

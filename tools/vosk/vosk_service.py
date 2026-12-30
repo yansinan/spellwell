@@ -10,33 +10,13 @@ ALPHABET = tuple(chr(code) for code in range(ord("a"), ord("z") + 1))
 
 
 def normalize_grammar(extra: Any = None) -> list[str]:
-    """Vosk grammar: the 26 letters, bounded extra words, and ``[unk]``.
+    """Vosk grammar: only the 26 letters and ``[unk]``.
 
-    Extra words are the current target word / grapheme units / visible
-    options supplied by the client so a child can say either a single letter
-    or the whole word.  The client splits any returned word back into a
-    single-character stream, so longer words never bypass per-letter
-    validation.  Only lowercase spelling characters ``a-z - '`` are accepted.
+    SpellWell now requires letter-by-letter spelling; client-supplied whole
+    words / units / options are intentionally ignored so a whole word like
+    ``desk`` is not a hotword or recognition target.
     """
-    grammar = [*ALPHABET]
-    seen = set(grammar)
-    if isinstance(extra, (list, tuple)):
-        for item in extra:
-            if not isinstance(item, str):
-                continue
-            word = item.strip().lower()
-            if len(word) < 2 or len(word) > 32:
-                continue
-            if any(not (("a" <= char <= "z") or char in "'-") for char in word):
-                continue
-            if word in seen:
-                continue
-            seen.add(word)
-            grammar.append(word)
-            if len(grammar) >= 26 + 96:
-                break
-    grammar.append("[unk]")
-    return grammar
+    return [*ALPHABET, "[unk]"]
 
 
 def clean_vosk_text(raw: Any) -> str:

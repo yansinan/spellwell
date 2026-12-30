@@ -19,6 +19,8 @@
   Moonshine VAD 使用 threshold=0.45、window=0.3、lookbehind=12288。
 - TTS 后语音恢复与 Vosk 先行（ADR-0071）：`speech.js` 轮询 synth 状态，
   end 丢失也能约 0.5s 恢复；ensemble 首个引擎 started 即放行音频。
+- 逐字母拼写（ADR-0072）：Vosk/Moonshine 不再使用整词热词；错误识别字母在答案输入框内
+  以警示色+图标显示，正确字母到来后清除替换（ADR-0073）。
 - Helix 上的旧 SpellWell 三个容器、Compose 网络和 `spellwell-vosk:local`、
   `spellwell-moonshine:local` 镜像已清理；Helix 工作区源码/模型保留用于开发。
 - 验证：`/ensemble/health` 两个上游均 ok；serverhome/fa 的 `/moonshine/health` 返回 X1 的 `moonshine-letters`；

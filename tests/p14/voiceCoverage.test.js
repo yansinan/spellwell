@@ -16,6 +16,7 @@ const testsDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(testsDir, '..', '..');
 const screen = await readFile(path.join(root, 'src/ui/PracticeScreen.js'), 'utf8');
 const service = await readFile(path.join(root, 'tools/vosk/vosk_service.py'), 'utf8');
+const tokens = await readFile(path.join(root, 'styles/tokens.css'), 'utf8');
 
 test('voiceCoverage：文本输入题型直接按当前题型输入框写入，与焦点位置无关', () => {
   assertMatch(
@@ -26,12 +27,12 @@ test('voiceCoverage：文本输入题型直接按当前题型输入框写入，�
   assert(!screen.includes('document.activeElement === input'), '不能用焦点门控语音写入');
 });
 
-test('voiceCoverage：当前题目的目标词/单位/选项会下发给 Vosk 以支持整词识别', () => {
-  assertMatch(screen, /#voiceGrammar\(\)[\s\S]*?bundle\?\.word\?\.text/);
-  assertMatch(screen, /#voiceGrammar\(\)[\s\S]*?#voiceOptionButtons\(\)/);
+test('voiceCoverage：语音只下发字母 grammar，不再把整词/选项作为热词', () => {
+  assertMatch(screen, /#voiceGrammar\(\) \{\n    return \[\];\n  \}/);
   assertMatch(screen, /#bindQuestion\(\)[\s\S]*?this\.#voice\.setGrammar\(this\.#voiceGrammar\(\)\)/);
-  assertMatch(service, /isinstance\(extra, \(list, tuple\)\)/);
-  assert(service.includes('grammar.append(word)'), '服务端应保留合法的整词 grammar');
+  assertMatch(service, /def normalize_grammar\(extra: Any = None\)/);
+  assert(!screen.includes('words.add(target)'), '前端不应再下发目标词 grammar');
+  assert(!service.includes('grammar.append(word)'), 'Vosk 服务端不应再加入整词 grammar');
 });
 
 test('voiceCoverage：T-SEGMENT 接入语音字母流并按单位选中间隙', () => {
@@ -42,4 +43,16 @@ test('voiceCoverage：T-SEGMENT 接入语音字母流并按单位选中间隙', 
 
 test('voiceCoverage：TTS 开始朗读时清空上一段语音的 utterance 去重前缀', () => {
   assertMatch(screen, /#speech = createSpeechService\(\{[\s\S]*?if \(speaking\) \{[\s\S]*?this\.#voiceUtteranceFed = '';/);
+});
+
+test('voiceCoverage：错误识别字母在答案输入框内显示，并在正确字母到来时清除', () => {
+  assertMatch(screen, /#voiceWrongBadgeHtml\(/);
+  assertMatch(screen, /data-role="voice-wrong"/);
+  assertMatch(screen, /#showVoiceWrongLetter\(/);
+  assertMatch(screen, /#clearVoiceWrongLetter\(/);
+  assertMatch(screen, /classList\.add\('is-voice-wrong'\)/);
+  assertMatch(screen, /#acceptVoiceTextLetter\(letter, input\)[\s\S]*?#showVoiceWrongLetter/);
+  assertMatch(screen, /#acceptVoiceUnitLetter\(letter\)[\s\S]*?#showVoiceWrongLetter/);
+  assert(tokens.includes('--sw-wrong:'), '错误字母必须有独立颜色 token');
+  assert(tokens.includes('--sw-wrong-soft:'));
 });

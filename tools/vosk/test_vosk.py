@@ -46,10 +46,10 @@ class VoskServiceTests(unittest.TestCase):
         grammar = normalize_grammar(["pencil", "bad word", "[unk]", "Pencil", "pencil"])
         self.assertEqual(
             grammar,
-            [*list("abcdefghijklmnopqrstuvwxyz"), "pencil", "[unk]"],
+            [*list("abcdefghijklmnopqrstuvwxyz"), "[unk]"],
         )
         self.assertNotIn("bad word", grammar)
-        self.assertEqual(grammar.count("pencil"), 1)
+        self.assertNotIn("pencil", grammar)
         self.assertEqual(clean_vosk_text("[unk] p [unk] e n c i l"), "p e n c i l")
 
     def test_health_and_streaming_events(self):
@@ -68,7 +68,7 @@ class VoskServiceTests(unittest.TestCase):
                 )
                 started = websocket.receive_json()
                 self.assertEqual(started["type"], "started")
-                self.assertIn("pencil", vosk_engine.grammars[0])
+                self.assertNotIn("pencil", vosk_engine.grammars[0])
                 self.assertEqual(vosk_engine.grammars[0][-1], "[unk]")
                 websocket.send_bytes(b"\x00\x00" * 4)
                 partial = websocket.receive_json()

@@ -76,3 +76,5 @@ grammar = `["a"..."z","[unk]"]`（JSON 数组）。
 - 生产部署（2026-12-29，tailnet）：x1tablet `docker compose up -d vosk` 并重建
   `spellwell`；`https://spellwell.z-core.cn/vosk/health` HTTP 200；生产 Chrome 假麦克风
   成人 `b` → T-TYPE `b`（partial 即填）；`wx.z-core.cn` 未改。
+
+- 2026-12-30 再变更（ADR-0072）：取消整词热词；Vosk grammar 再次固定为 26 字母 + `[unk]`，忽略客户端 extras；Moonshine 也不再拆分普通整词。

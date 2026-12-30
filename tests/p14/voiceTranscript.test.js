@@ -242,24 +242,26 @@ test('voiceTranscript：T-SEQUENCE 整段拼写匹配目标单位序列，而不
 test('voiceTranscript：过程文本拆成单字母流，连着的字母/整词也逐个处理', () => {
   assertDeepEqual(extractVoiceLetters('b'), ['b']);
   assertDeepEqual(extractVoiceLetters('p e n c i l'), ['p', 'e', 'n', 'c', 'i', 'l']);
-  assertDeepEqual(extractVoiceLetters('pencil'), ['p', 'e', 'n', 'c', 'i', 'l']);
+  assertDeepEqual(extractVoiceLetters('pencil'), []);
   assertDeepEqual(extractVoiceLetters('[unk] B, A, [unk]'), ['b', 'a']);
   assertDeepEqual(extractVoiceLetters('bee'), ['b']);
 });
 
-test('voiceTranscript：整词包含撇号/连字符时按完整字符流填入', () => {
-  assertDeepEqual(extractVoiceLetters("don't"), ['d', 'o', 'n', "'", 't']);
-  assertDeepEqual(extractVoiceLetters('cat-dog'), ['c', 'a', 't', '-', 'd', 'o', 'g']);
+test('voiceTranscript：逐字母拼写包含撇号/连字符时按完整字符流填入', () => {
+  assertDeepEqual(extractVoiceLetters("don't"), []);
+  assertDeepEqual(extractVoiceLetters('cat-dog'), []);
+  assertDeepEqual(extractVoiceLetters('d o n apostrophe t'), ['d', 'o', 'n', "'", 't']);
+  assertDeepEqual(extractVoiceLetters('c a t dash d o g'), ['c', 'a', 't', '-', 'd', 'o', 'g']);
 
   let text = '';
-  for (const letter of extractVoiceLetters('fish')) {
+  for (const letter of extractVoiceLetters('f i s h')) {
     const result = advanceVoiceLetter('fish', text, letter);
     if (result.accepted) text = result.text;
   }
   assertEqual(text, 'fish');
 
   let apostrophe = '';
-  for (const letter of extractVoiceLetters("don't")) {
+  for (const letter of extractVoiceLetters('d o n apostrophe t')) {
     const result = advanceVoiceLetter("don't", apostrophe, letter);
     if (result.accepted) apostrophe = result.text;
   }

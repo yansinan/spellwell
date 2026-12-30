@@ -128,6 +128,7 @@ export class PracticeScreen {
         this.#voiceUtteranceFed = '';
         this.#voiceUnitPending = '';
         this.#voiceSegmentUnit = 0;
+        this.#clearVoiceWrongLetter();
       }
       this.#updateVoiceButton();
     },
@@ -288,6 +289,7 @@ export class PracticeScreen {
   #resetVoiceQuestionState() {
     this.#voiceBuffer = '';
     this.#voiceUnitPending = '';
+    this.#clearVoiceWrongLetter();
     if (this.#voiceOptionTimer) clearTimeout(this.#voiceOptionTimer);
     this.#voiceOptionTimer = null;
   }
@@ -511,6 +513,9 @@ export class PracticeScreen {
       : `<button type="button" class="sw-text-button" data-action="clear" data-focus-key="action:clear" ${this.#events.length === 0 ? 'disabled' : ''}>Clear</button>`;
     // 正确输入会自动确认；错误/不会做只有 Don't know 一个主动提交入口。
     const giveUp = '<button type="button" class="sw-dont-know" data-action="dont-know" data-focus-key="action:dont-know">Don\'t know</button>';
+    const wrongBadge = isType || isEdit || isJudge || isCloze
+      ? ''
+      : this.#voiceWrongBadgeHtml('sw-voice-wrong--inline');
 
     return `
       <div class="sw-practice${animate ? '' : ' sw-practice--static'}" data-type="${escapeHtml(spec.typeId)}" data-word-id="${escapeHtml(bundle.word.id)}">
@@ -524,6 +529,7 @@ export class PracticeScreen {
           ${promptHtml}
           ${hintHtml}
           ${wordSpeechHtml}
+          ${wrongBadge}
 
           ${slots}
           ${tiles}
@@ -619,6 +625,7 @@ export class PracticeScreen {
           aria-label="Type the word"
           placeholder="type here"
         />
+        ${this.#voiceWrongBadgeHtml()}
       </div>
     `;
   }
@@ -638,6 +645,7 @@ export class PracticeScreen {
           aria-label="Edit the word"
           value="${value}"
         />
+        ${this.#voiceWrongBadgeHtml()}
       </div>
     `;
   }
@@ -703,6 +711,7 @@ export class PracticeScreen {
               aria-label="Fix the word"
               value="${claim}"
             />
+            ${this.#voiceWrongBadgeHtml()}
           </div>
         ` : ''}
       </div>
@@ -726,6 +735,7 @@ export class PracticeScreen {
             aria-label="Type the missing word"
             placeholder="type the word"
           />
+          ${this.#voiceWrongBadgeHtml()}
         </div>
       </div>
     `;
@@ -973,28 +983,70 @@ export class PracticeScreen {
   }
 
   /**
-   * 当前题目的 Vosk 受限词表候选：目标词、grapheme 与可见选项。
-   * 服务端还会固定加入 26 个字母和 [unk]。
-   * 客户端把识别出的整词拆回单字符流，因此整词与逐字母输入可以共存。
+   * 语音只做逐字母拼写：不再把目标词/单位/选项作为整词热词下发给后端。
+   * Vosk 服务端固定使用 26 个字母 + [unk]；这里返回空数组也会清掉上一题的
+   * 旧 grammar（如果后端保留了旧值）。
    * @returns {string[]}
    */
   #voiceGrammar() {
+    return [];
+  }
+
+  /**
+   * 错误识别字母提示：放在答案输入框内（非输入题型放在语音按钮下方）。
+   * @param {string} [extraClass]
+   * @returns {string}
+   */
+  #voiceWrongBadgeHtml(extraClass = '') {
+    return `<span class="sw-voice-wrong${extraClass ? ` ${extraClass}` : ''}" data-role="voice-wrong" role="status" aria-live="polite" hidden><span class="sw-voice-wrong__icon" aria-hidden="true">!</span><span class="sw-voice-wrong__letter" data-role="voice-wrong-letter"></span></span>`;
+  }
+
+  /** @returns {HTMLElement|null} */
+  #voiceWrongBadge() {
+    return /** @type {HTMLElement|null} */ (this.#root.querySelector('[data-role="voice-wrong"]'));
+  }
+
+  /** @param {string} letter */
+  #showVoiceWrongLetter(letter) {
+    const normalized = String(letter ?? '').toLowerCase();
+    if (!/^[a-z'-]$/.test(normalized)) return;
+    const badge = this.#voiceWrongBadge();
+    if (!badge) return;
+    badge.hidden = false;
+    badge.setAttribute('aria-label', `Wrong letter ${normalized}`);
+    const letterNode = badge.querySelector('[data-role="voice-wrong-letter"]');
+    if (letterNode) letterNode.textContent = normalized;
+    badge.closest('.sw-type-row')?.classList.add('is-voice-wrong');
+    console.info('[SpellWell voice] wrong-letter', { letter: normalized });
+  }
+
+  #clearVoiceWrongLetter() {
+    const badge = this.#voiceWrongBadge();
+    if (!badge) return;
+    badge.hidden = true;
+    badge.removeAttribute('aria-label');
+    const letterNode = badge.querySelector('[data-role="voice-wrong-letter"]');
+    if (letterNode) letterNode.textContent = '';
+    badge.closest('.sw-type-row')?.classList.remove('is-voice-wrong');
+  }
+
+  /**
+   * 当前文本输入框接下来期待的字母（不修改输入框）。
+   * @param {HTMLInputElement} input
+   * @returns {string}
+   */
+  #voiceExpectedLetter(input) {
     const spec = this.#current?.spec;
-    if (!spec) return [];
-    const words = new Set();
-    const target = normalizeVoiceSpelling(this.#current?.bundle?.word?.text ?? '');
-    if (target) words.add(target);
-    for (const unit of this.#current?.bundle?.word?.units ?? []) {
-      const text = normalizeVoiceSpelling(unit?.text ?? '');
-      if (text.length > 1) words.add(text);
-    }
-    for (const button of this.#voiceOptionButtons()) {
-      const text = normalizeVoiceSpelling(
-        /** @type {HTMLElement} */ (button).dataset.text ?? button.textContent ?? '',
-      );
-      if (text) words.add(text);
-    }
-    return [...words].filter(Boolean).slice(0, 96);
+    const word = this.#current?.bundle?.word;
+    if (!spec || !word || !input) return '';
+    const targetWord = normalizeVoiceSpelling(word.text);
+    const initialText = spec.typeId === 'T-EDIT' || spec.typeId === 'T-JUDGE-FIX'
+      ? String(this.#current.renderModel.fixedText ?? '')
+      : '';
+    let current = normalizeVoiceSpelling(input.value);
+    if (initialText && input.value === initialText) current = '';
+    if (!targetWord.startsWith(current)) return '';
+    return targetWord[current.length] ?? '';
   }
 
   #applyVoicePartial(text) {
@@ -1134,6 +1186,8 @@ export class PracticeScreen {
     let current = input.value;
     if (initialText && current === initialText) current = '';
     const result = advanceVoiceLetter(targetWord, current, letter);
+    const expected = this.#voiceExpectedLetter(input);
+    const normalizedLetter = normalizeVoiceSpelling(letter);
     console.info('[SpellWell voice] stream-letter', {
       letter,
       type: spec.typeId,
@@ -1141,7 +1195,13 @@ export class PracticeScreen {
       accepted: result.accepted,
       next: result.text,
     });
-    if (!result.accepted) return;
+    if (!result.accepted) {
+      if (normalizedLetter.length === 1 && expected && normalizedLetter !== expected) {
+        this.#showVoiceWrongLetter(normalizedLetter);
+      }
+      return;
+    }
+    this.#clearVoiceWrongLetter();
     input.value = result.text;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
@@ -1210,9 +1270,14 @@ export class PracticeScreen {
     const pending = this.#voiceUnitPending;
     if (pending.length >= expected.length) {
       this.#voiceUnitPending = '';
+      this.#clearVoiceWrongLetter();
       return;
     }
-    if (letter !== expected[pending.length]) return;
+    if (letter !== expected[pending.length]) {
+      this.#showVoiceWrongLetter(letter);
+      return;
+    }
+    this.#clearVoiceWrongLetter();
     const nextPending = pending + letter;
     if (nextPending.length < expected.length) {
       this.#voiceUnitPending = nextPending;
@@ -1254,9 +1319,14 @@ export class PracticeScreen {
     const pending = this.#voiceUnitPending;
     if (pending.length >= expected.length) {
       this.#voiceUnitPending = '';
+      this.#clearVoiceWrongLetter();
       return;
     }
-    if (letter !== expected[pending.length]) return;
+    if (letter !== expected[pending.length]) {
+      this.#showVoiceWrongLetter(letter);
+      return;
+    }
+    this.#clearVoiceWrongLetter();
     const nextPending = pending + letter;
     if (nextPending.length < expected.length) {
       this.#voiceUnitPending = nextPending;
@@ -1908,6 +1978,7 @@ export class PracticeScreen {
     if (auto && !shouldAutoConfirm(this.#session, events)) return;
 
     this.#locked = true;
+    this.#clearVoiceWrongLetter();
     this.#clearTimers();
     this.#clearDrag();
     const record = this.#session.results.length === this.#session.currentIndex;

@@ -1,6 +1,6 @@
 # ADR-0065：语音输入支持整词，并补齐 T-SEGMENT
 
-- 状态：Accepted
+- 状态：Superseded（整词部分由 ADR-0072 取消；T-SEGMENT 单位流仍有效）
 - 日期：2026-12-29
 - 影响条款：DESIGN §2.1 语音输入、R-VOICE-02/03/04/09
 - 相关文件：`src/input/voiceTranscript.js`、`src/ui/PracticeScreen.js`、`tools/vosk/vosk_service.py`、`tests/p14/voiceCoverage.test.js`、ADR-0063
