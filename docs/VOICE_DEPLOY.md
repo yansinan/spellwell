@@ -6,9 +6,10 @@
 
 - X1 Tablet（tailnet `100.66.66.249`，LAN `192.168.1.104`）的
   `/home/dr/workspace/spellwell` 运行完整 Compose：`spellwell` 4173、
-  `spellwell-vosk` 127.0.0.1:8767、`spellwell-moonshine` 127.0.0.1:8768。
-  当前 X1 运行 Moonshine `medium-streaming`；仓库 compose 默认
-  `small-streaming`。
+  `spellwell-vosk` 127.0.0.1:8767、`spellwell-moonshine` 127.0.0.1:8768、
+  `spellwell-ensemble` 127.0.0.1:8769。当前 X1 运行 Moonshine
+  `medium-streaming`，前端默认走 Vosk + Moonshine 聚合 `/ensemble/asr`；
+  仓库 compose 默认 Moonshine `small-streaming`。
 - serverhome nginx：`spellwell` / `spellwell.local` → `100.66.66.249:4173`；
   fa nginx：`spellwell.fa.z-core.cn` → `192.168.1.104:4173`；
   dewfor nginx：`wx.z-core.cn` 的 `/en`、`/en/...`、`/vosk/health`、
@@ -16,7 +17,7 @@
   （由 EdgeOne→fa→X1 Tablet 承载，不再反代，后续不再改 dewfor）。
 - Helix 上的旧 SpellWell 三个容器、Compose 网络和 `spellwell-vosk:local`、
   `spellwell-moonshine:local` 镜像已清理；Helix 工作区源码/模型保留用于开发。
-- 验证：serverhome/fa 的 `/moonshine/health` 返回 X1 的 `moonshine-letters`；
+- 验证：`/ensemble/health` 两个上游均 ok；serverhome/fa 的 `/moonshine/health` 返回 X1 的 `moonshine-letters`；
   `https://wx.z-core.cn/en/`、`/en/admin`、`/vosk/health` 均 302 到
   `spellwell.fa.z-core.cn`，跟随跳转后首页/后台 HTTP 200。
 
@@ -57,7 +58,7 @@
 - 2026-12-30 实验：letter-KWS 已放弃并清理（ADR-0066）；`feat/p14-moonshine`
   新增 `tools/moonshine`（English tiny-streaming + `spelling_cnn.ort` +
   AlphanumericListener），端口 8768，同源 `/moonshine/asr`、`/moonshine/health`；
-  前端默认使用 Moonshine，`?voice=vosk` 可回退。真实 12.2 秒录音容器输出
+  当时前端默认使用 Moonshine（现已由 ADR-0069 聚合取代），`?voice=vosk` 可回退。真实 12.2 秒录音容器输出
   `c,l,b,o,m`；Chrome 假麦克风 `F` → T-CLOZE `f`。
 
 > 下面“当前状态/FunASR 网关”等章节是 2026-12-28 FunASR 旧方案的部署记录，

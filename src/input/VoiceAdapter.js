@@ -3,8 +3,8 @@
  * @phase P14
  * @doc §3.2 三层解耦架构
  *
- * 麦克风 → 16kHz 单声道 PCM16LE → 同源 Vosk `/vosk/asr`（或实验 Moonshine
- * `/moonshine/asr`）适配器。
+ * 麦克风 → 16kHz 单声道 PCM16LE → 同源 Vosk `/vosk/asr`、Moonshine
+ * `/moonshine/asr` 或聚合 `/ensemble/asr` 适配器。
  * 只负责采集、Vosk 流式协议、重连与资源释放；不解析字母、不判定对错、不碰 DOM。
  */
 
@@ -128,8 +128,11 @@ export class VoiceAdapter {
     this.location = options.location ?? globalThis.location ?? null;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch ?? null;
     this.logger = options.logger ?? null;
-    // 默认使用 Moonshine；?voice=vosk 可回退旧 Vosk 后端。
-    this.backend = options.backend === 'vosk' ? 'vosk' : 'moonshine';
+    // 默认使用 Vosk + Moonshine 聚合；?voice=vosk / ?voice=moonshine 可单独回退。
+    const requestedBackend = options.backend;
+    this.backend = requestedBackend === 'vosk' || requestedBackend === 'moonshine'
+      ? requestedBackend
+      : 'ensemble';
     this.grammar = Array.isArray(options.grammar)
       ? options.grammar.filter((item) => typeof item === 'string' && item.trim()).map((item) => item.trim().toLowerCase()).slice(0, 96)
       : [];
@@ -222,7 +225,12 @@ export class VoiceAdapter {
     if (this.options.url) return this.options.url;
     const scheme = this.location?.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = this.location?.host || 'localhost';
-    const pathname = this.backend === 'moonshine' ? '/moonshine/asr' : '/vosk/asr';
+    const pathByBackend = {
+      vosk: '/vosk/asr',
+      moonshine: '/moonshine/asr',
+      ensemble: '/ensemble/asr',
+    };
+    const pathname = pathByBackend[this.backend] ?? pathByBackend.ensemble;
     return `${scheme}//${host}${pathname}`;
   }
 
@@ -260,7 +268,9 @@ export class VoiceAdapter {
   async health() {
     return checkVoiceHealth({
       fetchImpl: this.fetchImpl,
-      url: this.options.healthUrl ?? (this.backend === 'moonshine' ? '/moonshine/health' : '/vosk/health'),
+      url: this.options.healthUrl ?? (this.backend === 'ensemble'
+        ? '/ensemble/health'
+        : this.backend === 'moonshine' ? '/moonshine/health' : '/vosk/health'),
       setTimeoutImpl: this.setTimeoutImpl,
       clearTimeoutImpl: this.clearTimeoutImpl,
     });

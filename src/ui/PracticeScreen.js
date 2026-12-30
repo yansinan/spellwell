@@ -48,16 +48,20 @@ const TYPE_COPY = Object.freeze({
 });
 
 /**
- * 默认语音后端为 Moonshine；URL 加 `?voice=vosk` 可回退 Vosk 做对照。
+ * 默认语音后端为 Vosk + Moonshine 聚合；URL 可用 `?voice=vosk` /
+ * `?voice=moonshine` / `?voice=ensemble` 单独对照。
  * 不把后端开关暴露到学习界面。
- * @returns {'vosk'|'moonshine'}
+ * @returns {'vosk'|'moonshine'|'ensemble'}
  */
 function voiceBackendFromLocation() {
   try {
     const search = globalThis.location?.search ?? '';
-    return new URLSearchParams(search).get('voice') === 'vosk' ? 'vosk' : 'moonshine';
+    const voice = new URLSearchParams(search).get('voice');
+    if (voice === 'vosk') return 'vosk';
+    if (voice === 'moonshine') return 'moonshine';
+    return 'ensemble';
   } catch {
-    return 'moonshine';
+    return 'ensemble';
   }
 }
 

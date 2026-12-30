@@ -28,6 +28,9 @@ const asrVoskHealthUrl = process.env.ASR_VOSK_HEALTH_URL ?? 'http://127.0.0.1:87
 // 实验 Moonshine sidecar（tools/moonshine），默认本机 8768；?voice=moonshine 时使用。
 const asrMoonshineUrl = process.env.ASR_MOONSHINE_URL ?? 'ws://127.0.0.1:8768/moonshine/asr';
 const asrMoonshineHealthUrl = process.env.ASR_MOONSHINE_HEALTH_URL ?? 'http://127.0.0.1:8768/moonshine/health';
+// Vosk + Moonshine 聚合 sidecar（tools/ensemble），默认本机 8769；前端默认使用。
+const asrEnsembleUrl = process.env.ASR_ENSEMBLE_URL ?? 'ws://127.0.0.1:8769/ensemble/asr';
+const asrEnsembleHealthUrl = process.env.ASR_ENSEMBLE_HEALTH_URL ?? 'http://127.0.0.1:8769/ensemble/health';
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -107,6 +110,10 @@ const server = createServer(async (request, response) => {
     forwardHealth(response, asrMoonshineHealthUrl);
     return;
   }
+  if (pathname === '/ensemble/health') {
+    forwardHealth(response, asrEnsembleHealthUrl);
+    return;
+  }
   if (pathname === '/sync' || pathname.startsWith('/sync/')) {
     const search = new URL(request.url ?? '/', 'http://localhost').search;
     let upstreamUrl;
@@ -178,6 +185,7 @@ server.listen(port, host, () => {
   console.log(`Sync proxy → ${syncServer}`);
   console.log(`Vosk ASR proxy → ${asrVoskUrl}`);
   console.log(`Moonshine ASR proxy → ${asrMoonshineUrl}`);
+  console.log(`Ensemble ASR proxy → ${asrEnsembleUrl}`);
   console.log('Press Ctrl+C to stop.');
 });
 
@@ -193,7 +201,9 @@ server.on('upgrade', (request, socket, head) => {
     ? asrVoskUrl
     : pathname === '/moonshine/asr'
       ? asrMoonshineUrl
-      : null;
+      : pathname === '/ensemble/asr'
+        ? asrEnsembleUrl
+        : null;
   if (!upstreamUrl) {
     socket.destroy();
     return;

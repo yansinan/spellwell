@@ -4,7 +4,7 @@
  * @doc §2.1 孩子端（学习模块）
  *
  * Moonshine 字母口述实验后端守卫：镜像只含依赖，server.py/模型只读挂载；
- * 同源代理与前端默认 Moonshine（?voice=vosk 回退）切换。
+ * 同源代理与前端后端切换（默认聚合，?voice=moonshine 单独使用）。
  */
 
 import { readFile } from 'node:fs/promises';
@@ -53,12 +53,14 @@ test('moonshineSidecar：服务端提供 Vosk 兼容协议与 letter/final 事�
   assertIncludes(server, 'def decode_pcm16le');
 });
 
-test('moonshineSidecar：同源代理与前端默认 Moonshine，?voice=vosk 回退', () => {
+test('moonshineSidecar：同源代理与前端后端切换', () => {
   assertIncludes(serve, 'ASR_MOONSHINE_URL');
   assertIncludes(serve, "pathname === '/moonshine/asr'");
   assertIncludes(serve, "pathname === '/moonshine/health'");
   assertIncludes(screen, 'voiceBackendFromLocation');
-  assertMatch(screen, /get\('voice'\) === 'vosk' \? 'vosk' : 'moonshine'/);
+  assertIncludes(screen, "if (voice === 'vosk') return 'vosk'");
+  assertIncludes(screen, "if (voice === 'moonshine') return 'moonshine'");
+  assertIncludes(screen, "return 'ensemble'");
   assertIncludes(screen, 'backend: voiceBackendFromLocation()');
 });
 

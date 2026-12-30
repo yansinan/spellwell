@@ -4,7 +4,7 @@
  * @doc §2.1 孩子端（学习模块）
  *
  * 语音开关状态机：连接、聆听、识别结束、重试、错误、缓存与提示音。
- * 只协调 Vosk VoiceAdapter 与 UI；不解析答案、不判定、不写学习状态。
+ * 只协调语音 VoiceAdapter 与 UI；不解析答案、不判定、不写学习状态。
  */
 
 import { VoiceAdapter } from '../input/VoiceAdapter.js';
@@ -52,7 +52,7 @@ function defaultStorage() {
  *   setTimeoutImpl?: typeof setTimeout,
  *   clearTimeoutImpl?: typeof clearTimeout,
  *   logger?: {info?: Function, warn?: Function, error?: Function}|null,
- *   backend?: 'vosk'|'moonshine'
+ *   backend?: 'vosk'|'moonshine'|'ensemble'
  * }} [options]
  */
 export function createVoiceController({
@@ -68,7 +68,7 @@ export function createVoiceController({
   setTimeoutImpl = globalThis.setTimeout,
   clearTimeoutImpl = globalThis.clearTimeout,
   logger = globalThis.console ?? null,
-  backend = 'moonshine',
+  backend = 'ensemble',
 } = {}) {
   let adapter = null;
   let status = 'off';

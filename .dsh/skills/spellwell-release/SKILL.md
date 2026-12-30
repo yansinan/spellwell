@@ -38,8 +38,10 @@ node tests/runTests.js --phase=p0   # 改文档版本/追溯矩阵时也要跑
   与 `./tools/moonshine/models:/app/models:ro` 挂载；依赖 wheel 由
   `tools/moonshine/download-deps.sh` 预下载（gitignore），模型由 `download-model.sh` 下载；
   改 server.py/模型只需 `docker compose restart moonshine`，仅 Dockerfile 变化才 build。
-  端口 `127.0.0.1:8768`，同源 `/moonshine/asr`、`/moonshine/health`；前端默认
-  Moonshine，URL 加 `?voice=vosk` 回退 Vosk；用 `MOONSHINE_MODEL_ARCH` 切模型。
+  端口 `127.0.0.1:8768`，同源 `/moonshine/asr`、`/moonshine/health`；
+  `spellwell-ensemble` 聚合服务（127.0.0.1:8769，`/ensemble/asr`、`/ensemble/health`）
+  同时使用 Vosk + Moonshine；前端默认聚合，`?voice=vosk` / `?voice=moonshine` 单独对照；
+  用 `MOONSHINE_MODEL_ARCH` 切模型。
 - 健康检查与排查：
   ```bash
   curl -s http://127.0.0.1:8767/vosk/health

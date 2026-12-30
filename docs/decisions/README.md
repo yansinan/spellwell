@@ -71,6 +71,8 @@
 | [0065](0065-voice-whole-word-and-segment.md) | 语音输入支持整词并补齐 T-SEGMENT | Accepted | 受限整词 grammar + 逐字符校验；文本输入不依赖焦点；T-SEGMENT 按单位流选间隙 |
 | [0066](0066-letter-kws-abandoned.md) | letter-KWS 实验评估与放弃 | Rejected | GigaSpeech KWS 不适合孤立字母；清理 sidecar/代理/开关，保留 Vosk；下一步试 Moonshine |
 | [0067](0067-moonshine-letter-recognition.md) | Moonshine 字母口述后端 | Accepted | 项目内 `tools/moonshine` 瘦镜像 + 代码/模型挂载；默认 small-streaming，`?voice=vosk` 回退 |
+| [0068](0068-spellwell-back-to-x1tablet.md) | SpellWell 整站迁回 X1 Tablet | Accepted | X1 运行完整 Compose；serverhome/fa nginx 指向 X1；dewfor `/en`、`/vosk` 跳转 fa；Helix 容器与自定义镜像已清理 |
+| [0069](0069-vosk-moonshine-ensemble.md) | Vosk + Moonshine 聚合语音后端 | Accepted | `/ensemble/asr` 同时 fanout 两个引擎并合并事件；前端默认聚合，`?voice=vosk`/`?voice=moonshine` 回退 |
 | [0068](0068-spellwell-back-to-x1tablet.md) | SpellWell 整站迁回 X1 Tablet | Accepted | X1 运行完整 Compose；serverhome/fa/dewfor nginx 指向 X1；Helix 容器与自定义镜像已清理 |
 | [0040](0040-in-session-repair.md) | 当次错题后半段换题型强化 | Accepted | 首次错词插入同词不同题型；最多一次 |
 | [0041](0041-snapshot-sync.md) | 浏览器 IndexedDB 快照同步 | Accepted | /sync 代理；浏览器 merge；离线容错 |

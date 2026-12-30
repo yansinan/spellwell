@@ -43,7 +43,7 @@ MOONSHINE_MODEL_ARCH=small-streaming docker compose up -d --force-recreate moons
 MOONSHINE_MODEL_ARCH=medium-streaming docker compose up -d --force-recreate moonshine
 ```
 
-前端默认使用 Moonshine 后端；URL 加 `?voice=vosk` 可回退 Vosk 做对照。
+前端默认使用 Vosk + Moonshine 聚合后端；URL 加 `?voice=moonshine` 可单独使用本服务做对照。
 
 本地无需容器时：
 

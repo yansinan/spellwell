@@ -24,6 +24,11 @@
   浏览器音频块 1024 samples；模型可通过 `MOONSHINE_MODEL_ARCH` 切
   tiny/small/medium streaming，`download-model.sh` 支持三种模型。
   前端默认语音后端切换为 Moonshine small-streaming（`?voice=vosk` 可回退 Vosk）。
+- **Vosk + Moonshine 聚合并行（ADR-0069，`feat/p14-voice-ensemble`）**：新增
+  `tools/ensemble` 聚合 sidecar（`spellwell-ensemble`，127.0.0.1:8769，
+  `/ensemble/asr`、`/ensemble/health`），同一份音频同时 fanout 到 Vosk/Moonshine
+  并合并 partial/final；前端默认 `ensemble`，`?voice=vosk` / `?voice=moonshine`
+  可单独对照；X1 Tablet 已部署验证。
 - **整站迁回 X1 Tablet（ADR-0068）**：X1 Tablet `/home/dr/workspace/spellwell`
   运行 `spellwell` + `spellwell-vosk` + `spellwell-moonshine`（4173/8767/8768），
   当前 Moonshine medium-streaming；serverhome/fa nginx 反代指向 X1 Tablet，

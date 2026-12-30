@@ -7,8 +7,8 @@
 - **当前阶段**：**P14 已完成 ✅**（语音输入基线与生产验收）；已合并到 `main` 的 Vosk 方案只保留受限词表（`/vosk/asr`，项目内 `tools/vosk/` sidecar），已移除 FunASR 实现与回退；
   已部署 tailnet `spellwell.z-core.cn`，`wx.z-core.cn` 仍冻结。语音采用受众词表 grammar（26 字母 + 目标词/单位/可见选项整词）
  与单字符流式校验：逐字母或整词说出正确内容都会按期待位置立即填入，错字忽略；文本输入不依赖输入框焦点；
-  T-SEGMENT 按单位流选中间隙；语音开启时不朗读字母/选项。默认语音后端已切到
-  Moonshine small-streaming（`?voice=vosk` 回退）。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
+  T-SEGMENT 按单位流选中间隙；语音开启时不朗读字母/选项。默认语音后端为
+  Vosk + Moonshine 聚合（`?voice=vosk` / `?voice=moonshine` 可单独回退）。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
 - **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.4）。
 
 ---

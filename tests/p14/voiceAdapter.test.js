@@ -213,13 +213,35 @@ test('VoiceAdapter：backend=moonshine 使用 /moonshine/asr 与 /moonshine/heal
   assertEqual(healthUrls[0], '/moonshine/health');
 });
 
-test('VoiceAdapter：未指定 backend 时默认 Moonshine', () => {
+test('VoiceAdapter：未指定 backend 时默认聚合 backend', () => {
   const fakes = makeFakes();
   const adapter = createAdapter(fakes, {}, {
     url: undefined,
     location: { protocol: 'https:', host: 'example.test' },
   });
-  assertEqual(adapter.socketUrl(), 'wss://example.test/moonshine/asr');
+  assertEqual(adapter.socketUrl(), 'wss://example.test/ensemble/asr');
+});
+
+test('VoiceAdapter：backend=ensemble 使用 /ensemble/asr 与 /ensemble/health', async () => {
+  const fakes = makeFakes();
+  const adapter = createAdapter(fakes, {}, {
+    url: undefined,
+    backend: 'ensemble',
+    location: { protocol: 'https:', host: 'example.test' },
+  });
+  assertEqual(adapter.socketUrl(), 'wss://example.test/ensemble/asr');
+  const urls = [];
+  const healthAdapter = createAdapter(fakes, {}, {
+    url: undefined,
+    backend: 'ensemble',
+    fetchImpl: async (url) => {
+      urls.push(url);
+      return { ok: true, json: async () => ({ status: 'ok' }) };
+    },
+  });
+  const health = await healthAdapter.health();
+  assertEqual(health.ok, true);
+  assertEqual(urls[0], '/ensemble/health');
 });
 
 test('VoiceAdapter：点击时先解锁 AudioContext，start 复用且麦克风约束用 ideal', async () => {

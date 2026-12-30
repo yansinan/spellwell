@@ -35,12 +35,16 @@ services:
       # 语音识别只走本项目自带的 vosk sidecar；不再接入 FunASR。
       - ASR_VOSK_URL=ws://vosk:8767/vosk/asr
       - ASR_VOSK_HEALTH_URL=http://vosk:8767/vosk/health
-      # Moonshine 字母口述实验 sidecar（?voice=moonshine；默认仍走 Vosk）
+      # Moonshine 字母口述 sidecar（?voice=moonshine 可单独使用）
       - ASR_MOONSHINE_URL=ws://moonshine:8768/moonshine/asr
       - ASR_MOONSHINE_HEALTH_URL=http://moonshine:8768/moonshine/health
+      # Vosk + Moonshine 聚合 sidecar（前端默认）
+      - ASR_ENSEMBLE_URL=ws://ensemble:8769/ensemble/asr
+      - ASR_ENSEMBLE_HEALTH_URL=http://ensemble:8769/ensemble/health
     depends_on:
       - vosk
       - moonshine
+      - ensemble
     extra_hosts:
       - "helix:host-gateway"
       - "dewfor:host-gateway"
@@ -120,6 +124,43 @@ services:
       - ALL
     healthcheck:
       test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8768/moonshine/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Vosk + Moonshine 聚合 sidecar：同一份音频同时送给两个识别服务并合并事件。
+  ensemble:
+    image: spellwell-moonshine:local
+    container_name: spellwell-ensemble
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python", "/app/ensemble/server.py"]
+    volumes:
+      - ./tools/ensemble/app:/app/ensemble:ro
+    environment:
+      - ENSEMBLE_PORT=8769
+      - ENSEMBLE_HOST=0.0.0.0
+      - ENSEMBLE_MAX_SESSIONS=4
+      - VOSK_ASR_URL=ws://vosk:8767/vosk/asr
+      - MOONSHINE_ASR_URL=ws://moonshine:8768/moonshine/asr
+      - VOSK_HEALTH_URL=http://vosk:8767/vosk/health
+      - MOONSHINE_HEALTH_URL=http://moonshine:8768/moonshine/health
+      - TZ=Asia/Shanghai
+    ports:
+      - "127.0.0.1:8769:8769"
+    depends_on:
+      - vosk
+      - moonshine
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8769/ensemble/health', timeout=3).status == 200 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3

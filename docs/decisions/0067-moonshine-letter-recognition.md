@@ -1,6 +1,6 @@
 # ADR-0067：Moonshine 字母口述实验后端
 
-- 状态：Accepted（`feat/p14-moonshine`，前端默认 Moonshine；`?voice=vosk` 回退）
+- 状态：Accepted（`feat/p14-moonshine`；默认已由 ADR-0069 的 Vosk + Moonshine 聚合替换）
 - 日期：2026-12-30
 - 影响条款：DESIGN §2.1 语音输入、R-VOICE-10
 - 相关文件：`tools/moonshine/**`、`docker-compose.yml`、`tools/serve.mjs`、`src/input/VoiceAdapter.js`、`src/ui/VoiceController.js`、`src/ui/PracticeScreen.js`
