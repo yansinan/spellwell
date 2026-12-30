@@ -114,3 +114,4 @@
 | [0086](0086-kiosk-drag-lock-phonetic-line-and-faster-spelling.md) | 手机整页拖动锁定、音标独立行与拼读语速 | Accepted | 触屏 body fixed/100%；音标在中文下一行；/tts/spell 空格分隔+rate 0 |
 | [0087](0087-setup-terms-natural-height-and-shared-scroll.md) | 年级学期块按内容收缩并共用内部滚动 | Accepted | grid align-content start/grid-auto-rows max-content；details 折叠即收缩；所有学期块同一 terms 容器滚动 |
 | [0088](0088-ios-dynamic-viewport-height.md) | iOS 动态视口高度与底部安全区 | Accepted | kiosk/.sw-practice 使用 100dvh 回退 100%；设置 safe-area 底部 padding；按钮在 Safari 工具栏上方可见 |
+| [0089](0089-unit-progress-fill-auto-selection-and-unit-labels.md) | 单元进度条、自动勾选门槛与 Unit N 标签 | Accepted | 进度填充排除文本 span 规则；默认勾选严格用 auto.selected；第N单元→Unit N |

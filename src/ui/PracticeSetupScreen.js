@@ -46,12 +46,8 @@ export class PracticeSetupScreen {
     ];
     this.completedUnits = progress.completed;
     this.currentUnit = progress.nextNews[0] ?? null;
-    this.selectedUnits = new Set(
-      auto.selected.length > 0
-        ? auto.selected.map((unit) => unit.id)
-        : progress.nextNews.map((unit) => unit.id),
-    );
-    if (auto.nextNew) this.selectedUnits.add(auto.nextNew.id);
+    // 严格按 selectAutoUnits 的门槛结果默认勾选；不强制追加 nextNew。
+    this.selectedUnits = new Set(auto.selected.map((unit) => unit.id));
     for (const unitId of this.reviewUnitIds) this.selectedUnits.add(unitId);
     this.preview = null;
     this.previewToken = 0;
@@ -73,7 +69,6 @@ export class PracticeSetupScreen {
    */
   #applyAutoSelection() {
     const next = new Set(this.auto.selected.map((unit) => unit.id));
-    if (this.auto.nextNew && Number(this.auto.newSlots ?? 0) > 0) next.add(this.auto.nextNew.id);
     for (const unitId of this.reviewUnitIds) next.add(unitId);
     this.selectedUnits = next;
   }
@@ -152,8 +147,13 @@ export class PracticeSetupScreen {
               ${terms.map((term) => {
                 const shortUnitLabel = (unit) => {
                   const label = String(unit.label ?? '');
-                  if (!label.startsWith(term.label)) return label;
-                  return label.slice(term.label.length).replace(/^[\s·:：-]+/, '') || label;
+                  const short = label.startsWith(term.label)
+                    ? label.slice(term.label.length).replace(/^[\s·:：-]+/, '') || label
+                    : label;
+                  const match = short.match(/第\s*(\d+)\s*单元/);
+                  if (match) return `Unit ${match[1]}`;
+                  if (Number.isFinite(Number(unit.unit))) return `Unit ${unit.unit}`;
+                  return short;
                 };
                 const selectableUnits = term.units.filter((unit) => !this.reviewUnitIds.has(unit.id));
                 const selectedCount = selectableUnits.filter((unit) => this.selectedUnits.has(unit.id)).length;

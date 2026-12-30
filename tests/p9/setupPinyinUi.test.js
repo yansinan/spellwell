@@ -8,6 +8,8 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinyinForText } from '../../src/ui/pinyinData.js';
+import { PracticeSetupScreen } from '../../src/ui/PracticeSetupScreen.js';
+import { selectAutoUnits } from '../../src/ui/unitProgress.js';
 import { assert, assertDeepEqual, assertEqual, assertMatch, test } from '../harness.js';
 
 const testsDir = path.dirname(fileURLToPath(import.meta.url));
@@ -54,4 +56,30 @@ test('setupPinyinUi：静态拼音表覆盖多音字与标点对齐', () => {
   assertDeepEqual(pinyinForText('书，书籍'), ['shū', '', 'shū', 'jí']);
   assertEqual(pinyinForText('书')[0], 'shū');
   assertEqual(pinyinForText('a。')[0], '');
+});
+
+test('setupPinyinUi：默认勾选严格遵循自动选择门槛，不强制勾选 nextNew', () => {
+  const units = [
+    { id: 'review', label: '一年级上 · 第1单元', grade: 1, term: '上', unit: 1, count: 8, practiced: 8, completed: true, mastered: false, dueCount: 18 },
+    { id: 'new', label: '一年级上 · 第2单元', grade: 1, term: '上', unit: 2, count: 8, practiced: 0, completed: false, mastered: false, dueCount: 0 },
+  ];
+  const workspace = {
+    units,
+    terms: [{ id: 'g1-s1', label: '一年级上', units }],
+    settings: { questionsPerPractice: 20, defaultMode: 'review' },
+    autoSelection: (target, mode) => selectAutoUnits(units, target, { newWordLimit: 4 }),
+  };
+  const screen = new PracticeSetupScreen({ root: null, workspace, onStart() {} });
+  assertEqual(screen.selectedUnits.has('review'), true);
+  assertEqual(screen.selectedUnits.has('new'), false, '18 个到期词已够题量，不应自动勾下一新单元');
+  assertMatch(setup, /this\.selectedUnits = new Set\(auto\.selected\.map\(\(unit\) => unit\.id\)\);/);
+  assert(!setup.includes('if (auto.nextNew) this.selectedUnits.add(auto.nextNew.id)'));
+  assert(!setup.includes('this.auto.nextNew && Number(this.auto.newSlots'));
+});
+
+test('setupPinyinUi：单元短标签使用 Unit N，进度填充不受文本 span 规则干扰', () => {
+  assertMatch(setup, /const match = short\.match\(\/第\\s\*\(\\d\+\)\\s\*单元\/\);/);
+  assertMatch(setup, /if \(match\) return `Unit \$\{match\[1\]\}`;/);
+  assertMatch(css, /\.sw-setup__unit-fill \{[\s\S]*?position: absolute;[\s\S]*?width: var\(--unit-progress, 0%\);[\s\S]*?height: 100%;/);
+  assert(!css.includes('.sw-setup__unit span {'), '进度条 span 不应套用文本列的 grid/overflow 规则');
 });
