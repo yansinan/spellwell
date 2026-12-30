@@ -27,6 +27,7 @@
 - **语音只做逐字母拼写（ADR-0072）**：取消目标词/单位/选项整词热词；Vosk grammar 固定 26 字母 + `[unk]`，Moonshine 不再把普通整词拆成字母，`extractVoiceLetters` 忽略多字母 word token。
 - **错误识别字母可视化（ADR-0073）**：错误字母直接出现在答案输入框值中并以 `--sw-wrong` 警示色显示（不再单独放徽标），正确字母到来后替换；非输入题型保留 inline `!` 徽标。
 - **iOS 动态视口（ADR-0088）**：触屏 kiosk 与 `.sw-practice` 改为 `100dvh`（保留 `100%` 回退），首界面在 Safari 底部工具栏上方仍能看到开始按钮和链接；增加底部 safe-area padding；
+- **PWA 主屏幕（ADR-0091）**：补齐 iOS `apple-mobile-web-app-capable`、manifest `display=standalone`、apple-touch-icon 与 192/512 图标；主屏幕图标改为薄荷绿房子+铅笔；部署归档与静态 MIME 加入 manifest/icons；
 - **自动带新单元新门槛（ADR-0090）**：有复习单元时改为“所有未掌握单元总词数 < 目标题量”才自动勾选下一新单元；未掌握词足够时不自动带，不再按到期词+新词名额判断；
 - **单元进度/自动勾选/Unit 标签（ADR-0089）**：修复进度填充被文本 span 规则干扰导致的绿线；新单元默认勾选严格遵循自动选择门槛，删除无条件追加 nextNew；单元标签改为 Unit N；
 - **拼读半速调整（ADR-0086）**：`TTS_SPELL_RATE` 从 0 调到 -50（半速），`D E S K, desk` 单条拼读音频时长约 5.184s；

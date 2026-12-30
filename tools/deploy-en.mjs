@@ -77,7 +77,7 @@ function run(command, label) {
 try {
   // 1) 只部署已提交的内容，避免把工作区里的半成品带上线
   run(
-    `git archive HEAD index.html analytics.html main.js src styles migration | tar -x -C ${JSON.stringify(work)}`,
+    `git archive HEAD index.html analytics.html main.js src styles migration icons manifest.webmanifest | tar -x -C ${JSON.stringify(work)}`,
     'git archive',
   );
 

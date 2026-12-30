@@ -116,3 +116,4 @@
 | [0088](0088-ios-dynamic-viewport-height.md) | iOS 动态视口高度与底部安全区 | Accepted | kiosk/.sw-practice 使用 100dvh 回退 100%；设置 safe-area 底部 padding；按钮在 Safari 工具栏上方可见 |
 | [0089](0089-unit-progress-fill-auto-selection-and-unit-labels.md) | 单元进度条、自动勾选门槛与 Unit N 标签 | Accepted | 进度填充排除文本 span 规则；默认勾选严格用 auto.selected；第N单元→Unit N |
 | [0090](0090-auto-next-unit-by-non-mastered-words.md) | 自动带下一新单元改用未掌握单元总词数门槛 | Accepted | reviewWords<目标题量才带 nextNews[0]；dueWords+newSlots 不再决定；巩固词足够时不自动勾选 |
+| [0091](0091-pwa-standalone-and-home-screen-icon.md) | PWA 独立应用模式与主屏幕图标 | Accepted | apple-mobile-web-app-capable + manifest standalone + apple-touch-icon；房子+铅笔图标；部署归档 icons/manifest |

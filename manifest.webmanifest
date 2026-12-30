@@ -1,0 +1,25 @@
+{
+  "name": "SpellWell 拼写小屋",
+  "short_name": "SpellWell",
+  "description": "面向小学 1—2 年级的英文拼写记忆工具",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FBFAFF",
+  "theme_color": "#FBFAFF",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
