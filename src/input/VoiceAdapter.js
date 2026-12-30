@@ -12,6 +12,7 @@ export const VOICE_SAMPLE_RATE = 16000;
 
 const FINALIZE_TIMEOUT_MS = 10000;
 const CONNECT_TIMEOUT_MS = 10000;
+export const VOICE_PREBUFFER_MS = 1500;
 export const VOICE_RECONNECT_DELAYS_MS = Object.freeze([
   1000, 2000, 4000, 8000, 8000, 8000, 8000, 8000, 8000,
 ]);
@@ -170,6 +171,8 @@ export class VoiceAdapter {
     this.sentAudioBytes = 0;
     this.resamplePosition = 0;
     this.resampleTail = 0;
+    this.prebuffer = [];
+    this.prebufferBytes = 0;
   }
 
   /** @param {...unknown} args */
@@ -319,6 +322,8 @@ export class VoiceAdapter {
     this.ready = false;
     this.reconnectAttempts = 0;
     this.sentAudioBytes = 0;
+    this.prebuffer = [];
+    this.prebufferBytes = 0;
     this.streamId = null;
     this.started = false;
     this.emitState('connecting');
@@ -380,8 +385,6 @@ export class VoiceAdapter {
    */
   handleAudio(event, generation) {
     if (!this.active || !this.streaming || generation !== this.generation) return;
-    if (!this.ready) return;
-    if (this.socket?.readyState !== this.WebSocketClass.OPEN) return;
     const input = event?.inputBuffer?.getChannelData?.(0);
     if (!input || input.length === 0) return;
     const sourceRate = Number(this.context?.sampleRate) || VOICE_SAMPLE_RATE;
@@ -402,11 +405,39 @@ export class VoiceAdapter {
     this.resampleTail = input[input.length - 1] ?? this.resampleTail;
     if (output.length === 0) return;
     const pcm = encodePcm16Le(output);
+    if (this.ready && this.socket?.readyState === this.WebSocketClass.OPEN) {
+      this.sendPcm(pcm);
+      return;
+    }
+    // 连接/启动尚未完成时缓存开头音频（最多约 1.5 秒），
+    // 避免用户刚点开语音就立刻说第一个字母时被丢掉。
+    this.prebuffer.push(pcm);
+    this.prebufferBytes += pcm.byteLength;
+    const maxBytes = Math.floor(VOICE_SAMPLE_RATE * 2 * (VOICE_PREBUFFER_MS / 1000));
+    while (this.prebufferBytes > maxBytes && this.prebuffer.length > 0) {
+      const dropped = this.prebuffer.shift();
+      this.prebufferBytes -= dropped.byteLength;
+    }
+  }
+
+  /** @param {ArrayBuffer} pcm */
+  sendPcm(pcm) {
     this.sentAudioBytes += pcm.byteLength;
     try {
-      this.socket.send(pcm);
+      this.socket?.send(pcm);
     } catch {
       // 发送失败交给 socket close/error 处理重连。
+    }
+  }
+
+  flushPrebuffer() {
+    if (!this.prebuffer.length) return;
+    const chunks = this.prebuffer;
+    this.prebuffer = [];
+    this.prebufferBytes = 0;
+    for (const chunk of chunks) {
+      if (this.socket?.readyState !== this.WebSocketClass.OPEN) break;
+      this.sendPcm(chunk);
     }
   }
 
@@ -523,6 +554,7 @@ export class VoiceAdapter {
       this.ready = true;
       this.reconnectAttempts = 0;
       this.log('started', this.streamId, { grammarWords: this.grammar.length });
+      this.flushPrebuffer();
       this.emitState('listening');
       this.pendingConnectResolve?.();
       return;
@@ -565,6 +597,8 @@ export class VoiceAdapter {
     if (!reconnect && !this.ready) return;
     this.ready = false;
     this.started = false;
+    this.prebuffer = [];
+    this.prebufferBytes = 0;
     this.scheduleReconnect(generation);
   }
 
@@ -681,6 +715,8 @@ export class VoiceAdapter {
     this.stopping = false;
     this.stopRequested = false;
     this.started = false;
+    this.prebuffer = [];
+    this.prebufferBytes = 0;
     this.reconnectAttempts = 0;
     this.clearTimeoutImpl(this.finalizeTimer);
     this.finalizeTimer = null;

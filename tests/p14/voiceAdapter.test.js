@@ -353,6 +353,36 @@ test('VoiceAdapter：Vosk 音频发送受 pause/resume 控制，stop 释放麦�
   assertEqual(adapter.active, false);
 });
 
+test('VoiceAdapter：连接完成前的开头音频会缓存并在 started 后补发', async () => {
+  const fakes = makeFakes();
+  const adapter = createAdapter(fakes, {}, {
+    url: undefined,
+    backend: 'ensemble',
+    location: { protocol: 'https:', host: 'example.test' },
+  });
+  const startPromise = adapter.start();
+  await flush();
+  const socket = fakes.createdSockets[0];
+  const context = fakes.contexts[0];
+  const send = () => context.processor.onaudioprocess({
+    inputBuffer: { getChannelData: () => new Float32Array([0.25, -0.25]) },
+  });
+  // 连接尚未 started 时先采集到开头音频；不应立刻丢，也不应提前发。
+  send();
+  send();
+  assertEqual(socket.sent.length, 1);
+  assertEqual(JSON.parse(socket.sent[0]).type, 'start');
+  assertEqual(adapter.prebuffer.length, 2);
+
+  socket.serverMessage({ type: 'started', stream_id: adapter.streamId });
+  await startPromise;
+  assertEqual(adapter.prebuffer.length, 0);
+  assertEqual(socket.sent.length, 3);
+  assert(socket.sent[1] instanceof ArrayBuffer);
+  assert(socket.sent[2] instanceof ArrayBuffer);
+  adapter.abort();
+});
+
 test('VoiceAdapter：掉线后保留媒体并退避重连，重连使用新 streamId', async () => {
   const fakes = makeFakes();
   const states = [];

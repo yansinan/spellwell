@@ -22,7 +22,10 @@
 - 可调参数：`MOONSHINE_MODEL_ARCH`（`tiny-streaming` / `small-streaming` /
   `medium-streaming`，需先用同名环境变量跑 `download-model.sh`）、
   `MOONSHINE_TRANSCRIPTION_INTERVAL`（默认 0.2）、`MOONSHINE_VAD_THRESHOLD`
-  （默认 0.5）；浏览器音频块为 1024 samples（约 64ms）。
+  （默认 0.45）、`MOONSHINE_VAD_WINDOW_DURATION`（默认 0.3）、
+  `MOONSHINE_VAD_LOOK_BEHIND_SAMPLES`（默认 12288，约 0.77s）；后两项让
+  VAD 更早检测到说话起点并向前回补更多音频，改善第一个字母被截掉的问题。
+  浏览器音频块为 1024 samples（约 64ms）；前端在连接 `started` 前缓存最多 1.5s 音频并在连接后补发，改善开口第一个字母丢失。
 
 ## 使用
 

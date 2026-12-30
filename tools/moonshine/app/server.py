@@ -39,10 +39,14 @@ MODEL_ARCH = string_to_model_arch(os.getenv("MOONSHINE_MODEL_ARCH", "tiny-stream
 SPELLING_MODE = os.getenv("MOONSHINE_SPELLING_MODE", "0") == "1"
 LINE_COMPLETED_ONLY = os.getenv("MOONSHINE_LINE_COMPLETED_ONLY", "0") == "1"
 TRANSCRIPTION_INTERVAL = float(os.getenv("MOONSHINE_TRANSCRIPTION_INTERVAL", "0.2"))
-VAD_THRESHOLD = float(os.getenv("MOONSHINE_VAD_THRESHOLD", "0.5"))
+VAD_THRESHOLD = float(os.getenv("MOONSHINE_VAD_THRESHOLD", "0.45"))
+VAD_WINDOW_DURATION = float(os.getenv("MOONSHINE_VAD_WINDOW_DURATION", "0.3"))
+VAD_LOOK_BEHIND_SAMPLES = int(os.getenv("MOONSHINE_VAD_LOOK_BEHIND_SAMPLES", "12288"))
 TRANSCRIBER_OPTIONS = {
     "transcription_interval": str(TRANSCRIPTION_INTERVAL),
     "vad_threshold": str(VAD_THRESHOLD),
+    "vad_window_duration": str(VAD_WINDOW_DURATION),
+    "vad_look_behind_sample_count": str(VAD_LOOK_BEHIND_SAMPLES),
     "return_audio_data": "false",
     "decode_incomplete_lines": "true",
     "use_speculative_decoding": "true",
