@@ -201,6 +201,7 @@
 | R-P9-30 | 手机单屏布局与翻译拼音（ADR-0085）：首界面去大标题、开始按钮合并；单元短标签网格+内部滚动；答题去多余标题，中文翻译逐字拼音（静态表） | `PracticeSetupScreen` + `PracticeScreen` + `pinyinData.js` + `styles/practice.css` | `tests/p9/setupPinyinUi.test.js`；390×844 doc=844、360×640 注入 31 单元仍 doc=640 且单元区内部滚动；`--phase=p14` 通过 | P9 | ✅ |
 | R-P9-31 | 手机整页拖动锁定与音标位置（ADR-0086）：触屏 kiosk body fixed/100% 不滚动拖动；音标在中文/拼音下一行 | `styles/app.css` + `styles/practice.css` | `tests/p9/setupPinyinUi.test.js`；390×844 触摸拖动前后 scrollY=0、stage y/h 不变；pinyin bottom 282 → phonetic top 286；`--phase=p14` 通过 | P9 | ✅ |
 | R-P9-32 | 年级学期块按内容收缩并共享滚动（ADR-0087）：terms grid align-content start / grid-auto-rows max-content，details 折叠立即收缩；所有学期块在同一 terms 容器内部滚动 | `styles/practice.css` | `tests/p9/setupPinyinUi.test.js`；390×844 注入一年级下：open 90px、collapsed 38px，两个都折叠 38/38，details overflow visible、terms overflow auto，doc 844；`--phase=p14` 通过 | P9 | ✅ |
+| R-P9-33 | iOS 动态视口高度（ADR-0088）：触屏 kiosk 与 `.sw-practice` 使用 `100dvh`（回退 `100%`），底部 safe-area padding，Safari 工具栏下开始按钮/链接可见 | `styles/app.css` + `styles/practice.css` | `tests/p9/setupPinyinUi.test.js`；390×760 两个学期块全展开：doc=760、actions bottom=687、links bottom=737 均可见；`--phase=p14` 通过 | P9 | ✅ |
 | R-P7-12 | 例句库与混淆项预制 | `sentences.json` + `confusables.json` | content tests | P7 | ✅ |
 | R-P7-09 | 批量单元标题行切换后续词单元 | `WordImporter.parseBatch` + AdminApp | `tests/p7/import.test.js` + `tests/p7/editor.test.js` | P7 | ✅ |
 | R-P7-10 | 词库单独导入/导出与重复词合并/替换/不动 | `WordLibrary` + AdminApp | `tests/p7/wordLibrary.test.js` + 浏览器 | P7 | ✅ |

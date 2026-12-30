@@ -34,6 +34,7 @@ body {
   html.sw-kiosk,
   body.sw-kiosk {
     height: 100%;
+    height: 100dvh;
     overflow: hidden;
     overscroll-behavior: none;
   }
@@ -42,6 +43,8 @@ body {
     position: fixed;
     inset: 0;
     width: 100%;
+    height: 100%;
+    height: 100dvh;
     overflow-x: clip;
     touch-action: pan-y;
     -webkit-touch-callout: none;

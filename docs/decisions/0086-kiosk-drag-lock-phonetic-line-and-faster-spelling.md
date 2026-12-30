@@ -21,7 +21,7 @@
      `html.sw-kiosk, body.sw-kiosk { height:100%; overflow:hidden; overscroll-behavior:none; }`；
      `body.sw-kiosk { position:fixed; inset:0; width:100%; overflow-x:clip; }`；
      `html.sw-kiosk #app { height:100%; overflow:hidden; }`；
-   - `.sw-practice`（含 `.sw-setup`）改为 `height:100%`，不再依赖会随浏览器工具栏变化的 `100dvh`；
+   - `.sw-practice`（含 `.sw-setup`）改为 `height:100%`；随后 ADR-0088 进一步改为 `100dvh` 以适配 iOS Safari 动态工具栏。
    - 单元区 `.sw-setup__terms` 与练习 stage 仍内部 `overflow-y:auto`，只有内部滚动，
      页面本身不滚动；桌面端（非粗指针）保持原滚动行为（ADR-0059）。
 2. **音标移到中文下一行**：

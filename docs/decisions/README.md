@@ -113,3 +113,4 @@
 | [0085](0085-mobile-setup-layout-and-pinyin.md) | 手机单屏布局、开始按钮合并与中文翻译拼音 | Accepted | 首界面两按钮+单元短标签网格内部滚动；答题去标题；中文翻译逐字拼音 |
 | [0086](0086-kiosk-drag-lock-phonetic-line-and-faster-spelling.md) | 手机整页拖动锁定、音标独立行与拼读语速 | Accepted | 触屏 body fixed/100%；音标在中文下一行；/tts/spell 空格分隔+rate 0 |
 | [0087](0087-setup-terms-natural-height-and-shared-scroll.md) | 年级学期块按内容收缩并共用内部滚动 | Accepted | grid align-content start/grid-auto-rows max-content；details 折叠即收缩；所有学期块同一 terms 容器滚动 |
+| [0088](0088-ios-dynamic-viewport-height.md) | iOS 动态视口高度与底部安全区 | Accepted | kiosk/.sw-practice 使用 100dvh 回退 100%；设置 safe-area 底部 padding；按钮在 Safari 工具栏上方可见 |
