@@ -49,9 +49,11 @@ test('voiceCoverage：错误识别字母在答案输入框内显示，并在正�
   assertMatch(screen, /#voiceWrongBadgeHtml\(/);
   assertMatch(screen, /data-role="voice-wrong"/);
   assertMatch(screen, /#showVoiceWrongLetter\(/);
+  assertMatch(screen, /#showVoiceWrongInInput\(/);
   assertMatch(screen, /#clearVoiceWrongLetter\(/);
   assertMatch(screen, /classList\.add\('is-voice-wrong'\)/);
-  assertMatch(screen, /#acceptVoiceTextLetter\(letter, input\)[\s\S]*?#showVoiceWrongLetter/);
+  assertMatch(screen, /#acceptVoiceTextLetter\(letter, input\)[\s\S]*?#showVoiceWrongInInput/);
+  assertMatch(screen, /#showVoiceWrongInInput\(input, base, letter\)[\s\S]*?input\.value = `\$\{base\}\$\{normalized\}`/);
   assertMatch(screen, /#acceptVoiceUnitLetter\(letter\)[\s\S]*?#showVoiceWrongLetter/);
   assert(tokens.includes('--sw-wrong:'), '错误字母必须有独立颜色 token');
   assert(tokens.includes('--sw-wrong-soft:'));

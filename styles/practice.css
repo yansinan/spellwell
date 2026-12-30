@@ -457,16 +457,14 @@
 }
 
 .sw-type-row.is-voice-wrong .sw-type-input {
-  padding-right: 72px;
   border-color: var(--sw-wrong);
+  background: var(--sw-wrong-soft);
+  color: var(--sw-wrong-deep);
+  caret-color: var(--sw-wrong-deep);
   box-shadow: 0 0 0 3px var(--sw-wrong-soft);
 }
 
 .sw-voice-wrong {
-  position: absolute;
-  right: 18px;
-  top: 50%;
-  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -501,8 +499,6 @@
 }
 
 .sw-voice-wrong--inline {
-  position: static;
-  transform: none;
   justify-self: center;
 }
 

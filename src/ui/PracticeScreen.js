@@ -135,6 +135,9 @@ export class PracticeScreen {
   });
   #speech = createSpeechService({
     onChange: (speaking) => {
+      for (const button of this.#root?.querySelectorAll?.('[data-action="speak-word"], [data-action="speak-sentence"]') ?? []) {
+        button.classList.toggle('is-speaking', speaking);
+      }
       if (speaking) {
         // TTS 会打断当前语音流；开始朗读时清掉上一段的去重前缀，
         // 避免 TTS 结束后的新字母被误当成旧 utterance 的重复前缀。
@@ -150,6 +153,7 @@ export class PracticeScreen {
   #voiceUtteranceFed = '';
   #voiceUnitPending = '';
   #voiceSegmentUnit = 0;
+  #voiceWrong = null;
 
   /**
    * @param {{
@@ -324,7 +328,10 @@ export class PracticeScreen {
   }
 
   #bindTypingAutoCheck(input, { focus = false } = {}) {
-    const sync = () => this.#scheduleAutoSubmit();
+    const sync = () => {
+      if (this.#voiceWrong?.input === input) this.#clearVoiceWrongLetter({ restore: false });
+      this.#scheduleAutoSubmit();
+    };
     input.addEventListener('input', sync);
     input.addEventListener('compositionstart', () => { this.#composing = true; this.#clearAutoTimer(); });
     input.addEventListener('compositionend', () => { this.#composing = false; sync(); });
@@ -625,7 +632,6 @@ export class PracticeScreen {
           aria-label="Type the word"
           placeholder="type here"
         />
-        ${this.#voiceWrongBadgeHtml()}
       </div>
     `;
   }
@@ -645,7 +651,6 @@ export class PracticeScreen {
           aria-label="Edit the word"
           value="${value}"
         />
-        ${this.#voiceWrongBadgeHtml()}
       </div>
     `;
   }
@@ -711,7 +716,6 @@ export class PracticeScreen {
               aria-label="Fix the word"
               value="${claim}"
             />
-            ${this.#voiceWrongBadgeHtml()}
           </div>
         ` : ''}
       </div>
@@ -735,7 +739,6 @@ export class PracticeScreen {
             aria-label="Type the missing word"
             placeholder="type the word"
           />
-          ${this.#voiceWrongBadgeHtml()}
         </div>
       </div>
     `;
@@ -1006,7 +1009,7 @@ export class PracticeScreen {
     return /** @type {HTMLElement|null} */ (this.#root.querySelector('[data-role="voice-wrong"]'));
   }
 
-  /** @param {string} letter */
+  /** 非文本题型：显示在语音按钮下方的 inline 徽标。 @param {string} letter */
   #showVoiceWrongLetter(letter) {
     const normalized = String(letter ?? '').toLowerCase();
     if (!/^[a-z'-]$/.test(normalized)) return;
@@ -1017,10 +1020,36 @@ export class PracticeScreen {
     const letterNode = badge.querySelector('[data-role="voice-wrong-letter"]');
     if (letterNode) letterNode.textContent = normalized;
     badge.closest('.sw-type-row')?.classList.add('is-voice-wrong');
-    console.info('[SpellWell voice] wrong-letter', { letter: normalized });
+    console.info('[SpellWell voice] wrong-letter', { letter: normalized, surface: 'badge' });
   }
 
-  #clearVoiceWrongLetter() {
+  /**
+   * 文本输入题型：错误字母看起来就是输入框里的普通输入，但输入框整体显示
+   * 警示色/边框；正确字母到来时替换为正确字母。
+   * @param {HTMLInputElement} input
+   * @param {string} base
+   * @param {string} letter
+   */
+  #showVoiceWrongInInput(input, base, letter) {
+    const normalized = String(letter ?? '').toLowerCase();
+    if (!/^[a-z'-]$/.test(normalized)) return;
+    this.#voiceWrong = { input, base, letter: normalized };
+    input.value = `${base}${normalized}`;
+    input.closest('.sw-type-row')?.classList.add('is-voice-wrong');
+    input.setAttribute('aria-invalid', 'true');
+    console.info('[SpellWell voice] wrong-letter', { letter: normalized, surface: 'input' });
+  }
+
+  /** @param {{ restore?: boolean }} [options] */
+  #clearVoiceWrongLetter({ restore = true } = {}) {
+    const wrong = this.#voiceWrong;
+    this.#voiceWrong = null;
+    if (wrong?.input) {
+      const { input, base, letter } = wrong;
+      if (restore && input.value === `${base}${letter}`) input.value = base;
+      input.closest('.sw-type-row')?.classList.remove('is-voice-wrong');
+      input.removeAttribute('aria-invalid');
+    }
     const badge = this.#voiceWrongBadge();
     if (!badge) return;
     badge.hidden = true;
@@ -1043,8 +1072,9 @@ export class PracticeScreen {
     const initialText = spec.typeId === 'T-EDIT' || spec.typeId === 'T-JUDGE-FIX'
       ? String(this.#current.renderModel.fixedText ?? '')
       : '';
-    let current = normalizeVoiceSpelling(input.value);
-    if (initialText && input.value === initialText) current = '';
+    const wrong = this.#voiceWrong?.input === input ? this.#voiceWrong : null;
+    let current = wrong ? wrong.base : normalizeVoiceSpelling(input.value);
+    if (!wrong && initialText && input.value === initialText) current = '';
     if (!targetWord.startsWith(current)) return '';
     return targetWord[current.length] ?? '';
   }
@@ -1151,8 +1181,8 @@ export class PracticeScreen {
   }
 
   /**
-   * 一个识别字母只在“等于下一个期待字母”时填入；错误识别直接忽略，
-   * 不产生错字，也不需要回退已填内容。
+   * 一个识别字母只在“等于下一个期待字母”时填入；错误识别显示在输入框本身
+   * （文本题型）或提示徽标（字母块/切分题型），不进入判题/学习状态。
    * @param {string} letter
    */
   #acceptVoiceLetter(letter) {
@@ -1183,8 +1213,9 @@ export class PracticeScreen {
     const initialText = spec.typeId === 'T-EDIT' || spec.typeId === 'T-JUDGE-FIX'
       ? String(this.#current.renderModel.fixedText ?? '')
       : '';
-    let current = input.value;
-    if (initialText && current === initialText) current = '';
+    const wrong = this.#voiceWrong?.input === input ? this.#voiceWrong : null;
+    let current = wrong ? wrong.base : input.value;
+    if (!wrong && initialText && current === initialText) current = '';
     const result = advanceVoiceLetter(targetWord, current, letter);
     const expected = this.#voiceExpectedLetter(input);
     const normalizedLetter = normalizeVoiceSpelling(letter);
@@ -1197,7 +1228,7 @@ export class PracticeScreen {
     });
     if (!result.accepted) {
       if (normalizedLetter.length === 1 && expected && normalizedLetter !== expected) {
-        this.#showVoiceWrongLetter(normalizedLetter);
+        this.#showVoiceWrongInInput(input, normalizeVoiceSpelling(current), normalizedLetter);
       }
       return;
     }

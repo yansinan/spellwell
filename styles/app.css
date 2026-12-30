@@ -1174,11 +1174,20 @@ code {
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
-.sw-speech-button:hover {
+.sw-speech-button:active,
+.sw-speech-button.is-speaking {
   background: var(--sw-primary);
   color: var(--sw-surface-strong);
+}
+
+@media (hover: hover) {
+  .sw-speech-button:hover {
+    border-color: var(--sw-primary-deep);
+    background: var(--sw-primary-soft);
+  }
 }
 
 .sw-speech-button:focus-visible {

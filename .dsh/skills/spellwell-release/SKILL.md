@@ -54,8 +54,9 @@ node tests/runTests.js --phase=p0   # 改文档版本/追溯矩阵时也要跑
   serverhome/fa nginx 反代均指向 X1 Tablet；dewfor 公网 `wx.z-core.cn` 的 `/en`
   与 `/vosk` 只做 302 跳转到 `spellwell.fa.z-core.cn`，以后不再改 dewfor。
 - Vosk grammar：只含 26 字母 + `[unk]`；客户端整词/单位/选项会被忽略，只做逐字母拼写（ADR-0072）。
-  Moonshine 不把普通整词拆成字母；识别到的错误字母在答案输入框内以警示色 + `!` 徽标显示，
-  正确字母到来后清除替换（ADR-0073）。
+  Moonshine 不把普通整词拆成字母；错误字母直接显示在文本输入框值内并以警示色区分，
+  正确字母到来后替换（非输入题型用 inline `!` 徽标；ADR-0073）；iOS TTS 后重建麦克风采集
+  （ADR-0074），播放按钮按 speech 状态恢复。
 - 浏览器验证可用 Chromium 假麦克风 + 真实 Vosk：`--use-fake-device-for-media-stream
   --use-fake-ui-for-media-stream --use-file-for-fake-audio-capture=<16k mono wav>`；
   测试临时文件/容器用完即删，不要留在生产目录。

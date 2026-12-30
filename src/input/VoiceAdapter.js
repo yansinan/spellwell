@@ -128,6 +128,7 @@ export class VoiceAdapter {
     this.WebSocketClass = options.WebSocketClass ?? globalThis.WebSocket ?? null;
     this.location = options.location ?? globalThis.location ?? null;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch ?? null;
+    this.navigator = options.navigator ?? globalThis.navigator ?? null;
     this.logger = options.logger ?? null;
     // 默认使用 Vosk + Moonshine 聚合；?voice=vosk / ?voice=moonshine 可单独回退。
     const requestedBackend = options.backend;
@@ -161,6 +162,9 @@ export class VoiceAdapter {
     this.socket = null;
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
+    this.audioRecovering = false;
+    this.gestureRecoveryArmed = false;
+    this.gestureRecoveryHandler = null;
     this.finalizeTimer = null;
     this.stopResolve = null;
     this.stopPromise = null;
@@ -321,6 +325,8 @@ export class VoiceAdapter {
     this.streaming = true;
     this.ready = false;
     this.reconnectAttempts = 0;
+    this.audioRecovering = false;
+    this.removeGestureRecovery();
     this.sentAudioBytes = 0;
     this.prebuffer = [];
     this.prebufferBytes = 0;
@@ -328,15 +334,7 @@ export class VoiceAdapter {
     this.started = false;
     this.emitState('connecting');
     try {
-      this.stream = await this.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: { ideal: 1 },
-          sampleRate: { ideal: VOICE_SAMPLE_RATE },
-          echoCancellation: true,
-          noiseSuppression: true,
-        },
-        video: false,
-      });
+      this.stream = await this.mediaDevices.getUserMedia(this.mediaConstraints());
       if (generation !== this.generation || !this.active) {
         this.releaseMediaStream();
         return;
@@ -354,6 +352,19 @@ export class VoiceAdapter {
       this.emitError(code, String(error?.message ?? error));
       throw error;
     }
+  }
+
+  /** @returns {MediaStreamConstraints} */
+  mediaConstraints() {
+    return {
+      audio: {
+        channelCount: { ideal: 1 },
+        sampleRate: { ideal: VOICE_SAMPLE_RATE },
+        echoCancellation: true,
+        noiseSuppression: true,
+      },
+      video: false,
+    };
   }
 
   /**
@@ -377,6 +388,74 @@ export class VoiceAdapter {
     this.mute.gain.value = 0;
     this.processor.connect(this.mute);
     this.mute.connect(this.context.destination);
+  }
+
+  /** @returns {boolean} */
+  isIOSWebKit() {
+    const nav = this.navigator;
+    const ua = String(nav?.userAgent ?? '');
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    return nav?.platform === 'MacIntel' && Number(nav?.maxTouchPoints) > 1;
+  }
+
+  /**
+   * iOS WebKit 在 speechSynthesis 播放时会静音正在采集的 getUserMedia 流
+   * （WebKit bug 218815，2026-11 才修复）。TTS 结束后仅恢复 streaming 标志不够，
+   * 需要换一条新的麦克风流并重建音频图，等价于用户手动断开再开语音。
+   */
+  async recoverAudio() {
+    if (!this.active || this.stopRequested || this.audioRecovering || !this.mediaDevices?.getUserMedia) return;
+    const generation = this.generation;
+    this.audioRecovering = true;
+    try {
+      this.releaseCapture();
+      const stream = await this.mediaDevices.getUserMedia(this.mediaConstraints());
+      if (generation !== this.generation || !this.active || this.stopRequested) {
+        try { stream?.getTracks?.().forEach((track) => track.stop()); } catch { /* ignore */ }
+        return;
+      }
+      this.stream = stream;
+      await this.setupAudio(generation);
+      if (generation !== this.generation || !this.active || this.stopRequested) {
+        this.releaseCapture();
+        return;
+      }
+      if (this.context && this.context.state !== 'running') this.armGestureRecovery();
+      this.log('audio-recovered', { ios: this.isIOSWebKit(), state: this.context?.state ?? 'none' });
+    } catch (error) {
+      this.log('audio-recover-failed', String(error?.message ?? error));
+      this.armGestureRecovery();
+    } finally {
+      this.audioRecovering = false;
+    }
+  }
+
+  armGestureRecovery() {
+    if (this.gestureRecoveryArmed || typeof globalThis.addEventListener !== 'function') return;
+    this.gestureRecoveryArmed = true;
+    const unlock = () => {
+      this.removeGestureRecovery();
+      if (!this.active || this.stopRequested) return;
+      this.resume();
+    };
+    this.gestureRecoveryHandler = unlock;
+    try {
+      globalThis.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+      globalThis.addEventListener('touchstart', unlock, { capture: true, passive: true });
+      globalThis.addEventListener('keydown', unlock, { capture: true });
+    } catch { /* ignore */ }
+  }
+
+  removeGestureRecovery() {
+    this.gestureRecoveryArmed = false;
+    const unlock = this.gestureRecoveryHandler;
+    this.gestureRecoveryHandler = null;
+    if (!unlock || typeof globalThis.removeEventListener !== 'function') return;
+    try {
+      globalThis.removeEventListener('pointerdown', unlock, { capture: true });
+      globalThis.removeEventListener('touchstart', unlock, { capture: true });
+      globalThis.removeEventListener('keydown', unlock, { capture: true });
+    } catch { /* ignore */ }
   }
 
   /**
@@ -634,6 +713,7 @@ export class VoiceAdapter {
   resume() {
     if (!this.active || this.stopRequested) return;
     this.streaming = true;
+    const needsRecovery = this.audioNeedsRecovery();
     // 部分移动浏览器在 speechSynthesis 播放期间会 suspend AudioContext；
     // 仅恢复 streaming 标志不够，需要显式唤醒音频上下文，否则 mic 看似在听但不再产出音频。
     const context = this.context;
@@ -645,6 +725,22 @@ export class VoiceAdapter {
         // 浏览器会等到下一次用户手势；不要阻塞恢复流程。
       }
     }
+    if (needsRecovery) {
+      this.log('audio-recovery-needed', {
+        ios: this.isIOSWebKit(),
+        state: context?.state ?? 'none',
+      });
+      void this.recoverAudio();
+    }
+  }
+
+  /** @returns {boolean} */
+  audioNeedsRecovery() {
+    if (this.isIOSWebKit()) return true;
+    const context = this.context;
+    if (context && context.state !== 'running' && context.state !== 'closed') return true;
+    const tracks = this.stream?.getAudioTracks?.() ?? [];
+    return tracks.some((track) => track?.muted === true || track?.readyState === 'ended');
   }
 
   /**
@@ -723,6 +819,8 @@ export class VoiceAdapter {
    */
   cleanup({ state = 'off', code = undefined, reason = undefined } = {}) {
     this.generation += 1;
+    this.removeGestureRecovery();
+    this.audioRecovering = false;
     this.active = false;
     this.ready = false;
     this.streaming = false;
@@ -766,12 +864,19 @@ export class VoiceAdapter {
     this.stream = null;
   }
 
-  releaseAudio() {
+  releaseCapture() {
     this.releaseMediaStream();
     if (this.processor) this.processor.onaudioprocess = null;
     try { this.source?.disconnect?.(); } catch { /* ignore */ }
     try { this.processor?.disconnect?.(); } catch { /* ignore */ }
     try { this.mute?.disconnect?.(); } catch { /* ignore */ }
+    this.source = null;
+    this.processor = null;
+    this.mute = null;
+  }
+
+  releaseAudio() {
+    this.releaseCapture();
     const context = this.context;
     this.context = null;
     if (context && context.state !== 'closed' && typeof context.close === 'function') {
@@ -780,8 +885,5 @@ export class VoiceAdapter {
         if (closing && typeof closing.catch === 'function') closing.catch(() => {});
       } catch { /* ignore */ }
     }
-    this.source = null;
-    this.processor = null;
-    this.mute = null;
   }
 }

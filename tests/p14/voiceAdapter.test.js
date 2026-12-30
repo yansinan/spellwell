@@ -409,6 +409,31 @@ test('VoiceAdapter：TTS 暂停丢弃开头缓存，恢复时唤醒 suspended Au
   adapter.abort();
 });
 
+test('VoiceAdapter：iOS TTS 后恢复采集会重建麦克风流但保留连接', async () => {
+  const fakes = makeFakes();
+  const adapter = createAdapter(fakes, {}, {
+    navigator: {
+      userAgent: 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15',
+      platform: 'iPad',
+      maxTouchPoints: 5,
+    },
+  });
+  const startPromise = adapter.start();
+  await flush();
+  const socket = fakes.createdSockets[0];
+  socket.serverMessage({ type: 'started', stream_id: adapter.streamId });
+  await startPromise;
+  assertEqual(fakes.mediaDevices.calls, 1);
+  adapter.pause();
+  adapter.resume();
+  await flush(12);
+  assertEqual(fakes.mediaDevices.calls, 2);
+  assertEqual(fakes.contexts.length, 1);
+  assertEqual(adapter.active, true);
+  assertEqual(socket.readyState, socket.constructor.OPEN);
+  adapter.abort();
+});
+
 test('VoiceAdapter：掉线后保留媒体并退避重连，重连使用新 streamId', async () => {
   const fakes = makeFakes();
   const states = [];

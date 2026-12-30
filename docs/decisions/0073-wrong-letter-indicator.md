@@ -12,21 +12,22 @@
 
 ## 决定
 
-1. 文本输入题型（T-TYPE/T-CLOZE/T-EDIT/T-JUDGE-FIX）在 `.sw-type-row` 内放置
-   `data-role="voice-wrong"` 徽标；其他题型在语音按钮下方放置同结构的 inline 徽标。
-2. 当识别字母不等于当前期待位置字母时，显示最近一个错误字母：
-   - 圆角徽标内显示 `!` 图标 + 小写字母；
-   - 输入框边框变为 `--sw-wrong`，并带 `--sw-wrong-soft` 光晕；
-   - 新增颜色 token：`--sw-wrong: #c4573f`、`--sw-wrong-deep: #9e3d2c`、
-     `--sw-wrong-soft: rgba(196, 87, 63, 0.14)`（与正确绿色、普通天蓝区分）。
-3. 后续收到当前期待的正确字母时清空并隐藏徽标，输入框正常写入正确字母；
-   换题、语音关闭/错误、提交时也清除徽标状态。
+1. 文本输入题型（T-TYPE/T-CLOZE/T-EDIT/T-JUDGE-FIX）不再使用独立徽标：错误字母
+   直接作为输入框的值显示（`base + wrong`），看起来像普通输入；输入框整体使用
+   `--sw-wrong` 文字/边框/浅色背景提示错误，设置 `aria-invalid=true`。正确字母到来时
+   用 `base + correct` 替换错误字母并恢复正常样式。
+2. 其他无输入框的题型（T-SEQUENCE/T-FILL/T-SEGMENT）仍使用语音按钮下方的 inline
+   `!` 徽标。
+3. 颜色 token：`--sw-wrong: #c4573f`、`--sw-wrong-deep: #9e3d2c`、
+   `--sw-wrong-soft: rgba(196, 87, 63, 0.14)`；与正确绿色、普通天蓝区分。
+4. 手动编辑、换题、语音关闭/错误、提交时清除错误字母状态（换题/关闭恢复 base，
+   手动编辑以用户输入为准）。
 
 ## 验证
 
-- 浏览器 E2E（X1/Chromium 假麦克风，目标 `cat`）：先说 `F` → 输入框内显示
-  红色 `! f` 徽标且输入为空；随后说 `C` → 输入框变为 `c`，徽标隐藏并清除；
-- `tests/p14/voiceCoverage.test.js` 检查徽标 HTML、错误/清除调用与独立颜色 token；
+- 浏览器 E2E（X1/Chromium 假麦克风，目标 `cat`）：输入框内直接出现错误字母
+  `f` 并带 `is-voice-wrong` 警示色，无独立徽标；正确字母到来后替换/清除；
+- `tests/p14/voiceCoverage.test.js` 检查输入框内错误值写入、错误/清除调用与独立颜色 token；
 - `--phase=p14` 通过。
 
 ## 后果
