@@ -48,6 +48,20 @@ const TYPE_COPY = Object.freeze({
 });
 
 /**
+ * 默认语音后端为 Moonshine；URL 加 `?voice=vosk` 可回退 Vosk 做对照。
+ * 不把后端开关暴露到学习界面。
+ * @returns {'vosk'|'moonshine'}
+ */
+function voiceBackendFromLocation() {
+  try {
+    const search = globalThis.location?.search ?? '';
+    return new URLSearchParams(search).get('voice') === 'vosk' ? 'vosk' : 'moonshine';
+  } catch {
+    return 'moonshine';
+  }
+}
+
+/**
  * @param {string} value
  * @returns {string}
  */
@@ -102,12 +116,14 @@ export class PracticeScreen {
   #sound = createSoundPlayer();
   #voice = createVoiceController({
     sound: this.#sound,
+    backend: voiceBackendFromLocation(),
     onTranscript: (text) => this.#applyVoiceTranscript(text),
     onPartial: (text) => this.#applyVoicePartial(text),
     onStateChange: (state) => {
       if (state.status === 'off' || state.status === 'error' || state.status === 'unavailable') {
         this.#voiceUtteranceFed = '';
         this.#voiceUnitPending = '';
+        this.#voiceSegmentUnit = 0;
       }
       this.#updateVoiceButton();
     },
@@ -117,6 +133,7 @@ export class PracticeScreen {
   #voiceOptionTimer = null;
   #voiceUtteranceFed = '';
   #voiceUnitPending = '';
+  #voiceSegmentUnit = 0;
 
   /**
    * @param {{
@@ -327,6 +344,7 @@ export class PracticeScreen {
     this.#speech.stop();
     this.#resetVoiceQuestionState();
     this.#voiceUtteranceFed = '';
+    this.#voiceSegmentUnit = 0;
     if (this.#session.isComplete) {
       this.#renderDone();
       return;
@@ -868,6 +886,7 @@ export class PracticeScreen {
     if (input) {
       this.#bindTypingAutoCheck(input, { focus: true });
     }
+    this.#voice.setGrammar(this.#voiceGrammar());
   }
 
   #bindSoundToggle() {
@@ -938,6 +957,31 @@ export class PracticeScreen {
     return [...this.#root.querySelectorAll(selector)];
   }
 
+  /**
+   * 当前题目的 Vosk 受限词表候选：目标词、grapheme 与可见选项。
+   * 服务端还会固定加入 26 个字母和 [unk]。
+   * 客户端把识别出的整词拆回单字符流，因此整词与逐字母输入可以共存。
+   * @returns {string[]}
+   */
+  #voiceGrammar() {
+    const spec = this.#current?.spec;
+    if (!spec) return [];
+    const words = new Set();
+    const target = normalizeVoiceSpelling(this.#current?.bundle?.word?.text ?? '');
+    if (target) words.add(target);
+    for (const unit of this.#current?.bundle?.word?.units ?? []) {
+      const text = normalizeVoiceSpelling(unit?.text ?? '');
+      if (text.length > 1) words.add(text);
+    }
+    for (const button of this.#voiceOptionButtons()) {
+      const text = normalizeVoiceSpelling(
+        /** @type {HTMLElement} */ (button).dataset.text ?? button.textContent ?? '',
+      );
+      if (text) words.add(text);
+    }
+    return [...words].filter(Boolean).slice(0, 96);
+  }
+
   #applyVoicePartial(text) {
     if (!this.#current || this.#locked || !this.#voiceIsStreaming()) return;
     this.#consumeVoiceLetters(extractVoiceLetters(text), false);
@@ -946,7 +990,7 @@ export class PracticeScreen {
   #voiceIsStreaming() {
     const spec = this.#current?.spec;
     if (!spec) return false;
-    if (spec.typeId === 'T-SEQUENCE' || spec.typeId === 'T-FILL') return true;
+    if (spec.typeId === 'T-SEQUENCE' || spec.typeId === 'T-FILL' || spec.typeId === 'T-SEGMENT') return true;
     return Boolean(this.#voiceTextInput());
   }
 
@@ -1053,6 +1097,10 @@ export class PracticeScreen {
     const spec = this.#current?.spec;
     if (spec?.typeId === 'T-SEQUENCE' || spec?.typeId === 'T-FILL') {
       this.#acceptVoiceUnitLetter(letter);
+      return;
+    }
+    if (spec?.typeId === 'T-SEGMENT') {
+      this.#acceptVoiceSegmentLetter(letter);
     }
   }
 
@@ -1173,6 +1221,62 @@ export class PracticeScreen {
       unitId,
     });
     this.#activateTile(unitId);
+  }
+
+  /**
+   * T-SEGMENT：按目标单位顺序接收字母流，每完成一个非末尾单位就选中其后的间隙。
+   * 整词识别同样会拆成字母流，因此说出整个单词即可完成切分。
+   * @param {string} letter
+   */
+  #acceptVoiceSegmentLetter(letter) {
+    const word = this.#current?.bundle?.word;
+    if (!word) return;
+    const units = (word.units ?? []).map((unit) => normalizeVoiceSpelling(unit.text));
+    const index = this.#voiceSegmentUnit;
+    if (index >= units.length) return;
+    const expected = units[index];
+    if (!expected) return;
+    const pending = this.#voiceUnitPending;
+    if (pending.length >= expected.length) {
+      this.#voiceUnitPending = '';
+      return;
+    }
+    if (letter !== expected[pending.length]) return;
+    const nextPending = pending + letter;
+    if (nextPending.length < expected.length) {
+      this.#voiceUnitPending = nextPending;
+      console.info('[SpellWell voice] stream-segment', {
+        letter,
+        expected,
+        pending: nextPending,
+        accepted: true,
+        placed: false,
+      });
+      return;
+    }
+    this.#voiceUnitPending = '';
+    this.#voiceSegmentUnit = index + 1;
+    if (index >= units.length - 1) {
+      console.info('[SpellWell voice] stream-segment', {
+        letter,
+        expected,
+        accepted: true,
+        placed: false,
+        last: true,
+      });
+      return;
+    }
+    const gapIndex = units.slice(0, index + 1).reduce((sum, text) => sum + text.length, 0);
+    console.info('[SpellWell voice] stream-segment', {
+      letter,
+      expected,
+      accepted: true,
+      placed: true,
+      gapIndex,
+    });
+    if (gapIndex > 0 && !this.#events.some((event) => event.kind === 'tap-gap' && event.gapIndex === gapIndex)) {
+      this.#toggleGap(gapIndex);
+    }
   }
 
   #activateVoiceOption(button) {

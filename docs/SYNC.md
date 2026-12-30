@@ -45,22 +45,22 @@ sudo docker compose up -d
 
 | 变量 | 默认 | 含义 |
 |---|---|---|
-| `SYNC_SERVER_URL` | `http://127.0.0.1:4010` | 同步服务地址 |
-| `SYNC_KEEP_PREFIX` | 未设置 | 设为 `1` 时转发保留 `/sync` 前缀 |
+| `SYNC_SERVER_URL` | `https://sync.z-core.cn/sync` | 同步服务上游（可带路径，推荐写全 `/sync`） |
+| `SYNC_KEEP_PREFIX` | 未设置 | 兼容旧配置：上游只写域名根时设为 `1` 保留 `/sync` 前缀 |
 | `PORT` / `HOST` | `4173` / `0.0.0.0` | 静态服务监听 |
 
 **前缀规则**：
 
 ```text
+推荐：https://sync.z-core.cn/sync          （上游路径自带 /sync）
+旧配置：https://sync.z-core.cn + SYNC_KEEP_PREFIX=1
 直连 IP:端口（http://100.66.66.210:4010）→ 去掉 /sync 前缀
-经 nginx 域名（https://sync.z-core.cn）→ 保留 /sync 前缀（SYNC_KEEP_PREFIX=1）
 ```
 
 当前生产配置（`docker-compose.yml`）：
 
 ```text
-SYNC_SERVER_URL=https://sync.z-core.cn
-SYNC_KEEP_PREFIX=1
+SYNC_SERVER_URL=https://sync.z-core.cn/sync
 ```
 
 同步服务实际运行在 `dewfor`（tailscale `100.66.66.210:4010`），由 `sync.z-core.cn` 的 nginx 反代；

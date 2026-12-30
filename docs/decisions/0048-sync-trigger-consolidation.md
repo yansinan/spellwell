@@ -29,16 +29,21 @@
 
 ```text
 docker-compose.yml:
-  SYNC_SERVER_URL=https://sync.z-core.cn
-  SYNC_KEEP_PREFIX=1
+  SYNC_SERVER_URL=https://sync.z-core.cn/sync
 ```
 
 前缀规则写进 compose 注释与 `docs/SYNC.md`：
 
 ```text
-直连 IP:端口        → 去掉 /sync 前缀
-经 nginx 域名       → 保留 /sync 前缀（SYNC_KEEP_PREFIX=1）
+上游推荐写全       → https://sync.z-core.cn/sync（路径自带 /sync）
+旧域名根配置       → https://sync.z-core.cn + SYNC_KEEP_PREFIX=1（兼容保留）
+直连 IP:端口       → 去掉 /sync 前缀
 ```
+
+> 2026-12-29 补充：`tools/serve.mjs` 之前忽略 `SYNC_SERVER_URL` 的路径部分，
+> 所以只能写域名根再用 `SYNC_KEEP_PREFIX` 补前缀。现在上游地址由
+> `tools/sync-upstream.mjs` 统一解析，`SYNC_SERVER_URL` 可直接写
+> `https://sync.z-core.cn/sync`；旧的域名根 + `SYNC_KEEP_PREFIX=1` 仍兼容。
 
 `docs/SYNC.md` 增加「同步时点」一节，列出全部触发点。
 

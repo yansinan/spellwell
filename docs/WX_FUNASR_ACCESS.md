@@ -1,8 +1,9 @@
 # wx.z-core.cn 访问 ASR 的安全方案
 
 **状态**：2026-12-29 所有者批准公网发布 P14；`wx.z-core.cn` 已启用 **Vosk** 语音，
-未使用 FunASR。dewfor nginx 精确反代 `/vosk/health`、`/vosk/asr` 到 Helix 的
-SpellWell 后端（`100.66.66.102:4173`），使用现有 `req_per_ip` 限流；详见 ADR-0064。
+未使用 FunASR。dewfor nginx 不再反代 SpellWell；`/en`、`/vosk` 统一 302 跳转到
+`https://spellwell.fa.z-core.cn`（EdgeOne→fa→X1 Tablet，`100.66.66.249:4173`），
+后续只改 fa/X1；详见 ADR-0064、ADR-0068。
 下文保留当时的安全讨论与历史约束。
 
 ## 1. 现状（2026-12-28 核对）

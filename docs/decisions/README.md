@@ -68,6 +68,10 @@
 | [0062](0062-vosk-letter-recognition.md) | 语音字母模式改用 Vosk 受限词表 | Accepted（实验分支） | Vosk 26 字母 grammar、partial/final；已移除 FunASR 回退；不公开暴露 ASR |
 | [0063](0063-voice-streaming-letters.md) | 语音输入改为单字母流式校验 | Accepted | grammar 仅 26 字母；partial/final 逐字母，仅填期待位置；错误忽略 |
 | [0064](0064-public-voice-and-helix.md) | 公网 wx 启用 Vosk 语音并迁移到 Helix | Accepted | 解除 wx 冻结；/vosk 经 dewfor→Helix；tailnet 上游改 Helix；最后移动目录 |
+| [0065](0065-voice-whole-word-and-segment.md) | 语音输入支持整词并补齐 T-SEGMENT | Accepted | 受限整词 grammar + 逐字符校验；文本输入不依赖焦点；T-SEGMENT 按单位流选间隙 |
+| [0066](0066-letter-kws-abandoned.md) | letter-KWS 实验评估与放弃 | Rejected | GigaSpeech KWS 不适合孤立字母；清理 sidecar/代理/开关，保留 Vosk；下一步试 Moonshine |
+| [0067](0067-moonshine-letter-recognition.md) | Moonshine 字母口述后端 | Accepted | 项目内 `tools/moonshine` 瘦镜像 + 代码/模型挂载；默认 small-streaming，`?voice=vosk` 回退 |
+| [0068](0068-spellwell-back-to-x1tablet.md) | SpellWell 整站迁回 X1 Tablet | Accepted | X1 运行完整 Compose；serverhome/fa/dewfor nginx 指向 X1；Helix 容器与自定义镜像已清理 |
 | [0040](0040-in-session-repair.md) | 当次错题后半段换题型强化 | Accepted | 首次错词插入同词不同题型；最多一次 |
 | [0041](0041-snapshot-sync.md) | 浏览器 IndexedDB 快照同步 | Accepted | /sync 代理；浏览器 merge；离线容错 |
 | [0042](0042-tmatch-select-all.md) | T-MATCH 必须选全并明确提示 | Accepted | 选中全部正确词；提示/反馈明确 |

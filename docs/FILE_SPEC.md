@@ -107,6 +107,7 @@
 │   └── snapshots/              # 随机序列等锁定快照
 ├── tools/
 │   ├── serve.mjs               # 本地静态服务器（ESM 不能走 file://）
+│   ├── sync-upstream.mjs       # /sync 代理上游解析（显式 /sync 路径、旧前缀模式、直连）
 │   ├── deploy-en.mjs           # 注入版本化 base 并部署 dewfor /en
 │   ├── release.mjs             # 门禁→提交→推送→部署→线上校验
 │   └── vosk/                   # P14 项目内 Vosk sidecar（server.py、Dockerfile、模型忽略）

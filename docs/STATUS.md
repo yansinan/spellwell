@@ -1,6 +1,6 @@
 # SpellWell 当前工程状态
 
-> 更新时间：2026-12-29 · contentVersion 13 · P14 语音输入已完成并发布 tailnet + 公网（`spellwell.z-core.cn` / `wx.z-core.cn`）；Helix cutover 执行中，x1 容器已停止 · 下一步 P15
+> 更新时间：2026-12-30 · contentVersion 13 · P14 语音输入已完成并发布 tailnet + 公网（`spellwell.z-core.cn` / `wx.z-core.cn`）；当前整站运行在 X1 Tablet（Moonshine medium 运行中，仓库默认 small；`?voice=vosk` 回退），Helix 旧 SpellWell 容器/自定义镜像已清理 · 下一步 P15
 
 ## 1. 阶段
 
@@ -9,7 +9,7 @@
 | P0—P11 | ✅ 完成 |
 | P12 平移/Node adapter | ⏸ 顺延到 P15 之后 |
 | P13 考试模块（错题/单元/学期） | ✅ 完成（已上线） |
-| P14 语音输入（仅 Vosk 受限词表；FunASR 实现已从本分支移除） | ✅ Vosk 已合并 `main` 并部署 tailnet `spellwell.z-core.cn`（项目内 `tools/vosk/` sidecar + Compose `vosk`；p14 gate 421 passed；生产健康检查 HTTP 200，Chrome 假麦克风成人 `b` → T-TYPE `b`（partial 即填）、模拟 Vosk `p…pencil` 逐块填入 T-SEQUENCE 并判对；语音开启时不朗读字母/选项；wx 已解冻并发布 r14-13，公网 `/vosk` 经 dewfor→Helix；tailnet 上游改指 Helix） |
+| P14 语音输入（FunASR 实现已从本分支移除） | ✅ Vosk 已合并 `main` 并部署 tailnet `spellwell.z-core.cn`（项目内 `tools/vosk/` sidecar + Compose `vosk`；p14 gate 432 passed；生产健康检查 HTTP 200，Chrome 假麦克风成人 `b` → T-TYPE `b`（partial 即填）、真实 Vosk 整词 `fish` → T-CLOZE `fish` 与 T-SEGMENT 间隙 1/2；语音开启时不朗读字母/选项；wx 已解冻并发布 r14-13，公网 `/en`、`/vosk` 由 dewfor 302 跳转到 `spellwell.fa.z-core.cn`（EdgeOne→fa→X1 Tablet）；tailnet serverhome/fa nginx 上游均指向 X1 Tablet；Helix 旧容器与自定义镜像已清理）<br>letter-KWS 已放弃并清理（ADR-0066）；`feat/p14-moonshine` 已接入 Moonshine small-streaming 为前端默认语音后端（ADR-0067，`?voice=vosk` 回退）；X1 Tablet 当前运行 medium-streaming（ADR-0068） |
 | P15 运行中自适应队列（方案 B） | ⏳ 下一步 |
 
 门禁：
@@ -91,7 +91,7 @@ src/content/confusables.json
 ```text
 服务端   dewfor 100.66.66.210:4010（容器 indexdb-snapshot-sync）
 对外入口 https://sync.z-core.cn/sync/*（nginx 反代）
-SpellWell SYNC_SERVER_URL=https://sync.z-core.cn + SYNC_KEEP_PREFIX=1
+SpellWell SYNC_SERVER_URL=https://sync.z-core.cn/sync
 ```
 
 同步时点（ADR-0048 / ADR-0050）：

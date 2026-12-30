@@ -5,9 +5,11 @@
 
 - **定位**：纯前端 ES Modules，无构建、无框架、无运行时依赖；后期可平移 Node 后端。
 - **当前阶段**：**P14 已完成 ✅**（语音输入基线与生产验收）；已合并到 `main` 的 Vosk 方案只保留受限词表（`/vosk/asr`，项目内 `tools/vosk/` sidecar），已移除 FunASR 实现与回退；
-  已部署 tailnet `spellwell.z-core.cn`，`wx.z-core.cn` 仍冻结。语音已改为单字母流式校验：说对一个期待字母立即填入，
-  错字忽略；语音开启时不朗读字母/选项。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
-- **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.3）。
+  已部署 tailnet `spellwell.z-core.cn`，`wx.z-core.cn` 仍冻结。语音采用受众词表 grammar（26 字母 + 目标词/单位/可见选项整词）
+ 与单字符流式校验：逐字母或整词说出正确内容都会按期待位置立即填入，错字忽略；文本输入不依赖输入框焦点；
+  T-SEGMENT 按单位流选中间隙；语音开启时不朗读字母/选项。默认语音后端已切到
+  Moonshine small-streaming（`?voice=vosk` 回退）。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
+- **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.4）。
 
 ---
 
@@ -236,9 +238,9 @@ tools/serve.mjs   零依赖静态服务器
 
 ## 下一步
 
-**P14：语音输入**——`main` 使用 Vosk 26 字母受限词表
+**P14：语音输入**——`main` 使用 Vosk 受限词表（26 字母 + 目标词/单位/可见选项）
 （项目内 `tools/vosk/` sidecar，同源 `/vosk/asr`，有流式 partial/final）；把「念字母/整词/选项」接入
-文本题型与选择/字母块题型；开关在 Sound 旁、默认关闭、缓存启用意图并跨题保持，
+全部 9 个题型（含 T-SEGMENT 单位流选间隙）；开关在 Sound 旁、默认关闭、缓存启用意图并跨题保持，
 开始/识别结束有提示音（只跟随语音开关）。FunASR 实现已从该分支移除。
 
 方案、阶段任务书与验收标准见 [`VOSK_LETTERS.md`](docs/VOSK_LETTERS.md)、

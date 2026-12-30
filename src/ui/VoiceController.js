@@ -51,7 +51,8 @@ function defaultStorage() {
  *   storageKey?: string,
  *   setTimeoutImpl?: typeof setTimeout,
  *   clearTimeoutImpl?: typeof clearTimeout,
- *   logger?: {info?: Function, warn?: Function, error?: Function}|null
+ *   logger?: {info?: Function, warn?: Function, error?: Function}|null,
+ *   backend?: 'vosk'|'moonshine'
  * }} [options]
  */
 export function createVoiceController({
@@ -67,6 +68,7 @@ export function createVoiceController({
   setTimeoutImpl = globalThis.setTimeout,
   clearTimeoutImpl = globalThis.clearTimeout,
   logger = globalThis.console ?? null,
+  backend = 'moonshine',
 } = {}) {
   let adapter = null;
   let status = 'off';
@@ -97,7 +99,7 @@ export function createVoiceController({
     };
     adapter = typeof createAdapter === 'function'
       ? createAdapter(handlers)
-      : new VoiceAdapter({ ...handlers, logger });
+      : new VoiceAdapter({ ...handlers, logger, backend });
     if (typeof adapter?.isSupported === 'function') supported = Boolean(adapter.isSupported());
     return adapter;
   };

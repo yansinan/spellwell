@@ -247,6 +247,25 @@ test('voiceTranscript：过程文本拆成单字母流，连着的字母/整词�
   assertDeepEqual(extractVoiceLetters('bee'), ['b']);
 });
 
+test('voiceTranscript：整词包含撇号/连字符时按完整字符流填入', () => {
+  assertDeepEqual(extractVoiceLetters("don't"), ['d', 'o', 'n', "'", 't']);
+  assertDeepEqual(extractVoiceLetters('cat-dog'), ['c', 'a', 't', '-', 'd', 'o', 'g']);
+
+  let text = '';
+  for (const letter of extractVoiceLetters('fish')) {
+    const result = advanceVoiceLetter('fish', text, letter);
+    if (result.accepted) text = result.text;
+  }
+  assertEqual(text, 'fish');
+
+  let apostrophe = '';
+  for (const letter of extractVoiceLetters("don't")) {
+    const result = advanceVoiceLetter("don't", apostrophe, letter);
+    if (result.accepted) apostrophe = result.text;
+  }
+  assertEqual(apostrophe, "don't");
+});
+
 test('voiceTranscript：逐字母只接受当前期待位置上的正确字母', () => {
   let state = advanceVoiceLetter('book', '', 'b');
   assertEqual(state.accepted, true);

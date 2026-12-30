@@ -10,14 +10,33 @@ ALPHABET = tuple(chr(code) for code in range(ord("a"), ord("z") + 1))
 
 
 def normalize_grammar(extra: Any = None) -> list[str]:
-    """Vosk grammar is always exactly the 26 letters plus [unk].
+    """Vosk grammar: the 26 letters, bounded extra words, and ``[unk]``.
 
-    Whole target words/options are deliberately ignored: the product rule is
-    one spoken letter at a time, validated by the client against the expected
-    position.  Keeping longer words out of the grammar also stops Vosk from
-    returning `book`/`pencil` as one connected token.
+    Extra words are the current target word / grapheme units / visible
+    options supplied by the client so a child can say either a single letter
+    or the whole word.  The client splits any returned word back into a
+    single-character stream, so longer words never bypass per-letter
+    validation.  Only lowercase spelling characters ``a-z - '`` are accepted.
     """
-    return [*ALPHABET, "[unk]"]
+    grammar = [*ALPHABET]
+    seen = set(grammar)
+    if isinstance(extra, (list, tuple)):
+        for item in extra:
+            if not isinstance(item, str):
+                continue
+            word = item.strip().lower()
+            if len(word) < 2 or len(word) > 32:
+                continue
+            if any(not (("a" <= char <= "z") or char in "'-") for char in word):
+                continue
+            if word in seen:
+                continue
+            seen.add(word)
+            grammar.append(word)
+            if len(grammar) >= 26 + 96:
+                break
+    grammar.append("[unk]")
+    return grammar
 
 
 def clean_vosk_text(raw: Any) -> str:
