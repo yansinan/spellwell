@@ -94,15 +94,19 @@ test('朗读：end 丢失但 synth 已停止时，状态轮询会在约 0.5 秒�
     },
   });
   service.speakWord('book');
+  assert(synth.speaking === true);
+  // 先确认轮询确实观察到 speaking=true；再模拟停止且 end 丢失。
+  const firstPoll = timers.filter((item) => item.ms === 250 && !item.cancelled).at(-1);
+  assert(firstPoll);
+  firstPoll.fn();
   synth.speaking = false;
   synth.pending = false;
-  // 先触发第一轮轮询：仍在沉默计数中；第二轮确认后复位。
-  const first = timers.find((item) => item.ms === 250 && !item.cancelled);
-  assert(first);
-  first.fn();
+  const secondPoll = timers.filter((item) => item.ms === 250 && !item.cancelled).at(-1);
+  assert(secondPoll);
+  secondPoll.fn();
   assertDeepEqual(changes, [true]);
-  const second = timers.find((item) => item.ms === 250 && !item.cancelled && item !== first);
-  assert(second);
-  second.fn();
+  const thirdPoll = timers.filter((item) => item.ms === 250 && !item.cancelled).at(-1);
+  assert(thirdPoll);
+  thirdPoll.fn();
   assertDeepEqual(changes, [true, false]);
 });

@@ -132,7 +132,18 @@ export class PracticeScreen {
       this.#updateVoiceButton();
     },
   });
-  #speech = createSpeechService({ onChange: (speaking) => this.#voice.handleSpeechSpeaking(speaking) });
+  #speech = createSpeechService({
+    onChange: (speaking) => {
+      if (speaking) {
+        // TTS 会打断当前语音流；开始朗读时清掉上一段的去重前缀，
+        // 避免 TTS 结束后的新字母被误当成旧 utterance 的重复前缀。
+        this.#voiceUtteranceFed = '';
+        this.#voiceUnitPending = '';
+        this.#voiceSegmentUnit = 0;
+      }
+      this.#voice.handleSpeechSpeaking(speaking);
+    },
+  });
   #voiceBuffer = '';
   #voiceOptionTimer = null;
   #voiceUtteranceFed = '';

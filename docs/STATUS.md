@@ -9,7 +9,7 @@
 | P0—P11 | ✅ 完成 |
 | P12 平移/Node adapter | ⏸ 顺延到 P15 之后 |
 | P13 考试模块（错题/单元/学期） | ✅ 完成（已上线） |
-| P14 语音输入（FunASR 实现已从本分支移除） | ✅ Vosk 已合并 `main` 并部署 tailnet `spellwell.z-core.cn`（项目内 `tools/vosk/` sidecar + Compose `vosk`；p14 gate 439 passed；生产健康检查 HTTP 200，Chrome 假麦克风成人 `b` → T-TYPE `b`（partial 即填）、真实 Vosk 整词 `fish` → T-CLOZE `fish` 与 T-SEGMENT 间隙 1/2；语音开启时不朗读字母/选项；wx 已解冻并发布 r14-13，公网 `/en`、`/vosk` 由 dewfor 302 跳转到 `spellwell.fa.z-core.cn`（EdgeOne→fa→X1 Tablet）；tailnet serverhome/fa nginx 上游均指向 X1 Tablet；Helix 旧容器与自定义镜像已清理）<br>letter-KWS 已放弃并清理（ADR-0066）；`feat/p14-moonshine` 已接入 Moonshine（ADR-0067）；`feat/p14-voice-ensemble` 将 Vosk + Moonshine 聚合为默认（ADR-0069，`?voice=vosk`/`?voice=moonshine` 回退）；X1 Tablet 当前运行 medium-streaming（ADR-0068）；Moonshine 起始首字优化见 ADR-0070；TTS 恢复与 Vosk 先行放行见 ADR-0071 |
+| P14 语音输入（FunASR 实现已从本分支移除） | ✅ Vosk 已合并 `main` 并部署 tailnet `spellwell.z-core.cn`（项目内 `tools/vosk/` sidecar + Compose `vosk`；p14 gate 440 passed；生产健康检查 HTTP 200，Chrome 假麦克风成人 `b` → T-TYPE `b`（partial 即填）、真实 Vosk 整词 `fish` → T-CLOZE `fish` 与 T-SEGMENT 间隙 1/2；语音开启时不朗读字母/选项；wx 已解冻并发布 r14-13，公网 `/en`、`/vosk` 由 dewfor 302 跳转到 `spellwell.fa.z-core.cn`（EdgeOne→fa→X1 Tablet）；tailnet serverhome/fa nginx 上游均指向 X1 Tablet；Helix 旧容器与自定义镜像已清理）<br>letter-KWS 已放弃并清理（ADR-0066）；`feat/p14-moonshine` 已接入 Moonshine（ADR-0067）；`feat/p14-voice-ensemble` 将 Vosk + Moonshine 聚合为默认（ADR-0069，`?voice=vosk`/`?voice=moonshine` 回退）；X1 Tablet 当前运行 medium-streaming（ADR-0068）；Moonshine 起始首字优化见 ADR-0070；TTS 恢复与 Vosk 先行放行见 ADR-0071 |
 | P15 运行中自适应队列（方案 B） | ⏳ 下一步 |
 
 门禁：

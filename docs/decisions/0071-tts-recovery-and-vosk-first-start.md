@@ -29,6 +29,10 @@
    避免 TTS 前的旧音频在 TTS 后才被补发；`VoiceAdapter.resume()` 在
    `AudioContext.state !== running` 时显式 `resume()`，防止某些移动浏览器在
    speechSynthesis 播放期间挂起 AudioContext 后麦克风一直不出音频。
+5. 状态轮询只有在观察到 `speaking/pending=true` 后才允许判定“已停止”，
+   避免浏览器瞬时报告空闲导致 TTS 播放中提前恢复麦克风、把 TTS 本身识别成答案；
+   TTS 开始时 `PracticeScreen` 清空上一段语音的 utterance 去重前缀，防止
+   TTS 结束后的新字母被误判为旧 utterance 的重复前缀而忽略。
 
 ## 验证
 
@@ -37,8 +41,9 @@
 - `tests/p14/ensembleSidecar.test.js` 检查聚合服务与代理；X1 Tablet 实测
   `/ensemble/asr` `started` 约 76ms（先由 Vosk 放行），最终两个 source 均收到
   final，且 `A B C` 音频经聚合后首字母可正常进入；
-- 新增单元测试验证暂停清空 prebuffer、resume 唤醒 suspended AudioContext；
-- 门禁：`p14 gate 439 passed`。
+- 新增单元测试验证暂停清空 prebuffer、resume 唤醒 suspended AudioContext、
+  轮询不会在未观察到 speaking 时提前复位、TTS 开始时清空 utterance 去重前缀；
+- 门禁：`p14 gate 440 passed`。
 
 ## 后果
 

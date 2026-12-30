@@ -39,3 +39,7 @@ test('voiceCoverage：T-SEGMENT 接入语音字母流并按单位选中间隙', 
   assertMatch(screen, /#acceptVoiceLetter\(letter\)[\s\S]*?spec\?\.typeId === 'T-SEGMENT'[\s\S]*?#acceptVoiceSegmentLetter\(letter\)/);
   assertMatch(screen, /#acceptVoiceSegmentLetter\(letter\)[\s\S]*?this\.#toggleGap\(gapIndex\)/);
 });
+
+test('voiceCoverage：TTS 开始朗读时清空上一段语音的 utterance 去重前缀', () => {
+  assertMatch(screen, /#speech = createSpeechService\(\{[\s\S]*?if \(speaking\) \{[\s\S]*?this\.#voiceUtteranceFed = '';/);
+});
