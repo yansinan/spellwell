@@ -29,23 +29,35 @@ body {
    也避开部分桌面浏览器把 `overflow-x: clip` + `overscroll-behavior: none` 当滚动锁的兼容问题。
    `?zoom=1` 会由 main.js 去掉 sw-kiosk，恢复普通网页行为。 */
 @media (hover: none) and (pointer: coarse) {
+  /* 学习端整页固定视口：页面本身不能拖动/回弹，只有内部单元区可滚动（ADR-0086）。
+     只在触屏设备生效，PC 浏览器的普通滚轮滚动不受影响（ADR-0059）。 */
   html.sw-kiosk,
   body.sw-kiosk {
+    height: 100%;
+    overflow: hidden;
     overscroll-behavior: none;
+  }
+
+  body.sw-kiosk {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    overflow-x: clip;
+    touch-action: pan-y;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  html.sw-kiosk #app {
+    height: 100%;
+    overflow: hidden;
   }
 
   html.sw-kiosk {
     touch-action: pan-y;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-  }
-
-  body.sw-kiosk {
-    overflow-x: clip;
-    touch-action: pan-y;
-    -webkit-touch-callout: none;
-    -webkit-user-select: none;
-    user-select: none;
   }
 
   /* 输入框仍要能选中、移动光标。 */

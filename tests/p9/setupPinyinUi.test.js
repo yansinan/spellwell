@@ -15,6 +15,7 @@ const root = path.resolve(testsDir, '..', '..');
 const setup = await readFile(path.join(root, 'src/ui/PracticeSetupScreen.js'), 'utf8');
 const screen = await readFile(path.join(root, 'src/ui/PracticeScreen.js'), 'utf8');
 const css = await readFile(path.join(root, 'styles/practice.css'), 'utf8');
+const appCss = await readFile(path.join(root, 'styles/app.css'), 'utf8');
 
 test('setupPinyinUi：首界面去掉标题，开始练习/开始挑战两按钮都解锁媒体上下文', () => {
   assert(!setup.includes('sw-setup__title'), '不再渲染首界面大标题');
@@ -28,7 +29,8 @@ test('setupPinyinUi：首界面去掉标题，开始练习/开始挑战两按钮
 test('setupPinyinUi：单元按钮去掉年级前缀并改网格，单元区内部滚动不撑出手机视口', () => {
   assertMatch(setup, /const shortUnitLabel = \(unit\) => \{[\s\S]*?label\.startsWith\(term\.label\)[\s\S]*?label\.slice\(term\.label\.length\)/);
   assertMatch(setup, /<span>\$\{escape\(shortUnitLabel\(unit\)\)\}<\/span>/);
-  assertMatch(css, /\.sw-practice \{[\s\S]*?height: 100dvh;[\s\S]*?overflow: hidden;/);
+  assertMatch(css, /\.sw-practice \{[\s\S]*?height: 100%;[\s\S]*?overflow: hidden;/);
+  assertMatch(appCss, /html\.sw-kiosk,[\s\S]*?body\.sw-kiosk \{[\s\S]*?height: 100%;[\s\S]*?overflow: hidden;[\.\s\S]*?position: fixed;/);
   assertMatch(css, /\.sw-setup__section--units \{[\s\S]*?min-height: 0;[\s\S]*?overflow: hidden;/);
   assertMatch(css, /\.sw-setup__terms \{[\s\S]*?overflow-y: auto;/);
   assertMatch(css, /\.sw-setup__units \{[\s\S]*?grid-template-columns: repeat\(auto-fill, minmax\(88px, 1fr\)\);/);
@@ -42,6 +44,8 @@ test('setupPinyinUi：答题页移除多余标题，中文翻译逐字显示拼�
   assertMatch(screen, /prompt\?\.kind === 'translation'[\s\S]*?this\.#pinyinTextHtml\(prompt\.text\)/);
   assertMatch(screen, /sentenceTranslation \? `<p class="sw-cloze__translation">\$\{this\.#pinyinTextHtml\(this\.#current\.spec\.params\.sentenceTranslation\)\}/);
   assertMatch(css, /\.sw-pinyin-char \{[\s\S]*?flex-direction: column;[\s\S]*?align-items: center;/);
+  assertMatch(css, /\.sw-practice__prompt\.is-translation \{[\s\S]*?flex-direction: column;[\s\S]*?row-gap: 4px;/);
+  assertMatch(css, /\.sw-practice__prompt\.is-translation \.sw-practice__prompt-secondary \{[\s\S]*?display: block;/);
 });
 
 test('setupPinyinUi：静态拼音表覆盖多音字与标点对齐', () => {

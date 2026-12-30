@@ -22,7 +22,7 @@
    - 单元按钮使用 `shortUnitLabel()` 去掉 `${term.label} ·` 前缀（如显示「第1单元」）；
    - 单元区 `.sw-setup__section--units` 占据剩余高度，`.sw-setup__terms` 内部
      `overflow-y:auto`（`overscroll-behavior:contain`）；`.sw-practice.sw-setup`
-     固定 `height:100dvh; overflow:hidden`，页面本身不纵向滚动；
+     固定 `height:100%; overflow:hidden`（触屏 body fixed，由 ADR-0086 进一步锁定拖动），页面本身不纵向滚动；
    - 单元按钮改为 `repeat(auto-fill, minmax(88px, 1fr))` 网格，两行紧凑布局（复选框+
      单元名+进度），缩小开关与字号。
 2. **答题界面**：

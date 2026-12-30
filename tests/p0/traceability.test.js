@@ -35,7 +35,7 @@ const packageJson = JSON.parse(await read('package.json'));
 const decisionFiles = await readdir(path.join(root, 'docs', 'decisions'));
 
 test('DESIGN 是唯一需求源：有版本、有定稿标记、覆盖全部枚举', () => {
-  assertMatch(design, /版本\*\*：v2\.7/);
+  assertMatch(design, /版本\*\*：v2\.8/);
   assertMatch(design, /唯一需求源/);
   assertMatch(design, /定稿/);
   for (const typeId of QUESTION_TYPE_IDS) assert(design.includes(typeId), `DESIGN missing ${typeId}`);

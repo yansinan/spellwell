@@ -36,6 +36,7 @@ const asrEnsembleHealthUrl = process.env.ASR_ENSEMBLE_HEALTH_URL ?? 'http://127.
 const ttsWordUrl = process.env.TTS_WORD_URL ?? 'http://100.66.66.102:4011/api/tts';
 const ttsWordVoice = process.env.TTS_WORD_VOICE ?? 'en-US-JennyNeural';
 const ttsWordRate = Number(process.env.TTS_WORD_RATE ?? -10);
+const ttsSpellRate = Number(process.env.TTS_SPELL_RATE ?? 0);
 const ttsWordTimeoutMs = Number(process.env.TTS_WORD_TIMEOUT_MS ?? 20000);
 const wordAudioCache = new Map();
 const WORD_AUDIO_CACHE_LIMIT = 512;
@@ -121,9 +122,10 @@ async function handleWordTts(request, response, { spelling = false } = {}) {
     return;
   }
   const phrase = spelling
-    ? `${[...word].map((letter) => letter.toUpperCase()).join(', ')}, ${word}`
+    ? `${[...word].map((letter) => letter.toUpperCase()).join(' ')}, ${word}`
     : word;
-  const key = `${ttsWordVoice}|${ttsWordRate}|${phrase}`;
+  const rate = spelling ? ttsSpellRate : ttsWordRate;
+  const key = `${ttsWordVoice}|${rate}|${phrase}`;
   let audio = wordAudioCache.get(key);
   if (!audio) {
     try {
@@ -134,7 +136,7 @@ async function handleWordTts(request, response, { spelling = false } = {}) {
           text: phrase,
           provider: 'edge',
           voice: ttsWordVoice,
-          rate: ttsWordRate,
+          rate,
         }),
         signal: AbortSignal.timeout(ttsWordTimeoutMs),
       });
