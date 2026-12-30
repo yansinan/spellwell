@@ -149,9 +149,9 @@ test('自动选单元：今日题量不足时练习前自动带上下一个新�
   assertEqual(short.available, 11);
   assertEqual(short.selected.filter((unit) => unit.practiced === 0).length, 1);
 
-  const busy = { ...units[0], dueCount: 18 };
+  const busy = { ...units[0], count: 20, practiced: 20, dueCount: 18 };
   const plenty = selectAutoUnits([busy, ...units.slice(1)], 20, { newWordLimit: 4 });
-  // 18 个到期词已经够题量，不再加新单元
+  // 未掌握单元已有 20 个词（达到目标题量），不再加新单元
   assertEqual(plenty.selected.some((unit) => unit.id === 'g1-s1-u2'), false);
 });
 

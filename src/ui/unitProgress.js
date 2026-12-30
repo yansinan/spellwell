@@ -111,8 +111,8 @@ export function visibleUnitProgress(units) {
 /**
  * 自动练习选择：
  * - 所有 learned && !mastered 的单元（记忆周期内）；
- * - 按「今天到期词 + 本轮可用新词」估算题量，不足目标题量就自动带入下一个新单元；
- * - 没有复习单元时，只有已有学习历史才自动带入下一个新单元。
+ * - 复习单元时，只有这些未掌握单元的总词数 < 目标题量，才自动带入下一个新单元；
+ * - 没有复习单元时，只有已有学习历史才自动带入下一个新单元（首次使用带第一个）。
  * @param {Array<{id: string, count: number, practiced?: number, completed?: boolean, mastered?: boolean, dueCount?: number}>} units
  * @param {number} target
  * @param {{newWordLimit?: number}} [options]
@@ -151,12 +151,10 @@ export function selectAutoUnits(units, target = 20, { newWordLimit = 4 } = {}) {
   const allReviewComplete = review.length > 0 && review.every((unit) => unit.completed);
   if (review.length === 0) {
     selected.push(...nextNews);
-  } else if (dueKnown) {
-    // 题目不够：练习开始前自动把下一个新单元加入本轮，不需要孩子操作。
-    if (available < target && nextNews.length > 0) selected.push(nextNews[0]);
-  } else if (allReviewComplete && reviewWords < target) {
-    // 旧调用方没有 dueCount：沿用“复习单元全部练完才加新单元”的保守规则。
-    selected.push(...nextNews);
+  } else if (reviewWords < target && nextNews.length > 0) {
+    // 所有未掌握单元的总词数 < 目标题量：现有未掌握词不够撑满一轮，自动补一个下一个新单元。
+    // 若已掌握之外已有 >= 目标题量的词（含未到期/巩固词），不自动勾选新单元。
+    selected.push(nextNews[0]);
   }
   return {
     selected,
@@ -164,6 +162,7 @@ export function selectAutoUnits(units, target = 20, { newWordLimit = 4 } = {}) {
     nextNew: nextNews[0] ?? null,
     nextNews,
     reviewWords,
+    nonMasteredWords: reviewWords,
     dueWords,
     newSlots,
     available,

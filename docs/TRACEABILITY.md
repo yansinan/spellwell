@@ -119,7 +119,7 @@
 | R-P9-13 | 练习阶段顺序与题型策略 | `Scheduler` phase/typeReason + UI | `tests/p9/unitSelection.test.js` | P9 | ✅ |
 | R-P9-14 | 后台单元分页/搜索 | `AdminApp` unitPage + searchQuery | 浏览器 + ADR-0027 | P9 | ✅ |
 | R-P9-15 | T-TYPE 语义/音标回忆、IME 防误提交、自动判定/焦点 | `promptSelector` + PracticeScreen | `tests/p9/recallPrompt.test.js` + 浏览器 | P9 | ✅ |
-| R-P9-16 | 默认自动选择记忆周期单元/设计页默认勾选 | `selectAutoUnits` + main/setup | `tests/p9/unitProgress.test.js` + 浏览器 | P9 | ✅ |
+| R-P9-16 | 默认自动选择记忆周期单元/设计页默认勾选（门槛见 ADR-0090） | `selectAutoUnits` + main/setup | `tests/p9/unitProgress.test.js` + 浏览器 | P9 | ✅ |
 | R-P9-17 | 单元掌握进度条/百分比 | `masteryProgress` + PracticeSetupScreen | `tests/p9/masteryProgress.test.js` | P9 | ✅ |
 | R-P9-18 | 元音组合拆字母 T-FILL | `QuestionSpecBuilder` + TFill | `tests/p9/focusSelection.test.js` | P9 | ✅ |
 | R-P9-19 | 相似音/相似拼写干扰项 | `ConfusableGraphemes` + builder/scheduler | `tests/p9/confusableGraphemes.test.js` + focus tests | P9 | ✅ |
@@ -203,6 +203,7 @@
 | R-P9-32 | 年级学期块按内容收缩并共享滚动（ADR-0087）：terms grid align-content start / grid-auto-rows max-content，details 折叠立即收缩；所有学期块在同一 terms 容器内部滚动 | `styles/practice.css` | `tests/p9/setupPinyinUi.test.js`；390×844 注入一年级下：open 90px、collapsed 38px，两个都折叠 38/38，details overflow visible、terms overflow auto，doc 844；`--phase=p14` 通过 | P9 | ✅ |
 | R-P9-33 | iOS 动态视口高度（ADR-0088）：触屏 kiosk 与 `.sw-practice` 使用 `100dvh`（回退 `100%`），底部 safe-area padding，Safari 工具栏下开始按钮/链接可见 | `styles/app.css` + `styles/practice.css` | `tests/p9/setupPinyinUi.test.js`；390×760 两个学期块全展开：doc=760、actions bottom=687、links bottom=737 均可见；`--phase=p14` 通过 | P9 | ✅ |
 | R-P9-34 | 单元进度/自动勾选/Unit 标签（ADR-0089）：进度填充排除文本 span 规则；默认勾选严格用 auto.selected，不强制 nextNew；第N单元→Unit N | `styles/practice.css` + `PracticeSetupScreen.js` | `tests/p9/setupPinyinUi.test.js`；浏览器 review dueCount=18 + new：selected=[review]、new checked=false、fill 34/104×44/46、标签 Unit 5/6；queueComposition 门槛测试；`--phase=p14` 通过 | P9 | ✅ |
+| R-P9-35 | 自动带下一新单元门槛（ADR-0090）：有复习单元时 `reviewWords`（所有未掌握单元总词数）< 目标题量才自动勾选 nextNews[0]；`dueWords+newSlots` 不再决定 | `src/ui/unitProgress.js` | `tests/p9/unitProgress.test.js`（22≥20 不带/8<20 带）+ `tests/p12/queueComposition.test.js` + `tests/p9/setupPinyinUi.test.js`；浏览器 review count=22 due=3 → newChecked=false，count=12 due=18 → checked=true；`--phase=p14` 通过 | P9 | ✅ |
 | R-P7-12 | 例句库与混淆项预制 | `sentences.json` + `confusables.json` | content tests | P7 | ✅ |
 | R-P7-09 | 批量单元标题行切换后续词单元 | `WordImporter.parseBatch` + AdminApp | `tests/p7/import.test.js` + `tests/p7/editor.test.js` | P7 | ✅ |
 | R-P7-10 | 词库单独导入/导出与重复词合并/替换/不动 | `WordLibrary` + AdminApp | `tests/p7/wordLibrary.test.js` + 浏览器 | P7 | ✅ |

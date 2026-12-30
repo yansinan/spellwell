@@ -60,7 +60,7 @@ test('setupPinyinUi：静态拼音表覆盖多音字与标点对齐', () => {
 
 test('setupPinyinUi：默认勾选严格遵循自动选择门槛，不强制勾选 nextNew', () => {
   const units = [
-    { id: 'review', label: '一年级上 · 第1单元', grade: 1, term: '上', unit: 1, count: 8, practiced: 8, completed: true, mastered: false, dueCount: 18 },
+    { id: 'review', label: '一年级上 · 第1单元', grade: 1, term: '上', unit: 1, count: 20, practiced: 20, completed: true, mastered: false, dueCount: 18 },
     { id: 'new', label: '一年级上 · 第2单元', grade: 1, term: '上', unit: 2, count: 8, practiced: 0, completed: false, mastered: false, dueCount: 0 },
   ];
   const workspace = {
@@ -71,7 +71,7 @@ test('setupPinyinUi：默认勾选严格遵循自动选择门槛，不强制勾�
   };
   const screen = new PracticeSetupScreen({ root: null, workspace, onStart() {} });
   assertEqual(screen.selectedUnits.has('review'), true);
-  assertEqual(screen.selectedUnits.has('new'), false, '18 个到期词已够题量，不应自动勾下一新单元');
+  assertEqual(screen.selectedUnits.has('new'), false, '未掌握单元总词数已达目标题量，不应自动勾下一新单元');
   assertMatch(setup, /this\.selectedUnits = new Set\(auto\.selected\.map\(\(unit\) => unit\.id\)\);/);
   assert(!setup.includes('if (auto.nextNew) this.selectedUnits.add(auto.nextNew.id)'));
   assert(!setup.includes('this.auto.nextNew && Number(this.auto.newSlots'));

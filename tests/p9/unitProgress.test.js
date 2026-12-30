@@ -36,7 +36,7 @@ test('自动练习：选所有未掌握复习单元，不选已掌握', () => {
     { id: 'partial', grade: 1, term: '上', unit: 3, count: 6, practiced: 2, completed: false, mastered: false },
     { id: 'new', grade: 1, term: '上', unit: 4, count: 6, practiced: 0, completed: false, mastered: false },
   ];
-  const result = selectAutoUnits(units, 20);
+  const result = selectAutoUnits(units, 10);
   assertDeepEqual(result.selected.map((unit) => unit.id), ['review1', 'partial']);
   assertEqual(result.autoStart, true);
 });
@@ -93,4 +93,26 @@ test('跨学期：当前学期最后一个单元复习后，激活下一学期�
   assertDeepEqual(progress.nextNews.map((unit) => unit.id), ['g2-s2-u1']);
   const selection = selectAutoUnits(units, 20);
   assertDeepEqual(selection.nextNews.map((unit) => unit.id), ['g2-s2-u1']);
+});
+
+
+test('自动练习：所有未掌握单元总词数达到题量时不带新单元，即使到期词很少', () => {
+  const units = [
+    { id: 'review', grade: 1, term: '上', unit: 1, count: 22, practiced: 22, completed: true, mastered: false, dueCount: 3 },
+    { id: 'new', grade: 1, term: '上', unit: 2, count: 8, practiced: 0, completed: false, mastered: false, dueCount: 0 },
+  ];
+  const result = selectAutoUnits(units, 20);
+  assertEqual(result.reviewWords, 22);
+  assertEqual(result.nonMasteredWords, 22);
+  assertEqual(result.selected.some((unit) => unit.id === 'new'), false);
+});
+
+test('自动练习：所有未掌握单元总词数不足题量时带下一个新单元，即使到期词很多', () => {
+  const units = [
+    { id: 'review', grade: 1, term: '上', unit: 1, count: 8, practiced: 8, completed: true, mastered: false, dueCount: 8 },
+    { id: 'new', grade: 1, term: '上', unit: 2, count: 8, practiced: 0, completed: false, mastered: false, dueCount: 0 },
+  ];
+  const result = selectAutoUnits(units, 20);
+  assertEqual(result.reviewWords, 8);
+  assertEqual(result.selected.some((unit) => unit.id === 'new'), true);
 });
