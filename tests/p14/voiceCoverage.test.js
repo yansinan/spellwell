@@ -77,9 +77,12 @@ test('voiceCoverage：Hear word 改为耳朵图标按钮，开启语音时同行
   assertMatch(screen, /statusButton\.innerHTML = this\.#voiceStatusIcon\(status\);/);
 });
 
-test('voiceCoverage：成功确认朗读期间隐藏答案输入区', async () => {
+test('voiceCoverage：新题首次朗读隐藏答题区但保留高度，成功态不隐藏', async () => {
   const practiceCss = await readFile(path.join(root, 'styles/practice.css'), 'utf8');
-  assertMatch(practiceCss, /\.sw-practice__stage\.is-correct \.sw-type-row,[\s\S]*?\.sw-practice__stage\.is-correct \.sw-judge \{\s*display: none;/);
+  assertMatch(practiceCss, /\.sw-practice__stage\.is-reading \.sw-type-row,[\s\S]*?\.sw-practice__stage\.is-reading \.sw-judge \{[\s\S]*?visibility: hidden;/);
+  assert(!practiceCss.includes('.sw-practice__stage.is-correct .sw-type-row'), '成功确认态不再隐藏答案区');
+  assertMatch(screen, /#questionReading\) this\.#setQuestionReading\(false\)/);
+  assertMatch(screen, /#setVoiceInputPaused\(true\);[\s\S]*?this\.#speech\.stop\(\);/);
 });
 
 test('voiceCoverage：错误识别字母在答案输入框内显示，并在正确字母到来时清除', () => {

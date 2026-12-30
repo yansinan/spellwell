@@ -152,6 +152,25 @@ test('VoiceController：朗读期间忽略在途 partial/final，避免 TTS 被�
   await controller.toggle();
 });
 
+test('VoiceController：inputPaused 状态在朗读结束后恢复（TTS 前关闭则保持关闭）', async () => {
+  const { controller, harness } = makeController();
+  controller.init();
+  await controller.toggle();
+  const before = { pause: harness.calls.pause, resume: harness.calls.resume };
+  controller.setInputPaused(true);
+  assertEqual(harness.calls.pause, before.pause + 1);
+  controller.handleSpeechSpeaking(true);
+  assertEqual(harness.calls.pause, before.pause + 2);
+  controller.handleSpeechSpeaking(false);
+  assertEqual(harness.calls.resume, before.resume);
+  controller.setInputPaused(false);
+  assertEqual(harness.calls.resume, before.resume + 1);
+  controller.handleSpeechSpeaking(true);
+  controller.handleSpeechSpeaking(false);
+  assertEqual(harness.calls.resume, before.resume + 2);
+  await controller.toggle();
+});
+
 test('VoiceController：partial 回调透传 ensemble source', async () => {
   const partials = [];
   const { controller, harness } = makeController({ onPartial: (text, event) => partials.push({ text, event }) });

@@ -486,14 +486,15 @@
   color: var(--sw-mint-deep);
 }
 
-/* 成功确认朗读期间隐藏答案输入区，明确告诉孩子现在不输入。 */
-.sw-practice__stage.is-correct .sw-type-row,
-.sw-practice__stage.is-correct .sw-slots,
-.sw-practice__stage.is-correct .sw-tiles,
-.sw-practice__stage.is-correct .sw-segments,
-.sw-practice__stage.is-correct .sw-match,
-.sw-practice__stage.is-correct .sw-judge {
-  display: none;
+/* 新题首次朗读期间隐藏答题区；visibility 保留原有布局高度，朗读结束原样显示。 */
+.sw-practice__stage.is-reading .sw-type-row,
+.sw-practice__stage.is-reading .sw-slots,
+.sw-practice__stage.is-reading .sw-tiles,
+.sw-practice__stage.is-reading .sw-segments,
+.sw-practice__stage.is-reading .sw-match,
+.sw-practice__stage.is-reading .sw-judge {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .sw-actions {

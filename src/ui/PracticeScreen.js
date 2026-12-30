@@ -141,18 +141,32 @@ export class PracticeScreen {
   });
   #speech = createSpeechService({
     audioSession: sharedAudioSession,
+    onPlaybackIdle: () => {
+      if (this.#speechSpeaking) return;
+      if (this.#questionReading) {
+        this.#setQuestionReading(false);
+        if (!this.#locked) this.#setVoiceInputPaused(false);
+      }
+    },
     onChange: (speaking) => {
       for (const button of this.#root?.querySelectorAll?.('[data-action="speak-word"], [data-action="speak-sentence"]') ?? []) {
         button.classList.toggle('is-speaking', speaking);
       }
+      this.#speechSpeaking = Boolean(speaking);
       if (speaking) {
         // TTS 会打断当前语音流；开始朗读时清掉上一段的去重前缀，
         // 避免 TTS 结束后的新字母被误当成旧 utterance 的重复前缀。
         this.#voiceUtteranceFed = '';
         this.#voiceUnitPending = '';
         this.#voiceSegmentUnit = 0;
+        this.#voice.handleSpeechSpeaking(true);
+        // 自动朗读开始时把“朗读结束后希望 ASR 处于的状态”设为打开；
+        // 朗读期间 speechActive 仍保证暂停，结束后由状态机恢复。
+        if (this.#questionReading) this.#setVoiceInputPaused(false);
+      } else {
+        if (this.#questionReading) this.#setQuestionReading(false);
+        this.#voice.handleSpeechSpeaking(false);
       }
-      this.#voice.handleSpeechSpeaking(speaking);
     },
   });
   #voiceBuffer = '';
@@ -164,6 +178,9 @@ export class PracticeScreen {
   #voiceWrongSlot = null;
   #voiceWrongGate = createVoiceWrongGate();
   #voiceEventSource = '';
+  #voiceInputPaused = false;
+  #speechSpeaking = false;
+  #questionReading = false;
 
   /**
    * @param {{
@@ -376,6 +393,8 @@ export class PracticeScreen {
     this.#clearDrag();
     this.#press = null;
     this.#pendingFocusKey = null;
+    this.#setQuestionReading(false);
+    this.#setVoiceInputPaused(true);
     this.#speech.stop();
     this.#resetVoiceQuestionState();
     this.#voiceUtteranceFed = '';
@@ -970,6 +989,20 @@ export class PracticeScreen {
       mark = '<path d="M4.5 4.5l15 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
     }
     return `<svg class="sw-voice-status__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">${head}${mark}</svg>`;
+  }
+
+  /** 显式暂停/恢复麦克风发送；朗读、答题确认、切题期间由这里统一控制。 */
+  #setVoiceInputPaused(paused) {
+    const next = Boolean(paused);
+    if (this.#voiceInputPaused === next) return;
+    this.#voiceInputPaused = next;
+    this.#voice.setInputPaused?.(next);
+  }
+
+  /** 新题首次朗读时隐藏答题区（visibility 保留高度）。 */
+  #setQuestionReading(active) {
+    this.#questionReading = Boolean(active);
+    this.#root.querySelector('.sw-practice__stage')?.classList.toggle('is-reading', this.#questionReading);
   }
 
   #bindVoiceToggle() {
@@ -2003,12 +2036,27 @@ export class PracticeScreen {
   async #autoSpeakWord() {
     const word = String(this.#current?.bundle?.word?.text ?? '');
     this.#speech.preloadWord?.(word);
-    if (!this.#speech.supported) return false;
+    if (!this.#speech.supported) {
+      this.#setQuestionReading(false);
+      if (!this.#locked) this.#setVoiceInputPaused(false);
+      return false;
+    }
+    this.#setVoiceInputPaused(true);
+    this.#setQuestionReading(true);
     const specId = this.#current?.spec?.specId;
     // 首轮 voice 列表可能还没就绪；等待 voiceschanged，避免先用默认音色。
     await this.#speech.ready();
-    if (!this.#current || this.#current.spec.specId !== specId || this.#locked) return false;
-    return this.#speakWord();
+    if (!this.#current || this.#current.spec.specId !== specId || this.#locked) {
+      this.#setQuestionReading(false);
+      if (!this.#locked) this.#setVoiceInputPaused(false);
+      return false;
+    }
+    const started = this.#speakWord();
+    if (!started) {
+      this.#setQuestionReading(false);
+      if (!this.#locked) this.#setVoiceInputPaused(false);
+    }
+    return started;
   }
 
   #speakGrapheme(unitId) {
@@ -2098,6 +2146,7 @@ export class PracticeScreen {
     if (auto && !shouldAutoConfirm(this.#session, events)) return;
 
     this.#locked = true;
+    this.#setVoiceInputPaused(true);
     this.#clearVoiceWrongLetter();
     this.#clearTimers();
     this.#clearDrag();
@@ -2180,6 +2229,7 @@ export class PracticeScreen {
     }
     this.#session.retry();
     this.#locked = false;
+    this.#setVoiceInputPaused(false);
   }
 
   #updateDebug(result) {

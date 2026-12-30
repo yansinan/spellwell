@@ -56,6 +56,7 @@ export function createSpeechService({
   clearTimeoutImpl = globalThis.clearTimeout,
   audioSession = null,
   fetchImpl = globalThis.fetch ?? null,
+  onPlaybackIdle = null,
   wordAudioUrl = (text) => `/tts/word?text=${encodeURIComponent(String(text ?? '').toLowerCase())}&v=1`,
 } = {}) {
   const supported = Boolean(synth && Utterance && typeof synth.speak === 'function');
@@ -85,6 +86,9 @@ export function createSpeechService({
     speaking = value;
     try { onChange?.(value); } catch { /* ignore */ }
   };
+  const notifyPlaybackIdle = () => {
+    try { onPlaybackIdle?.(); } catch { /* ignore */ }
+  };
   const clearWordTimer = () => {
     if (wordTimer === null) return;
     clearTimeoutImpl(wordTimer);
@@ -103,6 +107,7 @@ export function createSpeechService({
     clearWordTimer();
     stopWordSource();
     setSpeaking(false);
+    notifyPlaybackIdle();
   };
   let voicesReadySettled = false;
   let resolveVoicesReady;
@@ -164,6 +169,7 @@ export function createSpeechService({
         activeUtterance = null;
         clearActiveTimer();
         setSpeaking(false);
+        notifyPlaybackIdle();
       };
       utterance.addEventListener?.('end', () => {
         finish();
@@ -226,6 +232,7 @@ export function createSpeechService({
         activeUtterance = null;
         clearActiveTimer();
         setSpeaking(false);
+        notifyPlaybackIdle();
       }
       return false;
     }

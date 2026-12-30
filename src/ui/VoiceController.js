@@ -78,6 +78,7 @@ export function createVoiceController({
   let supported = true;
   let disposed = false;
   let speechActive = false;
+  let inputPaused = false;
   let heardTimer = null;
   let lifecycleAttached = false;
   let lastError = null;
@@ -300,11 +301,21 @@ export function createVoiceController({
     void begin();
   };
 
+  const applyInputGate = () => {
+    if (!adapter) return;
+    if (speechActive || inputPaused) adapter.pause?.();
+    else if (adapter.active && !adapter.stopping) adapter.resume?.();
+  };
+
   const handleSpeechSpeaking = (speaking) => {
     speechActive = Boolean(speaking);
-    if (!adapter) return;
-    if (speechActive) adapter.pause?.();
-    else if (adapter.active && !adapter.stopping) adapter.resume?.();
+    applyInputGate();
+  };
+
+  /** Explicitly mute microphone input while keeping connection alive. */
+  const setInputPaused = (paused) => {
+    inputPaused = Boolean(paused);
+    applyInputGate();
   };
 
   const onVisibilityChange = () => {
@@ -369,6 +380,7 @@ export function createVoiceController({
     resume,
     destroy,
     handleSpeechSpeaking,
+    setInputPaused,
     setGrammar,
     get status() { return status; },
     get enabled() { return enabled; },
