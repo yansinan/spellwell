@@ -1422,6 +1422,9 @@
 
 .sw-setup__terms {
   display: grid;
+  align-content: start;
+  align-items: start;
+  grid-auto-rows: max-content;
   gap: 6px;
   flex: 1 1 auto;
   min-height: 0;
@@ -1432,6 +1435,7 @@
 }
 
 .sw-setup__term {
+  align-self: start;
   border: 1px solid var(--sw-line);
   border-radius: var(--sw-radius-sm);
   background: var(--sw-surface);

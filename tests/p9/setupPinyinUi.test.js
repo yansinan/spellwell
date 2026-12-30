@@ -32,7 +32,8 @@ test('setupPinyinUi：单元按钮去掉年级前缀并改网格，单元区内�
   assertMatch(css, /\.sw-practice \{[\s\S]*?height: 100%;[\s\S]*?overflow: hidden;/);
   assertMatch(appCss, /html\.sw-kiosk,[\s\S]*?body\.sw-kiosk \{[\s\S]*?height: 100%;[\s\S]*?overflow: hidden;[\.\s\S]*?position: fixed;/);
   assertMatch(css, /\.sw-setup__section--units \{[\s\S]*?min-height: 0;[\s\S]*?overflow: hidden;/);
-  assertMatch(css, /\.sw-setup__terms \{[\s\S]*?overflow-y: auto;/);
+  assertMatch(css, /\.sw-setup__terms \{[\s\S]*?align-content: start;[\s\S]*?grid-auto-rows: max-content;[\s\S]*?overflow-y: auto;/);
+  assertMatch(css, /\.sw-setup__term \{[\s\S]*?align-self: start;/);
   assertMatch(css, /\.sw-setup__units \{[\s\S]*?grid-template-columns: repeat\(auto-fill, minmax\(88px, 1fr\)\);/);
 });
 

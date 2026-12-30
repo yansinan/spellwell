@@ -112,3 +112,4 @@
 | [0084](0084-single-tts-spelling-audio.md) | 答对复述改为单条 TTS 拼读音频 | Accepted | `/tts/spell` 生成 `D, E, S, K, desk` 单条 mp3；前端预取并一次播放，失败回退单条 utterance |
 | [0085](0085-mobile-setup-layout-and-pinyin.md) | 手机单屏布局、开始按钮合并与中文翻译拼音 | Accepted | 首界面两按钮+单元短标签网格内部滚动；答题去标题；中文翻译逐字拼音 |
 | [0086](0086-kiosk-drag-lock-phonetic-line-and-faster-spelling.md) | 手机整页拖动锁定、音标独立行与拼读语速 | Accepted | 触屏 body fixed/100%；音标在中文下一行；/tts/spell 空格分隔+rate 0 |
+| [0087](0087-setup-terms-natural-height-and-shared-scroll.md) | 年级学期块按内容收缩并共用内部滚动 | Accepted | grid align-content start/grid-auto-rows max-content；details 折叠即收缩；所有学期块同一 terms 容器滚动 |
