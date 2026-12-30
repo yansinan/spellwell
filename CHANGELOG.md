@@ -1,6 +1,9 @@
 # CHANGELOG
 
-## [未发布] — 2026-12-29 · 同步上游显式指向 `sync.z-core.cn/sync`
+## [未发布] — 2026-12-30 · 文档对齐项目现状与产品介绍
+
+- **文档对齐与产品介绍**：新增 `docs/OVERVIEW.md`，给出对外简介、主要特点、核心设计理念与产品边界；README/DESIGN/STATUS/ROADMAP/AGENTS 对齐当前 P14 语音聚合、TTS、手机单屏、PWA、自动带单元门槛（ADR-0090）和部署现状（`spellwell.fa.z-core.cn`，`wx` 302）；DESIGN 升至 v3.5。
+- **同步上游显式指向 `sync.z-core.cn/sync`**：
 
 - **letter-KWS 实验结论与清理（ADR-0066）**：sherpa-onnx English GigaSpeech KWS
   模型不适合孤立字母识别；真人录音（约 12 秒“school bag”字母串）只命中

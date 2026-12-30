@@ -1,15 +1,16 @@
 # SpellWell · 拼写小屋
 
-面向小学 1—2 年级的英文**拼写**记忆工具。只保留「看词 → 拼写 → 判定 → 调度」闭环：
-不做听力、不做选择题（判断+改错除外）、不做图片配对、不做积分/排行榜。
+面向小学 1—2 年级的英文**拼写**记忆工具。只保留「看提示 → 拼写 → 判定 → 调度」闭环：
+不做听力题、不做四选一、不做图片配对、不做积分/排行榜。
 
-- **定位**：纯前端 ES Modules，无构建、无框架、无运行时依赖；后期可平移 Node 后端。
-- **当前阶段**：**P14 已完成 ✅**（语音输入基线与生产验收）；已合并到 `main` 的 Vosk 方案只保留受限词表（`/vosk/asr`，项目内 `tools/vosk/` sidecar），已移除 FunASR 实现与回退；
-  已部署 tailnet `spellwell.z-core.cn`，`wx.z-core.cn` 仍冻结。语音采用受众词表 grammar（26 字母 + 目标词/单位/可见选项整词）
- 与单字符流式校验：逐字母或整词说出正确内容都会按期待位置立即填入，错字忽略；文本输入不依赖输入框焦点；
-  T-SEGMENT 按单位流选中间隙；语音开启时不朗读字母/选项。默认语音后端为
-  Vosk + Moonshine 聚合（`?voice=vosk` / `?voice=moonshine` 可单独回退）。下一步 **P15 运行中自适应队列**，P12 Node 平移准备顺延。
-- **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（定稿 v1.4）。
+- **定位**：浏览器直接运行的纯 ES Modules，无构建、无框架、无运行时依赖；学习数据保存在 IndexedDB，可选自建快照同步，后期可平移 Node 后端。
+- **当前阶段**：**P14 语音输入与 TTS/UI 完善已完成 ✅**，下一步 **P15 运行中自适应队列**；P12 Node 平移准备顺延到 P15 之后。
+  当前开发分支为 `feat/p14-voice-ensemble`，X1 Tablet 运行该版本（Vosk + Moonshine 聚合默认，Moonshine medium-streaming；`?voice=vosk` / `?voice=moonshine` 可回退）；`spellwell.fa.z-core.cn` 提供本站，`wx.z-core.cn/en`、`/vosk` 跳转到该站点。
+  语音输入只接受逐字母拼写（Vosk grammar 固定 26 字母 + `[unk]`，整词 token 忽略）；默认只用字母流，语音开启时不朗读字母/选项；答对复述与单词朗读使用 Easy TTS（`/tts/word`、`/tts/spell`，Web Audio 播放并带 speechSynthesis 回退）。
+- **需求源**：[`docs/DESIGN.md`](docs/DESIGN.md)（v3.5）。
+- **产品介绍**：[`docs/OVERVIEW.md`](docs/OVERVIEW.md)（对外简介、主要特点、核心设计理念与产品边界）。
+
+![SpellWell 图标](icons/icon-512.png)
 
 ---
 
@@ -57,13 +58,14 @@ npm start
 
 | 机制 | 文件 | 作用 |
 |---|---|---|
-| 唯一需求源 | [`docs/DESIGN.md`](docs/DESIGN.md) | 产品决策、架构铁律、阶段划分；改动先写 ADR |
+| 唯一需求源 | [`docs/DESIGN.md`](docs/DESIGN.md) | 产品决策、架构铁律、阶段划分；改动先写 ADR（当前 v3.5） |
+| 产品介绍 | [`docs/OVERVIEW.md`](docs/OVERVIEW.md) | 对外简介、主要特点、核心设计理念与产品边界 |
 | 条款追溯 | [`docs/TRACEABILITY.md`](docs/TRACEABILITY.md) | 每条规则 → 代码 → 测试 → 阶段 → 状态 |
-| 阶段门禁 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | P0—P12 验收标准；当前阶段只做当前阶段 |
+| 阶段门禁 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | P0—P15 验收标准；当前阶段只做当前阶段 |
 | 工程规范 | [`docs/FILE_SPEC.md`](docs/FILE_SPEC.md) | 目录、命名、依赖方向、测试与禁止清单 |
 | 内容规范 | [`docs/CONTENT_SPEC.md`](docs/CONTENT_SPEC.md) | 人工切分、ID 稳定性、校验规则 V1—V10 |
-| 执行契约 | [`AGENTS.md`](AGENTS.md) | agent/贡献者必读顺序、铁律、完成定义、P10 启动提示词 |
-| 决策记录 | [`docs/decisions/`](docs/decisions/) | 对文档歧义的裁决；ADR-0001—ADR-0018 |
+| 执行契约 | [`AGENTS.md`](AGENTS.md) | agent/贡献者必读顺序、铁律、完成定义、P15 启动提示词 |
+| 决策记录 | [`docs/decisions/`](docs/decisions/) | 对文档歧义的裁决；ADR-0001—ADR-0091 |
 | 代码头 | 每个 `src/**/*.js` | `@layer` / `@phase` / `@doc §x.y`，由测试校验 |
 | 架构守卫 | `tests/p0/architecture.test.js` | 无 `Math.random`、无越层 import、无 DOM 泄漏、无循环依赖、仓库只用 7 个存储方法 |
 | 文档守卫 | `tests/p0/traceability.test.js` | 枚举/阶段/token/ADR/零依赖与文档一致 |
@@ -81,12 +83,15 @@ src/storage       StorageAdapter / MemoryAdapter / IndexedDBAdapter / contentImp
 src/repositories  词条、组合、句子、混淆项、状态、尝试
 src/scheduler     间隔策略、错误画像、题型选择、每日队列/状态写入
 src/questionTypes 9 个题型注册表；P1—P6 全部题型已实现
-src/input         指针/键盘/挑战适配器（P10/P11 骨架）
-src/ui            P3 学习端、PracticeSession、bootstrap 每日队列；P0 状态页
+src/input         指针/键盘/挑战适配器、VoiceAdapter、audioSession（P10/P11/P14）
+src/ui            P3—P14 学习端、PracticeSession、bootstrap、语音/朗读、PWA
 src/content       人工切分种子内容（全部 unreviewed）
-tests/p0..p9      累计门禁：骨架 + P1—P8 + P9 计划/练习设计
-docs              设计、规范、路线图、ADR
-tools/serve.mjs   零依赖静态服务器
+icons/            主屏幕/浏览器图标（SVG + 180/192/512 PNG）
+tests/p0..p14     累计门禁：骨架 + P1—P14
+docs              设计、规范、路线图、ADR、产品介绍
+tools/serve.mjs   零依赖静态服务器（含 /tts、/vosk、/moonshine、/ensemble 代理）
+tools/vosk, tools/moonshine  语音 sidecar
+manifest.webmanifest  PWA standalone 配置
 ```
 
 ---
@@ -96,6 +101,7 @@ tools/serve.mjs   零依赖静态服务器
 - 存储方法是 **7 个**：`init/get/put/query/transaction/exportAll/importAll`（DESIGN 原文“6 个”为笔误）。
 - `wordState.errorProfile` 是有界数组（最多 8 条），`AttemptResult.firstError` 保留单条主错误。
 - 学习状态枚举：词 `learning/reviewing/probe/mastered`，组合 `learning/reviewing/probe/steady`。
+- 自动带下一个新单元（ADR-0090）：有复习单元时，只有**所有未掌握单元总词数 < 目标题量**才自动勾选；否则不自动带，孩子可手动选择。默认勾选严格等于 `selectAutoUnits` 结果。
 - P0 种子内容全部 `unreviewed`；生产导出只放行 `reviewed`（P7 实现阻断）。
 - P2 的内容装配优先 IndexedDBAdapter；首次导入 content JSON，刷新按 `contentVersion` 跳过网络。
 - P2 持久化内容与 8 个 store；P3 已在此基础上写 wordStates/attempts。
@@ -131,7 +137,7 @@ tools/serve.mjs   零依赖静态服务器
 
 ## P3 已实现
 
-- `Scheduler.buildDailyQueue()`：5—8 个词，错词/错误画像 → 到期 → 新词 → 填充；默认 6。
+- `Scheduler.buildDailyQueue()`：按目标题量（默认 20，后台可设 5—30；受单元词数限制）出题，顺序为错词/错误画像 → 到期 → 新词 → 巩固补足。
 - `Scheduler.recordAttempt()`：attempts + wordStates 落 IndexedDB；答错降 2 档、次日 `dueDate`，答对升档并清空错误画像。
 - `TypeSelector` 按错误类型选 P1 修复题型；P4 题型被 `available` 过滤。
 - `QuestionSpecBuilder` 为每个 spec 写入难度向量；`PracticeSession` 支持注入 Scheduler specs。
@@ -219,7 +225,7 @@ tools/serve.mjs   零依赖静态服务器
 - 提示中文为主、IPA 同屏辅助；低年级不单独用 IPA。
 - T-CLOZE 显示例句中文翻译，避免填空答案歧义。
 - 首次答错的词会在本轮后半段换一种题型再强化一次。
-- 单词和例句使用浏览器原生语音朗读；答前不泄露 T-TYPE/T-CLOZE 答案。
+- 单词/拼读优先使用 Easy TTS（`/tts/word`、`/tts/spell`，Web Audio 播放，失败回退 `speechSynthesis`）；答前不泄露 T-TYPE/T-CLOZE 答案。
 - 答错显示正确答案并可重试，答对才进入下一题；结束页先展示正确率，再列错词。
 - 后台题量默认 20，设置页 `/admin/settings.html`，面包屑返回内容库。
 - 题量、单元、模式进入 Scheduler；真实 attempts 校准选词权重；当前会话不因内容更新中断。
@@ -236,16 +242,27 @@ tools/serve.mjs   零依赖静态服务器
 
 ---
 
+## P10—P14 与当前版本（2026-12-30）
+
+- **P10 输入/移动**：Pointer + Keyboard 双适配，触摸/鼠标点击与拖拽，视口锁与移动端单屏布局；按钮/输入进入焦点环。
+- **P11 挑战**：`RapidTapChallenge` 旁路挑战不写主状态；`morphMode` 预留。
+- **P12 同步/Node 准备**：IndexedDB 快照同步、自建快照服务、配对/版本状态面板；Node adapter 平移仍顺延。
+- **P13 考试**：错题/单元/学期考试，不写学习状态，单场 ≤ 50 词。
+- **P14 语音与朗读**：Vosk + Moonshine 聚合默认；逐字母语音输入接入各题型；共享 AudioContext；单词 TTS 缓存 `/tts/word`、答对拼读单条 `/tts/spell`（半速）；静音裁剪、朗读/语音状态图标、音量波形；朗读期间只暂停 ASR 发送，新题输入区灰化保留选项。
+- **当前 UI/PWA**：首界面去大标题、开始练习/开始挑战两按钮（都解锁 AudioContext）、单元短标签 `Unit N` 与进度条、学期块自然高度/共享滚动、手机 `100dvh` 不滚动、音标独立行、中文翻译逐字拼音、iOS 独立模式 + 房子铅笔图标（ADR-0085—0091）。
+
+### 当前语音/朗读约定
+
+- 语音输入默认关闭，开关在 Sound 旁；开启意图跨题保持；提示音只跟随语音开关。
+- Vosk grammar 固定 26 字母 + `[unk]`；客户端只展开字母/字母名 token，整词普通 token 忽略；错误字母 600ms hold，ensemble 下只显示 Moonshine 错误。
+- 单词朗读使用 `/tts/word` 缓存（Easy TTS），Web Audio `decodeAudioData` 播放并按阈值裁剪首尾静音；失败回退 `speechSynthesis`。
+- 答对复述使用单条 `/tts/spell`（如 `D E S K, desk`，`TTS_SPELL_RATE=-50`），当前题预取，播放结束再切下一题；失败回退单条 speechSynthesis。
+- 音频播放与语音输入共享一个 AudioContext；开始按钮/开启语音在用户手势内解锁；TTS/ASR 状态机与图标/波形见 `docs/SPEECH.md`。
+
+---
+
 ## 下一步
 
-**P14：语音输入**——项目内 `tools/vosk` + `tools/moonshine` 聚合 sidecar（同源 `/ensemble/asr`），
-只接受逐字母拼写（固定字母 grammar，不接受整词热词）；把「念字母」接入
-全部 9 个题型（含 T-SEGMENT 单位流选间隙）；开关在 Sound 旁、默认关闭、缓存启用意图并跨题保持，
-开始/识别结束有提示音（只跟随语音开关）。FunASR 实现已从该分支移除。
+**P15：运行中自适应队列（方案 B）**——本轮答错达标后立刻停止推新词，并换成复习题；见 [`ADR-0047`](docs/decisions/0047-adaptive-queue.md) 与 R-SCHED-09。P12（Node adapter / 调度层 Node 运行）顺延到 P15 之后。
 
-方案、阶段任务书与验收标准见 [`VOSK_LETTERS.md`](docs/VOSK_LETTERS.md)、
-[`ADR-0062`](docs/decisions/0062-vosk-letter-recognition.md) 与 [`docs/ROADMAP.md`](docs/ROADMAP.md)。
-
-**P15：运行中自适应队列（方案 B）**——本轮答错达标后立刻停止推新词，并换成复习题；
-见 [`ADR-0047`](docs/decisions/0047-adaptive-queue.md) 与 R-SCHED-09。
-P12（Node adapter / 调度层 Node 运行）顺延到 P15 之后。
+**P14 语音输入与当前 UI/PWA 已完成**，方案与实现见 [`ADR-0061`](docs/decisions/0061-voice-input-phase-insert.md)、[`ADR-0067`](docs/decisions/0067-moonshine-streaming.md)、[`ADR-0069`](docs/decisions/0069-voice-ensemble.md)、[`ADR-0084`](docs/decisions/0084-single-spell-audio.md)、[`ADR-0091`](docs/decisions/0091-pwa-standalone-and-home-screen-icon.md) 与 [`docs/ROADMAP.md`](docs/ROADMAP.md)。

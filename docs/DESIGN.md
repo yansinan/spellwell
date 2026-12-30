@@ -1,12 +1,14 @@
 # 小学 1—2 年级英语拼写记忆软件 · 项目设计文档
 
-**版本**：v3.4
-**变更**：v3.4 PWA 主屏幕（ADR-0091）：补齐 iOS `apple-mobile-web-app-capable`、manifest `display=standalone`、apple-touch-icon 与 192/512 图标；主屏幕显示房子+铅笔图标；部署归档包含 manifest/icons；不改变 9 题型与“只做拼写输出”的边界。
+**版本**：v3.5
+**变更**：v3.5 文档对齐项目现状（ADR-0091 之后）：定位补充 IndexedDB 本地优先、可选快照同步与 PWA；更新目标用户、语音/朗读/TTS、同步、考试、P15 阶段表、实际目录和视觉 token；新增产品简介与设计理念引用（docs/OVERVIEW.md）。
 **入库日期**：2026-11-11
 **状态**：定稿（canonical）
-**定位**：纯前端 JS，单机使用，后期可平移后端
-**目标用户**：小学 1—2 年级、具备基础英文阅读能力、可脱离中文的孩子
-**核心约束**：只做拼写输出，不做听力、不做选择题、不做图片配对、不做积分排行榜
+**定位**：浏览器端纯 ES Modules（无构建、无运行时依赖），IndexedDB 本地优先 + 可选自建快照同步；可移植 Node 后端
+**目标用户**：小学 1—2 年级、正在学习英语拼写、需要中文翻译/拼音/音标提示辅助的孩子
+**核心约束**：只做拼写输出；不做听力题/听音选词、不做四选一、不做图片配对、不做积分/排行榜（保留 T-JUDGE-FIX 判断+改错、T-MATCH 组合分类）
+
+> **产品简介**：SpellWell 是一款面向小学低年级的英语拼写练习应用，专注「看提示 → 动手拼写 → 立即反馈 → 按记忆曲线复习」闭环，不做听力题、不靠积分/排行榜制造动力。完整对外简介、主要特点与核心设计理念见 [`docs/OVERVIEW.md`](OVERVIEW.md)。
 
 > **本文档是唯一需求源（single source of truth）。**
 > 代码、测试与任务书不得与本文档冲突。若实现必须偏离，先写 ADR（`docs/decisions/`），
@@ -17,13 +19,14 @@
 
 ### 1.1 克制的拼写工具，不是游戏
 
-《轻轻松松背单词》的核心价值不在功能数量，而在于它最早把**循环记忆**和**对错词自动收集**做进了背单词流程。本产品继承这两个机制，但做减法：砍掉听力、选择、跟读、例句翻译，只保留**看词 → 拼写 → 判定 → 调度**的闭环。
+《轻轻松松背单词》的核心价值不在功能数量，而在于它最早把**循环记忆**和**对错词自动收集**做进了背单词流程。本产品继承这两个机制，但做减法：不做听力题、不做四选一、不做图片配对、不做跟读评分，只保留**看提示 → 拼写 → 判定 → 调度**的闭环。中文翻译、拼音、音标和 TTS 朗读用于降低理解门槛；T-CLOZE 的例句中文翻译是题目提示，不是额外翻译题。
 
 趣味性不来自积分、排行榜、关卡包装，而来自：
 - **题型轮转**：同一个词用不同方式“进入”，新鲜感来自提取方式的变化，而非外部奖励。
 - **即时拼写反馈**：字母块被点选后填入槽位的视觉闭合感，对低龄儿童本身就是正向反馈。
 - **QWERTY 键盘作为“升级仪式”**：键盘输入不是一开始就出现的，而是连续正确后的解锁，让孩子对“用键盘”产生目标感而非畏难。
-- **语音是额外输入方式，不是新题型**：默认关闭；念出的字母经解析后进入现有输入框或激活现有选项按钮；整词不作为识别对象。
+- **语音是额外输入方式，不是新题型**：语音输入默认关闭；当前使用 Vosk + Moonshine 聚合，只接受逐字母拼写（普通整词 token 忽略），解析后进入现有输入框或激活现有字母块/选项；答对复述与单词朗读使用 TTS（`/tts/word`、`/tts/spell`）作为听觉提示，不做听力理解题。
+- **手机单屏与 PWA**：学习端在手机上锁视口、不纵向滚动，单元区内部滚动；可添加到主屏幕以 standalone 模式运行（ADR-0085—0091）。
 
 ### 1.2 错误是信号，不是失败
 
@@ -45,8 +48,10 @@
 
 | 功能 | 目的 | 不做什么 |
 |---|---|---|
-| **每日拼写队列** | 5—8 个词，包含昨日错词、到期复习、新词 | 不设通关、不设积分 |
-| **9 种题型** | 用不同脚手架和输入方式完成拼写 | 不做选择题、不做听力 |
+| **每日拼写队列** | 按目标题量（默认 20，5—30，可配置；受单元词数限制），包含错词修复、到期复习、新词、巩固 | 不设通关、不设积分 |
+| **9 种题型** | 用不同脚手架和输入方式完成拼写 | 不做听力题、不做四选一、不做图片配对 |
+| **朗读与语音输入** | TTS 朗读单词/拼读；逐字母语音输入复用现有题型 | 不做听力理解/跟读评分；语音不是新题型 |
+| **手机/PWA** | 单屏不滚动、单元区内部滚动、添加到主屏幕 standalone | 不做打卡/连胜/排行榜 |
 | **错词次日强制再现** | 按错误类型匹配修复题型，精准修复而非重拼整词 | 不展示“错题本”给孩子 |
 | **字母组合强化包** | 每天最多 1 个组合，2—3 个词，从组合块点选过渡到键盘整词 | 不做自然拼读课程 |
 | **节奏连击（可选）** | 默认关闭的挑战模式，结果不写入记忆状态 | 不计入调度、不污染错误画像 |
@@ -80,6 +85,10 @@
 | 存储 | IndexedDB（浏览器） | 后期可替换为 Node.js + SQLite/PostgreSQL |
 | 随机 | `mulberry32(seed)` | 可复现，PC/移动端同 spec 一致 |
 | 测试 | 纯 Node 脚本，无框架 | 降低依赖，agent 可直接运行 |
+| 语音输入 | 同源 Vosk + Moonshine 聚合 sidecar（可回退单后端） | 受限字母 grammar；语音只是输入方式，不新增题型 |
+| 朗读 | Easy TTS `/tts/word` + `/tts/spell`，Web Audio 播放；失败回退 `speechSynthesis` | 共享 AudioContext、缓存、静音裁剪；答对复述用单条拼读音频 |
+| 同步 | 可选自建快照同步（`/sync`） | 本地优先，全量快照，多设备合并 |
+| PWA | manifest `display=standalone` + Apple meta + 图标 | iOS 主屏幕独立运行，无 Service Worker 依赖 |
 
 ### 3.2 三层解耦架构
 
@@ -192,10 +201,15 @@ T-SEGMENT 的边界诊断与粒度选择是两个维度，不能互相替代。
 | **P4** | 顺序/边界错闭环（T-REORDER/T-EDIT/T-SEGMENT） | `ai→ia`、`sh→ch`、`ck/k` 触发对应修复 |
 | **P5** | 组合强化与配对（T-MATCH） | 组合独立阶梯，跨 2 词连续正确后进抽查 |
 | **P6** | 判断纠错与语境抽查（T-JUDGE-FIX/T-CLOZE） | 假掌握被短句拦下并退回学习队列 |
-| **P7** | 人工标注后台系统 | 切分校验阻断错误导出，后台不写学习状态 |
-| **P8** | 输入适配与体验（PC/移动） | 同 spec+seed 两端渲染一致，移动端有点选等价 |
-| **P9** | 挑战旁路与变换预留 | 挑战不写主状态，`morphMode` 可开关 |
-| **P10** | 平移准备 | 换 adapter 仓库零改动，调度层可跑 Node |
+| **P7** | 内容后台与人工标注 | 切分校验阻断错误导出，后台不直接写 attempts |
+| **P8** | 学习分析/统计 | 本次与历史报告只读，不参与调度 |
+| **P9** | 内容驱动题目与练习设计 | 两套教材、单元顺序解锁、题量/模式、计划项 reason |
+| **P10** | 输入适配与移动体验 | Pointer/Keyboard 双适配、视口锁、手机布局 |
+| **P11** | 挑战旁路与变换预留 | `RapidTapChallenge` 不写主状态，`morphMode` 预留 |
+| **P12** | 同步与 Node 平移准备 | 快照同步/配对；Node adapter 顺延到 P15 之后 |
+| **P13** | 考试模块 | 错题/单元/学期考试，不写学习状态，单场 ≤ 50 词 |
+| **P14** | 语音输入与 TTS/UI | Vosk + Moonshine 聚合、逐字母输入、TTS 朗读/拼读、手机/PWA（ADR-0061—0091） |
+| **P15** | 运行中自适应队列（方案 B） | 答错达标即停新词、换复习题；下一步 |
 
 **执行纪律**：严格按序，P0 不通过不进入 P1。每阶段结束运行测试，全绿才算完成。
 
@@ -205,20 +219,26 @@ T-SEGMENT 的边界诊断与粒度选择是两个维度，不能互相替代。
 
 ```
 /src
-  /core          contracts.js, eventBus.js, seedRandom.js
-  /storage       StorageAdapter.js, MemoryAdapter.js, IndexedDBAdapter.js, schema.js
+  /core          contracts.js, eventBus.js, seedRandom.js, time.js, errors.js, practiceLimits.js
+  /storage       StorageAdapter.js, MemoryAdapter.js, IndexedDBAdapter.js, schema.js, contentImport.js
   /repositories  WordRepository.js, GraphemeRepository.js, SentenceRepository.js,
                  ConfusableRepository.js, StateRepository.js, AttemptRepository.js
-  /scheduler     Scheduler.js, IntervalPolicy.js, ErrorProfile.js, TypeSelector.js
+  /scheduler     Scheduler.js, IntervalPolicy.js, ErrorProfile.js, TypeSelector.js,
+                 TypeVariety.js, ConfusableGraphemes.js, ErrorHistory.js, RepairAlternative.js
   /questionTypes registry.js, TSequence.js, TFill.js, TReorder.js, TType.js,
                  TJudgeFix.js, TEdit.js, TMatch.js, TCloze.js, TSegment.js
-  /input         PointerAdapter.js, KeyboardAdapter.js, RapidTapChallenge.js
-  /ui            App.js, PracticeScreen.js, ParentScreen.js, /skins
+  /input         PointerAdapter.js, KeyboardAdapter.js, RapidTapChallenge.js,
+                 VoiceAdapter.js, audioSession.js, voiceTranscript.js
+  /sync          config.js, SyncManager.js, mergeSnapshots.js（可选自建快照同步）
+  /ui            App.js, PracticeSetupScreen.js, PracticeScreen.js, PracticeSession.js,
+                 bootstrap.js, speech.js, VoiceController.js, unitProgress.js,
+                 pinyinData.js, viewportLock.js, SyncStatus.js, ExamSetupScreen.js 等
   /content       words.json, graphemes.json, sentences.json, confusables.json
-  /admin         index.html, AdminApp.js, AnnotationEditor.js,
-                 ContentValidator.js, ExportImport.js
-  main.js, index.html
-/tests           runTests.js, /fixtures, /snapshots
+  /admin         AdminApp.js 及内容/设置/同步面板
+main.js, index.html, manifest.webmanifest, icons/
+/tests           runTests.js, /p0..p14, /fixtures, /snapshots
+/tools           serve.mjs, release.mjs, deploy-en.mjs, /vosk, /moonshine
+/docs            DESIGN.md, OVERVIEW.md, ROADMAP.md, TRACEABILITY.md, SPEECH.md, /decisions
 ```
 
 ### 5.2 核心契约
@@ -286,8 +306,8 @@ T-SEGMENT 的边界诊断与粒度选择是两个维度，不能互相替代。
 
 **字体**：
 - 英文：圆体无衬线（如 Nunito、Quicksand），字号宽松
-- 中文（家长端）：PingFang SC 粗圆体
-- 学习端不出现中文，保持纯英文输入环境
+- 中文（家长端/后台）：PingFang SC 粗圆体
+- 学习端操作与题型指引保持英文；中文仅用于题目翻译提示、拼音和练习设计的年级/单元导航
 
 **动效原则**：
 - 字母块点选后填入槽位：200ms 弹性缓动，视觉闭合感
@@ -310,14 +330,14 @@ T-SEGMENT 的边界诊断与粒度选择是两个维度，不能互相替代。
 
 | 问题 | 决策 | 理由 |
 |---|---|---|
-| 要不要听力？ | 不要 | 用户明确只做拼写 |
-| 要不要选择题？ | 不要（除 T-JUDGE-FIX 的判断+改错） | 猜对概率高，提取负荷低 |
+| 要不要听力题？ | 不要（TTS 只作朗读/拼读辅助，语音只是输入方式） | 用户明确只做拼写输出 |
+| 要不要四选一？ | 不要（T-JUDGE-FIX 判断+改错、T-MATCH 组合分类除外） | 猜对概率高，提取负荷低 |
 | 要不要积分/排行榜？ | 不要 | 外部奖励转移拼写注意力 |
 | 记忆翻牌？ | 已剔除 | 记忆游戏稀释拼写输出 |
 | 节奏连击？ | 保留，默认关闭，不写主状态 | 可选趣味，不污染信号 |
 | 变换题（s/ed/ing）？ | 后段以参数形态加入，成熟后独立 | 1—2 年级后段需求 |
 | 切分自动推断？ | 禁止 | `ea/ou/igh` 歧义必须人工标注 |
-| 后台能不能改学习状态？ | 不能 | 后台只产内容、只校验 |
+| 后台能不能改学习状态？ | 不直接写 attempts/状态；只能经 `LearningStateService` 受控设置 wordState | 后台只产内容与受控状态，保留可追溯 attempts |
 | 题型能不能查库？ | 不能 | 保持可单测、可替换 |
 
 ---

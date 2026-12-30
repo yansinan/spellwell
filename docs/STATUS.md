@@ -1,6 +1,8 @@
 # SpellWell 当前工程状态
 
-> 更新时间：2026-12-30 · contentVersion 13 · P14 语音输入已完成并发布 tailnet + 公网（`spellwell.z-core.cn` / `wx.z-core.cn`）；当前整站运行在 X1 Tablet（Vosk + Moonshine 聚合默认，只做逐字母拼写并显示错误字母提示；Moonshine medium 运行中；`?voice=vosk`/`?voice=moonshine` 回退），Helix 旧 SpellWell 容器/自定义镜像已清理 · 下一步 P15
+> 更新时间：2026-12-30 · contentVersion 13 · P14 语音输入与 TTS/UI/PWA 已完成；当前开发分支 `feat/p14-voice-ensemble` 运行在 X1 Tablet（Vosk + Moonshine 聚合默认，逐字母输入；Moonshine medium-streaming；`?voice=vosk`/`?voice=moonshine` 回退）；本站由 `spellwell.fa.z-core.cn` 提供，`wx.z-core.cn/en` 与 `/vosk` 跳转到该站点 · 下一步 P15
+>
+> 产品介绍、主要特点与核心设计理念见 [OVERVIEW](OVERVIEW.md)。
 
 ## 1. 阶段
 
@@ -9,20 +11,29 @@
 | P0—P11 | ✅ 完成 |
 | P12 平移/Node adapter | ⏸ 顺延到 P15 之后 |
 | P13 考试模块（错题/单元/学期） | ✅ 完成（已上线） |
-| P14 语音输入（FunASR 实现已从本分支移除） | ✅ Vosk 已合并 `main` 并部署 tailnet `spellwell.z-core.cn`（项目内 `tools/vosk/` sidecar + Compose `vosk`；p14 gate 472 passed；生产健康检查 HTTP 200，Chrome 假麦克风成人 `b` → T-TYPE `b`（partial 即填）、真实 Vosk 整词 `fish` → T-CLOZE `fish` 与 T-SEGMENT 间隙 1/2；语音开启时不朗读字母/选项；wx 已解冻并发布 r14-13，公网 `/en`、`/vosk` 由 dewfor 302 跳转到 `spellwell.fa.z-core.cn`（EdgeOne→fa→X1 Tablet）；tailnet serverhome/fa nginx 上游均指向 X1 Tablet；Helix 旧容器与自定义镜像已清理）<br>letter-KWS 已放弃并清理（ADR-0066）；`feat/p14-moonshine` 已接入 Moonshine（ADR-0067）；`feat/p14-voice-ensemble` 将 Vosk + Moonshine 聚合为默认（ADR-0069，`?voice=vosk`/`?voice=moonshine` 回退）；X1 Tablet 当前运行 medium-streaming（ADR-0068）；Moonshine 起始首字优化见 ADR-0070；TTS 恢复与 Vosk 先行放行见 ADR-0071；整词热词取消见 ADR-0072；错误字母输入框内提示见 ADR-0073；错误字母 600ms 保持与只显示 Moonshine 见 ADR-0075；单词 TTS 缓存见 ADR-0076；共享 AudioContext、手势解锁、Hear word 耳朵图标与行内语音状态按钮见 ADR-0077；TTS/ASR 状态机与朗读屏蔽见 ADR-0078；只暂停 ASR 发送与新题输入区灰化见 ADR-0079；下一题音频预取与朗读/语音图标状态见 ADR-0080；裁剪 TTS 静音与 paused 语音状态见 ADR-0081；音量驱动波形见 ADR-0082；答对逐字母复述与顶部操作行复用见 ADR-0083；单条 TTS 拼读音频见 ADR-0084；手机单屏布局、开始按钮合并与翻译拼音见 ADR-0085；整页拖动锁定、音标独立行与拼读语速见 ADR-0086；学期块折叠收缩与共享滚动见 ADR-0087；iOS 动态视口高度统一见 ADR-0088；拼读半速 `TTS_SPELL_RATE=-50` 见 ADR-0086；单元进度条、自动勾选门槛与 Unit N 标签见 ADR-0089；自动带新单元改用未掌握单元总词数门槛见 ADR-0090；PWA 主屏幕独立模式与图标见 ADR-0091；iOS TTS 后麦克风重建与播放按钮状态见 ADR-0074 |
+| P14 语音输入与 TTS/UI/PWA | ✅ 已完成（2026-12-30，`feat/p14-voice-ensemble`）：当前 p14 gate 472 passed；X1 Tablet 运行 Vosk + Moonshine 聚合（Moonshine medium-streaming，`?voice=vosk`/`?voice=moonshine` 可回退），生产健康检查 HTTP 200；Vosk grammar 固定 26 字母 + `[unk]`，只做逐字母拼写并显示错误字母提示；语音开启时不朗读字母/选项；站点由 `spellwell.fa.z-core.cn` 提供，`wx.z-core.cn/en` 与 `/vosk` 302 跳转到该站点；Helix 旧容器/自定义镜像已清理。<br>实现与裁决：letter-KWS 已放弃并清理（ADR-0066）；Moonshine（ADR-0067）、Vosk + Moonshine 聚合默认（ADR-0069）、X1 medium-streaming（ADR-0068）、首字优化（ADR-0070）、TTS 恢复/Vosk 先行（ADR-0071）、整词热词取消（ADR-0072）、错误字母（ADR-0073/0075）、单词 TTS 缓存（ADR-0076）、共享 AudioContext/手势解锁/图标状态（ADR-0077）、TTS/ASR 状态机/朗读屏蔽（ADR-0078）、只暂停 ASR 与新题灰化（ADR-0079）、预取/图标（ADR-0080）、静音裁剪/paused（ADR-0081）、波形（ADR-0082）、答对复述与操作行复用（ADR-0083）、单条拼读 `/tts/spell`（ADR-0084）、手机单屏/按钮合并/翻译拼音（ADR-0085）、整页拖动锁定/音标独立行/半速拼读（ADR-0086）、学期块自然高度/共享滚动（ADR-0087）、iOS 动态视口 100dvh/safe-area（ADR-0088）、进度条/自动勾选门槛/Unit N（ADR-0089）、未掌握单元总词数门槛（ADR-0090）、PWA standalone/图标（ADR-0091）、iOS TTS 后麦克风重建（ADR-0074） |
 | P15 运行中自适应队列（方案 B） | ⏳ 下一步 |
 
 门禁：
 
 ```bash
 node tests/runTests.js --phase=p14
-# P13 392（累计）
+# PASS p14 gate · 472 passed（累计测试文件 97）
 ```
 
 编号调整（2026-12-02）：考试模块插入为 P13，原 P13「自适应队列」顺延为 P14，
 见 ADR-0052 与 ADR-0047。
 编号调整（2026-12-28）：语音输入插入为 P14，原 P14「自适应队列」顺延为 P15；
 详见 ADR-0061、`docs/VOICE_INPUT_PLAN.md` 与 ROADMAP 文首。P12 顺延到 P15 之后。
+
+## 当前版本能力（2026-12-30）
+
+- 学习闭环：两套教材（1474 词/144 单元）、9 种题型、错题画像、间隔复习与 probe、考试模块、T-CLOZE 中文翻译；
+- 提示与输入：中文翻译逐字拼音 + IPA，T-TYPE 中文/音标回忆；逐字母语音输入（Vosk + Moonshine 聚合）；
+- 朗读：Easy TTS `/tts/word` 与 `/tts/spell`（半速拼读）、Web Audio 播放、静音裁剪、状态图标/波形，失败回退 speechSynthesis；
+- 手机体验：单屏不纵向滚动、单元区内部共享滚动、开始练习/开始挑战两按钮均解锁 AudioContext、iOS `100dvh`/safe-area；
+- PWA：manifest `display=standalone`、Apple meta、apple-touch-icon 180 与 192/512 图标（房子+铅笔）；
+- 数据：IndexedDB 本地优先 + 可选自建快照同步；家长内容后台 `/admin`、练习设置 `/admin/settings.html`。
 
 ## 2. 教材与内容
 
@@ -63,10 +74,11 @@ src/content/confusables.json
 题量与新词规则（ADR-0046）：
 
 ```text
-可用题量 = 今日到期复习词 + 本轮新词名额
+复习缺口 = 目标题量 - 今日到期复习词
 复习缺口 ≥ 8  → 新词按挑战上限 8 补足
 复习缺口 < 8  → 新词按最近 20 题正确率给 0..上限（简单 4 / 挑战 8，≤60% 为 0）
-题量仍不足    → 自动加入下一个新单元（无开关）+ 跨已学单元补足（排除今天练过的词）
+未掌握单元总词数 < 目标题量 → 自动勾选下一个新单元（ADR-0090）；否则不自动勾选，可手动选择
+题量仍不足 → 跨已学单元补足（排除今天练过的词）
 ```
 
 前台只读显示本轮构成：`20 q · 5 review · 4 new · 11 practice`。
@@ -125,7 +137,7 @@ easy-tts.z-core.cn           → x1tablet:4011   （Easy TTS）
 
 这些是 serverhome 上的部署配置，不随本仓库发布；写在这里只为了定位服务在哪个主机。
 
-英语站上线到 dewfor（`wx.z-core.cn/en/`）：
+生产入口说明：当前用户主入口为 `spellwell.fa.z-core.cn`（反代到 X1 Tablet:4173）；`wx.z-core.cn/en/`、`/vosk` 由 dewfor 302 跳转到 `spellwell.fa.z-core.cn`。如需发布 dewfor `/en` 静态版本：
 
 ```bash
 node tools/release.mjs release -m "提交说明"  # 门禁→提交→推送→备份→部署→校验（自动递增 r14-N）

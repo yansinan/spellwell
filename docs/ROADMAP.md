@@ -1,6 +1,6 @@
 # 开发路线图 · ROADMAP
 
-**当前阶段**：P14 ✅（语音输入，2026-12-28）；2026-12-29 已将 Vosk 受限词表方案合并 `main` 并部署 tailnet `spellwell.z-core.cn`
+**当前阶段**：P14 ✅（语音输入 + TTS/UI/PWA，2026-12-30）；当前开发分支 `feat/p14-voice-ensemble` 运行在 X1 Tablet，站点 `spellwell.fa.z-core.cn`（`wx.z-core.cn/en`、`/vosk` 302 跳转）
 **下一阶段**：P15（运行中自适应队列，方案 B；P14 已完成）
 **纪律**：严格按序；`--phase=pN` 全绿才可把该阶段标为完成。P11 不通过不进入 P12。
 
@@ -53,7 +53,7 @@ node tools/serve.mjs
 | **P11** | 挑战旁路与变换预留 | `--phase=p11` PASS + 挑战不写主状态 | ✅ 完成 |
 | **P12** | 平移准备（Node adapter） | `--phase=p12` PASS + 换 adapter 仓库零改动 | ⏸ 顺延到 P15 之后 |
 | **P13** | 考试模块（错题/单元/学期） | `--phase=p13` PASS + 不写学习状态 + 单场 ≤ 50 词 | ✅ 完成 |
-| **P14** | 语音输入（仅 Vosk 受限词表；项目内 sidecar；同源链路；提示音；开关；FunASR 实现已移出当前分支） | `--phase=p14` PASS + 本地/生产真实 Vosk 链路验收；wx 仍冻结 | ✅ 完成（2026-12-28；Vosk 分支已部署 tailnet） |
+| **P14** | 语音输入（Vosk + Moonshine 聚合；逐字母 grammar；TTS 朗读/拼读；手机单屏/PWA） | `--phase=p14` PASS（472）+ 本地/生产真实 Vosk/Moonshine 链路验收 | ✅ 完成（2026-12-30；X1 已部署，`spellwell.fa.z-core.cn`） |
 | **P15** | 运行中自适应队列（方案 B：答错即停新词，换复习题） | `--phase=p15` PASS + 触发后无新词且题量不变 | ⏳ 下一步 |
 
 ---
