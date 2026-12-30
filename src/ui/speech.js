@@ -3,8 +3,10 @@
  * @phase P12
  * @doc §2.1 孩子端（学习模块）
  *
- * 原生 Web Speech API 朗读：优先自然英语 voice，词用稍慢语速，句子保留标点。
- * 不支持时静默降级；不在题型层或调度层使用。
+ * 单词优先用共享 AudioContext 播放缓存 mp3（/tts/word，Web Audio decode +
+ * AudioBufferSourceNode）；失败时回退原生 Web Speech API。句子/字母用原生
+ * speechSynthesis。使用共享 AudioContext 避免 HTMLAudioElement 与麦克风
+ * 采集切换 iOS 媒体会话/权限。
  */
 
 const VOICE_KEY = 'spellwell.speech.voice';
@@ -40,7 +42,7 @@ function preferredVoice(storage, voices) {
  *   onChange?: ((speaking: boolean) => void)|null,
  *   setTimeoutImpl?: typeof setTimeout,
  *   clearTimeoutImpl?: typeof clearTimeout,
- *   AudioCtor?: typeof Audio|null,
+ *   audioSession?: any,
  *   fetchImpl?: typeof fetch|null,
  *   wordAudioUrl?: (text: string) => string
  * }} [options]
@@ -52,7 +54,7 @@ export function createSpeechService({
   onChange = null,
   setTimeoutImpl = globalThis.setTimeout,
   clearTimeoutImpl = globalThis.clearTimeout,
-  AudioCtor = globalThis.Audio ?? null,
+  audioSession = null,
   fetchImpl = globalThis.fetch ?? null,
   wordAudioUrl = (text) => `/tts/word?text=${encodeURIComponent(String(text ?? '').toLowerCase())}&v=1`,
 } = {}) {
@@ -62,11 +64,11 @@ export function createSpeechService({
   let activeUtterance = null;
   let activeTimer = null;
   let pollTimer = null;
-  let wordAudio = null;
-  let activeWordAudio = null;
-  let activeWordText = '';
-  let wordAudioTimer = null;
-  const preloadedWords = new Set();
+  let wordPlaybackToken = 0;
+  let activeWordSource = null;
+  let wordTimer = null;
+  const wordBytesCache = new Map();
+  const wordBufferCache = new Map();
   let speaking = false;
   const clearActiveTimer = () => {
     if (activeTimer !== null) {
@@ -83,21 +85,23 @@ export function createSpeechService({
     speaking = value;
     try { onChange?.(value); } catch { /* ignore */ }
   };
-  const clearWordAudioTimer = () => {
-    if (wordAudioTimer === null) return;
-    clearTimeoutImpl(wordAudioTimer);
-    wordAudioTimer = null;
+  const clearWordTimer = () => {
+    if (wordTimer === null) return;
+    clearTimeoutImpl(wordTimer);
+    wordTimer = null;
   };
-  const finishWordAudio = ({ reset = false } = {}) => {
-    clearWordAudioTimer();
-    const audio = wordAudio;
-    activeWordAudio = null;
-    if (audio) {
-      try { audio.pause(); } catch { /* ignore */ }
-      if (reset) {
-        try { audio.currentTime = 0; } catch { /* ignore */ }
-      }
+  const stopWordSource = () => {
+    const source = activeWordSource;
+    activeWordSource = null;
+    if (source) {
+      source.onended = null;
+      try { source.stop(); } catch { /* ignore */ }
+      try { source.disconnect(); } catch { /* ignore */ }
     }
+  };
+  const finishWordPlayback = () => {
+    clearWordTimer();
+    stopWordSource();
     setSpeaking(false);
   };
   let voicesReadySettled = false;
@@ -146,7 +150,7 @@ export function createSpeechService({
 
   const speak = (text, rate, selectedVoice = voice, allowFallback = true) => {
     if (!supported || typeof text !== 'string' || text.trim().length === 0) return false;
-    if (activeWordAudio) finishWordAudio();
+    if (activeWordSource) finishWordPlayback();
     let utterance = null;
     try {
       // 只取消正在播放的内容；部分浏览器在没有 active speech 时 cancel 会吞掉首个 utterance。
@@ -226,82 +230,95 @@ export function createSpeechService({
     }
   };
 
-  const ensureWordAudio = () => {
-    if (wordAudio) return wordAudio;
-    if (!AudioCtor) return null;
-    const audio = new AudioCtor();
-    try { audio.preload = 'auto'; } catch { /* ignore */ }
-    try { audio.playsInline = true; } catch { /* ignore */ }
-    audio.addEventListener?.('playing', () => {
-      if (activeWordAudio === audio) setSpeaking(true);
+  const getWordBytes = (text) => {
+    const url = wordAudioUrl(text);
+    if (!url) return Promise.reject(new Error('invalid word audio url'));
+    if (wordBytesCache.has(url)) return wordBytesCache.get(url);
+    if (!fetchImpl) return Promise.reject(new Error('fetch unavailable'));
+    const promise = Promise.resolve(fetchImpl(url, { cache: 'force-cache' })).then((response) => {
+      if (!response || response.ok === false) throw new Error(`word audio ${response?.status ?? 'failed'}`);
+      return response.arrayBuffer();
     });
-    audio.addEventListener?.('ended', () => {
-      if (activeWordAudio === audio) finishWordAudio();
-    });
-    audio.addEventListener?.('error', () => {
-      if (activeWordAudio !== audio) return;
-      const failedText = activeWordText;
-      finishWordAudio();
-      if (failedText) speak(failedText, WORD_RATE);
-    });
-    wordAudio = audio;
-    return audio;
+    wordBytesCache.set(url, promise);
+    promise.catch(() => wordBytesCache.delete(url));
+    return promise;
+  };
+
+  const getWordBuffer = (text) => {
+    const url = wordAudioUrl(text);
+    if (wordBufferCache.has(url)) return wordBufferCache.get(url);
+    const promise = (async () => {
+      const bytes = await getWordBytes(text);
+      const context = audioSession?.ensureContext?.() ?? audioSession?.getContext?.() ?? null;
+      if (!context?.decodeAudioData) throw new Error('decodeAudioData unavailable');
+      // decodeAudioData detaches its input; keep the cached bytes reusable.
+      return context.decodeAudioData(bytes.slice(0));
+    })();
+    wordBufferCache.set(url, promise);
+    promise.catch(() => wordBufferCache.delete(url));
+    return promise;
   };
 
   const playWordAudio = (text) => {
-    if (!AudioCtor || typeof text !== 'string' || !text.trim()) return false;
-    const audio = ensureWordAudio();
-    if (!audio) return false;
+    const clean = typeof text === 'string' ? text.trim() : '';
+    if (!clean || !audioSession) return false;
+    const context = audioSession.ensureContext?.() ?? audioSession.getContext?.() ?? null;
+    if (!context || typeof context.decodeAudioData !== 'function' || typeof context.createBufferSource !== 'function') return false;
+    const token = ++wordPlaybackToken;
+    clearWordTimer();
+    stopWordSource();
     if (activeUtterance) {
       activeUtterance = null;
       clearActiveTimer();
       try { synth.cancel(); } catch { /* ignore */ }
     }
-    activeWordAudio = audio;
-    activeWordText = text.trim();
-    clearWordAudioTimer();
-    try { audio.src = wordAudioUrl(activeWordText); } catch { return false; }
-    let playback = null;
-    try {
-      playback = audio.play();
-    } catch {
-      finishWordAudio();
-      return false;
-    }
-    if (playback && typeof playback.then === 'function') {
-      playback.then(() => {
-        if (activeWordAudio === audio) setSpeaking(true);
-      }).catch((error) => {
-        if (activeWordAudio !== audio) return;
-        if (error?.name === 'NotAllowedError') {
-          finishWordAudio();
-          return;
+    void (async () => {
+      try {
+        if (context.state !== 'running') {
+          if (typeof audioSession.resume === 'function') await audioSession.resume();
+          else if (typeof context.resume === 'function') await context.resume();
         }
-        const failedText = activeWordText;
-        finishWordAudio();
-        if (failedText) speak(failedText, WORD_RATE);
-      });
-    }
-    wordAudioTimer = setTimeoutImpl(() => {
-      if (activeWordAudio === audio) finishWordAudio();
-    }, Math.min(15000, Math.max(3000, activeWordText.length * 400 + 2000)));
-    if (wordAudioTimer && typeof wordAudioTimer.unref === 'function') wordAudioTimer.unref();
+        if (token !== wordPlaybackToken) return;
+        if (context.state !== 'running') throw new Error('audio context is suspended');
+        const buffer = await getWordBuffer(clean);
+        if (token !== wordPlaybackToken) return;
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.connect(context.destination);
+        activeWordSource = source;
+        source.onended = () => {
+          if (activeWordSource !== source) return;
+          activeWordSource = null;
+          clearWordTimer();
+          setSpeaking(false);
+        };
+        setSpeaking(true);
+        source.start();
+        wordTimer = setTimeoutImpl(() => {
+          if (token === wordPlaybackToken) finishWordPlayback();
+        }, Math.min(15000, Math.max(3000, clean.length * 400 + 2000)));
+        if (wordTimer && typeof wordTimer.unref === 'function') wordTimer.unref();
+      } catch (error) {
+        if (token !== wordPlaybackToken) return;
+        finishWordPlayback();
+        if (error?.name === 'NotAllowedError') return;
+        speak(clean, WORD_RATE);
+      }
+    })();
     return true;
   };
 
   const preloadWord = (text) => {
     if (!fetchImpl || typeof text !== 'string' || !text.trim()) return;
     const url = wordAudioUrl(text.trim());
-    if (!url || preloadedWords.has(url)) return;
-    preloadedWords.add(url);
+    if (!url) return;
     try {
-      const request = fetchImpl(url, { cache: 'force-cache' });
-      if (request && typeof request.catch === 'function') {
-        request.catch(() => { preloadedWords.delete(url); });
-      }
-    } catch {
-      preloadedWords.delete(url);
-    }
+      const bytes = getWordBytes(text.trim());
+      // 若共享 AudioContext 已存在则顺便解码，点击播放时无需等待。
+      const context = audioSession?.ensureContext?.() ?? audioSession?.getContext?.() ?? null;
+      if (context?.decodeAudioData) void getWordBuffer(text.trim()).catch(() => {});
+      bytes.catch(() => {});
+    } catch { /* ignore preload failure */ }
   };
 
   return {
@@ -317,15 +334,12 @@ export function createSpeechService({
     speakGrapheme(text) { refresh(); return speak(text, 0.8); },
     preloadWord,
     stop() {
-      if (!supported) {
-        if (activeWordAudio) finishWordAudio({ reset: true });
-        setSpeaking(false);
-        return;
-      }
+      wordPlaybackToken += 1;
+      finishWordPlayback();
+      if (!supported) return;
       try { synth.cancel(); } catch { /* ignore */ }
       activeUtterance = null;
       clearActiveTimer();
-      if (activeWordAudio) finishWordAudio({ reset: true });
       setSpeaking(false);
     },
   };

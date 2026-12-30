@@ -129,6 +129,8 @@ export class VoiceAdapter {
     this.location = options.location ?? globalThis.location ?? null;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch ?? null;
     this.navigator = options.navigator ?? globalThis.navigator ?? null;
+    this.audioSession = options.audioSession ?? null;
+    this.ownsContext = !this.audioSession;
     this.logger = options.logger ?? null;
     // 默认使用 Vosk + Moonshine 聚合；?voice=vosk / ?voice=moonshine 可单独回退。
     const requestedBackend = options.backend;
@@ -203,6 +205,11 @@ export class VoiceAdapter {
    * @returns {any|null}
    */
   ensureAudioContext() {
+    if (this.audioSession) {
+      const shared = this.audioSession.ensureContext?.() ?? this.audioSession.getContext?.() ?? null;
+      if (shared) this.context = shared;
+      return shared;
+    }
     if (this.context && this.context.state !== 'closed') return this.context;
     const Context = this.AudioContextClass;
     if (!Context) return null;
@@ -215,6 +222,11 @@ export class VoiceAdapter {
   }
 
   primeAudio() {
+    if (this.audioSession) {
+      const shared = this.audioSession.unlock?.() ?? this.audioSession.ensureContext?.() ?? null;
+      if (shared) this.context = shared;
+      return;
+    }
     const context = this.ensureAudioContext();
     if (!context) return;
     if (context.state === 'suspended' && typeof context.resume === 'function') {
@@ -378,7 +390,7 @@ export class VoiceAdapter {
   async setupAudio(generation) {
     const context = this.ensureAudioContext();
     if (!context) throw new Error('audio context is not supported');
-    if (this.context?.state === 'suspended' && typeof this.context.resume === 'function') {
+    if (this.context?.state !== 'running' && typeof this.context.resume === 'function') {
       try { await this.context.resume(); } catch { /* 用户手势不足时由后续状态处理 */ }
     }
     if (generation !== this.generation || !this.active) return;
@@ -886,7 +898,7 @@ export class VoiceAdapter {
     this.releaseCapture();
     const context = this.context;
     this.context = null;
-    if (context && context.state !== 'closed' && typeof context.close === 'function') {
+    if (this.ownsContext && context && context.state !== 'closed' && typeof context.close === 'function') {
       try {
         const closing = context.close();
         if (closing && typeof closing.catch === 'function') closing.catch(() => {});

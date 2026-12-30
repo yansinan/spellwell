@@ -1205,6 +1205,62 @@ code {
   flex: 0 0 auto;
 }
 
+.sw-speech-button--icon {
+  min-width: 42px;
+  padding: 8px 12px;
+}
+
+.sw-voice-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+  border: 1px solid var(--sw-sky-deep);
+  border-radius: var(--sw-radius-pill);
+  background: var(--sw-sky-soft);
+  color: var(--sw-ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sw-voice-status[hidden] {
+  display: none;
+}
+
+.sw-voice-status[data-voice-state="connecting"],
+.sw-voice-status[data-voice-state="retrying"] {
+  border-style: dashed;
+  color: var(--sw-ink-soft);
+}
+
+.sw-voice-status[data-voice-state="listening"] {
+  border-color: var(--sw-sky-deep);
+  background: var(--sw-sky);
+  animation: sw-voice-listen var(--sw-motion-soft) ease-in-out infinite alternate;
+}
+
+.sw-voice-status[data-voice-state="heard"] {
+  border-color: var(--sw-sky-deep);
+  background: var(--sw-sky-soft);
+}
+
+.sw-voice-status[data-voice-state="error"] {
+  border-color: var(--sw-wrong);
+  background: var(--sw-wrong-soft);
+  color: var(--sw-wrong-deep);
+}
+
+.sw-voice-status:focus-visible {
+  outline: 2px solid var(--sw-sky-deep);
+  outline-offset: 2px;
+}
+
+.sw-voice-status__icon {
+  display: block;
+}
+
 
 .sw-admin__sync-status {
   display: grid;

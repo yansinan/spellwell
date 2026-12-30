@@ -26,7 +26,8 @@
   前端默认语音后端切换为 Moonshine small-streaming（`?voice=vosk` 可回退 Vosk）。
 - **语音只做逐字母拼写（ADR-0072）**：取消目标词/单位/选项整词热词；Vosk grammar 固定 26 字母 + `[unk]`，Moonshine 不再把普通整词拆成字母，`extractVoiceLetters` 忽略多字母 word token。
 - **错误识别字母可视化（ADR-0073）**：错误字母直接出现在答案输入框值中并以 `--sw-wrong` 警示色显示（不再单独放徽标），正确字母到来后替换；非输入题型保留 inline `!` 徽标。
-- **单词朗读缓存与 iOS 自动朗读策略（ADR-0076）**：新增 `/tts/word` 代理 Easy TTS（Edge TTS，服务端内存 + 浏览器长缓存），单词优先用音频播放并支持预取/回退 speechSynthesis；iOS 不自动朗读但预取当前词，点击 Hear word 同步播放；speech 只在真实开始播放后暂停语音，自动播放被拦截不会丢开头字母。
+- **共享 AudioContext 与语音状态 UI（ADR-0077）**：单词 TTS 与麦克风采集复用同一 AudioContext（Web Audio decode + AudioBufferSourceNode，移除 HTMLAudioElement）；开始练习点击同步解锁上下文，上次开启语音时预取麦克风权限，保留自动朗读；Hear word 改耳朵图标并去掉文字；语音开启时同行增加人头说话状态图标按钮，与右上角语音按钮状态同步。
+- **单词朗读缓存（ADR-0076）**：新增 `/tts/word` 代理 Easy TTS（Edge TTS，服务端内存 + 浏览器长缓存），单词优先用音频播放并支持预取/回退 speechSynthesis；iOS 不自动朗读但预取当前词，点击 Hear word 同步播放；speech 只在真实开始播放后暂停语音，自动播放被拦截不会丢开头字母。
 - **错误字母去抖与来源过滤（ADR-0075）**：错误字母显示后 600ms 内不跳动；ensemble 只显示 Moonshine 错误（Vosk 正确字母仍接受）；T-SEQUENCE/T-FILL 错误字母进入下一个空槽位，T-SEGMENT 在字母行末尾显示警示槽位。
 - **iOS TTS 后恢复与播放按钮（ADR-0074）**：iOS/WebKit TTS 会静音采集流；`VoiceAdapter.resume()` 重建 `getUserMedia` 采集并保留 WebSocket，必要时等待下一次手势恢复；播放按钮按 speech 状态切换 `.is-speaking`，触摸端移除粘滞 hover。
 - **TTS 后语音恢复与 Vosk 先行（ADR-0071）**：`speech.js` 每 250ms 轮询 `synth.speaking/pending`，即使 `end` 丢失也约 0.5s 内恢复麦克风；`ensemble` 首个引擎 `started` 即放行音频，Vosk 先就绪时先开始识别，单边失败仍继续；TTS 暂停清空连接前 prebuffer，resume 时显式唤醒 suspended AudioContext；状态轮询须先观察到 speaking/pending 才复位，TTS 开始时清空语音 utterance 去重前缀。

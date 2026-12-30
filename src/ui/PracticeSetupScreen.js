@@ -10,6 +10,8 @@
 import { visibleUnitProgress } from './unitProgress.js';
 import { syncBadgeMarkup } from './SyncStatus.js';
 import { newWordsPerPractice } from '../core/practiceLimits.js';
+import { VOICE_STORAGE_KEY } from './VoiceController.js';
+import { sharedAudioSession } from '../input/audioSession.js';
 
 function escape(value) {
   return String(value)
@@ -274,6 +276,15 @@ export class PracticeSetupScreen {
     this.root.querySelector('[data-setup-exam]')?.addEventListener('click', () => this.onExam?.());
     this.root.querySelector('[data-setup-start]')?.addEventListener('click', async () => {
       if (this.loading || this.selectedUnits.size === 0) return;
+      // 用户手势内同步解锁整场共享 AudioContext；若上次开启了语音，顺手请求麦克风授权。
+      sharedAudioSession.unlock();
+      let voiceEnabled = false;
+      try {
+        voiceEnabled = globalThis.localStorage?.getItem(VOICE_STORAGE_KEY) === '1';
+      } catch { /* ignore storage failure */ }
+      if (voiceEnabled) {
+        void sharedAudioSession.primeMicrophone().catch(() => {});
+      }
       this.loading = true;
       this.render();
       try {

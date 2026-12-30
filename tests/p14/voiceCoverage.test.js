@@ -15,6 +15,9 @@ import { assert, assertMatch, test } from '../harness.js';
 const testsDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(testsDir, '..', '..');
 const screen = await readFile(path.join(root, 'src/ui/PracticeScreen.js'), 'utf8');
+const setupScreen = await readFile(path.join(root, 'src/ui/PracticeSetupScreen.js'), 'utf8');
+const speech = await readFile(path.join(root, 'src/ui/speech.js'), 'utf8');
+const audioSession = await readFile(path.join(root, 'src/input/audioSession.js'), 'utf8');
 const service = await readFile(path.join(root, 'tools/vosk/vosk_service.py'), 'utf8');
 const tokens = await readFile(path.join(root, 'styles/tokens.css'), 'utf8');
 
@@ -45,13 +48,33 @@ test('voiceCoverage：TTS 开始朗读时清空上一段语音的 utterance 去�
   assertMatch(screen, /#speech = createSpeechService\(\{[\s\S]*?if \(speaking\) \{[\s\S]*?this\.#voiceUtteranceFed = '';/);
 });
 
-test('voiceCoverage：iOS 不自动播放但预取音频，播放按钮由真实音频状态驱动', async () => {
+test('voiceCoverage：共享 AudioContext、手势解锁与音频预取，保留自动朗读', () => {
   assertMatch(screen, /#autoSpeakWord\(\)[\s\S]*?this\.#speech\.preloadWord\?\.\(word\);/);
-  assertMatch(screen, /isIOSAudioAutoplayRestricted\(\)\) return false;/);
-  const speech = await readFile(path.join(root, 'src/ui/speech.js'), 'utf8');
+  assert(!screen.includes('isIOSAudioAutoplayRestricted'), '不再直接关闭 iOS 自动朗读，改用已解锁的共享上下文');
+  assertMatch(screen, /#speech = createSpeechService\(\{\s*audioSession: sharedAudioSession,/);
+  assertMatch(screen, /#voice = createVoiceController\(\{[\s\S]*?audioSession: sharedAudioSession,/);
+  assertMatch(speech, /decodeAudioData/);
+  assertMatch(speech, /createBufferSource/);
+  assert(!speech.includes('new Audio'), '单词播放不使用 HTMLAudioElement');
   assertMatch(speech, /playWordAudio/);
   assertMatch(speech, /utterance\.addEventListener\?\.\('start', \(\) => \{[\s\S]*?setSpeaking\(true\);/);
   assertMatch(speech, /preloadWord/);
+  assertMatch(audioSession, /const unlock = \(\) => \{/);
+  assertMatch(audioSession, /source\.start\(0\)/);
+  assertMatch(setupScreen, /sharedAudioSession\.unlock\(\);/);
+  assertMatch(setupScreen, /if \(voiceEnabled\) \{[\s\S]*?sharedAudioSession\.primeMicrophone/);
+});
+
+test('voiceCoverage：Hear word 改为耳朵图标按钮，开启语音时同行显示头部语音状态按钮', () => {
+  assertMatch(screen, /const EAR_ICON = /);
+  assertMatch(screen, /sw-speech-button--icon/);
+  assert(!screen.includes('<span>Hear word</span>'), 'Hear word 按钮不再显示文字');
+  assertMatch(screen, /#voiceInlineButtonHtml\(/);
+  assertMatch(screen, /data-action="voice-status"/);
+  assertMatch(screen, /#voiceStatusIcon\(/);
+  assertMatch(screen, /statusButton\.dataset\.voiceState = status;/);
+  assertMatch(screen, /statusButton\.hidden = !this\.#voice\.enabled;/);
+  assertMatch(screen, /statusButton\.innerHTML = this\.#voiceStatusIcon\(status\);/);
 });
 
 test('voiceCoverage：错误识别字母在答案输入框内显示，并在正确字母到来时清除', () => {

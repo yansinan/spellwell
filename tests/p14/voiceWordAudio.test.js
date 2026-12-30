@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSpeechService } from '../../src/ui/speech.js';
+import { createAudioSession } from '../../src/input/audioSession.js';
 import { assert, assertEqual, test } from '../harness.js';
 
 const testsDir = path.dirname(fileURLToPath(import.meta.url));
@@ -19,18 +20,44 @@ class FakeUtterance {
   emit(type, event = {}) { this.listeners.get(type)?.(event); }
 }
 
-class FakeAudio {
+class FakeSource {
   constructor() {
-    this.src = '';
-    this.played = 0;
-    this.paused = 0;
-    this.listeners = new Map();
-    this.currentTime = 0;
+    this.buffer = null;
+    this.connected = false;
+    this.started = 0;
+    this.stopped = 0;
+    this.onended = null;
   }
-  addEventListener(type, fn) { this.listeners.set(type, fn); }
-  emit(type, event = {}) { this.listeners.get(type)?.(event); }
-  play() { this.played += 1; return Promise.resolve(); }
-  pause() { this.paused += 1; }
+  connect() { this.connected = true; }
+  disconnect() {}
+  start() { this.started += 1; }
+  stop() { this.stopped += 1; }
+}
+
+class FakeAudioContext {
+  constructor() {
+    this.state = 'running';
+    this.sampleRate = 16000;
+    this.destination = {};
+    this.sources = [];
+    this.resumeCount = 0;
+  }
+  async resume() { this.resumeCount += 1; this.state = 'running'; }
+  async decodeAudioData(bytes) { return { duration: 0.5, bytes: bytes.byteLength }; }
+  createBufferSource() { const source = new FakeSource(); this.sources.push(source); return source; }
+  createBuffer(seconds, length, rate) { return { seconds, length, rate }; }
+  async close() { this.state = 'closed'; }
+}
+
+function makeSession(context) {
+  return {
+    ensureContext: () => context,
+    getContext: () => context,
+    resume: async () => { if (context.state !== 'running') await context.resume(); return context; },
+    unlock: () => context,
+    primeMicrophone: async () => true,
+    close: () => {},
+  };
 }
 
 function fakeSynth() {
@@ -39,61 +66,93 @@ function fakeSynth() {
     speaking: false,
     pending: false,
     getVoices() { return []; },
-    speak(u) { this.spoken.push(u); this.speaking = true; },
-    cancel() { this.speaking = false; },
+    speak(u) { this.spoken.push(u); },
+    cancel() {},
     addEventListener() {},
   };
 }
 
-test('voiceWordAudio：单词优先走 /tts/word 音频，playing/ended 驱动语音暂停门控', async () => {
+async function flush(times = 12) {
+  for (let index = 0; index < times; index += 1) await Promise.resolve();
+}
+
+test('voiceWordAudio：单词用共享 AudioContext 播放缓存 mp3，不走 HTMLAudioElement', async () => {
+  const context = new FakeAudioContext();
   const synth = fakeSynth();
   const changes = [];
-  const audios = [];
-  class TrackedAudio extends FakeAudio {
-    constructor() { super(); audios.push(this); }
-  }
   const fetched = [];
   const service = createSpeechService({
     synth,
     Utterance: FakeUtterance,
     storage: null,
-    AudioCtor: TrackedAudio,
-    fetchImpl: (url, options) => { fetched.push({ url, options }); return Promise.resolve(); },
+    audioSession: makeSession(context),
+    fetchImpl: (url, options) => {
+      fetched.push({ url, options });
+      return Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
+    },
     onChange: (speaking) => changes.push(speaking),
   });
   service.preloadWord('desk');
   assertEqual(fetched[0].url, '/tts/word?text=desk&v=1');
   assertEqual(fetched[0].options.cache, 'force-cache');
+  await flush();
   assertEqual(service.speakWord('desk'), true);
-  assertEqual(audios[0].src, '/tts/word?text=desk&v=1');
-  assertEqual(audios[0].played, 1);
-  assertEqual(changes.length, 0);
-  audios[0].emit('playing');
+  await flush();
+  assertEqual(context.sources.length, 1);
+  assertEqual(context.sources[0].started, 1);
   assertEqual(changes[0], true);
-  audios[0].emit('ended');
+  context.sources[0].onended();
   assertEqual(changes.at(-1), false);
   assertEqual(synth.spoken.length, 0);
+  const speech = await readFile(path.join(root, 'src/ui/speech.js'), 'utf8');
+  assert(!speech.includes('AudioCtor'), '不再使用 HTMLAudioElement 播放单词');
+  assert(!speech.includes('new Audio'), '不再创建 Audio 元素');
 });
 
-test('voiceWordAudio：Audio.play 被自动播放策略拒绝时不暂停语音、不回退 SpeechSynthesis', async () => {
-  class BlockedAudio extends FakeAudio {
-    play() { this.played += 1; return Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' })); }
-  }
+test('voiceWordAudio：AudioContext 未解锁时回退 SpeechSynthesis，不提前暂停语音', async () => {
+  const context = new FakeAudioContext();
+  context.state = 'suspended';
+  const session = makeSession(context);
+  session.resume = async () => context; // resume 无法恢复
   const synth = fakeSynth();
   const changes = [];
   const service = createSpeechService({
     synth,
     Utterance: FakeUtterance,
     storage: null,
-    AudioCtor: BlockedAudio,
-    fetchImpl: null,
+    audioSession: session,
+    fetchImpl: () => Promise.resolve({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }),
     onChange: (speaking) => changes.push(speaking),
   });
   assertEqual(service.speakWord('cat'), true);
-  await Promise.resolve();
-  await Promise.resolve();
+  await flush();
   assertEqual(changes.length, 0);
-  assertEqual(synth.spoken.length, 0);
+  assertEqual(context.sources.length, 0);
+  assertEqual(synth.spoken.length, 1);
+});
+
+test('voiceWordAudio：共享 AudioSession 在手势内解锁并预取麦克风权限', async () => {
+  const contexts = [];
+  class TrackedContext extends FakeAudioContext {
+    constructor() { super(); contexts.push(this); }
+  }
+  let stopped = 0;
+  const mediaDevices = {
+    calls: 0,
+    async getUserMedia() {
+      this.calls += 1;
+      return { getTracks: () => [{ stop() { stopped += 1; } }] };
+    },
+  };
+  const session = createAudioSession({ AudioContextClass: TrackedContext, mediaDevices });
+  const context = session.unlock();
+  assertEqual(context, contexts[0]);
+  assertEqual(context.state, 'running');
+  assertEqual(context.sources.length, 1);
+  assertEqual(context.sources[0].started, 1);
+  assertEqual(await session.primeMicrophone(), true);
+  assertEqual(mediaDevices.calls, 1);
+  assertEqual(stopped, 1);
 });
 
 test('voiceWordAudio：服务端提供 /tts/word 缓存端点与长期浏览器缓存头', async () => {

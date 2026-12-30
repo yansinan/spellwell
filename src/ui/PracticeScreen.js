@@ -22,6 +22,7 @@ import { buildCompletionSummary } from './completionSummary.js';
 import { selectPrompt, selectRecallPrompt } from './promptSelector.js';
 import { createSpeechService } from './speech.js';
 import { createVoiceWrongGate } from './voiceWrongGate.js';
+import { sharedAudioSession } from '../input/audioSession.js';
 import { createVoiceController, voiceStatusLabel } from './VoiceController.js';
 import {
   advanceVoiceLetter,
@@ -65,18 +66,6 @@ function voiceBackendFromLocation() {
   return 'ensemble';
 }
 
-/**
- * iOS/iPadOS WebKit 默认阻止无用户手势的音频播放（speechSynthesis 和 Audio.play）。
- * 自动朗读在 iOS 上既播不出声，又可能影响麦克风，因此进入新题时不自动播放；
- * 音频仍会通过 preloadWord 预取，用户点击 Hear word 时同步播放。
- */
-function isIOSAudioAutoplayRestricted() {
-  const nav = globalThis.navigator;
-  if (!nav) return false;
-  const ua = String(nav.userAgent ?? '');
-  if (/iPad|iPhone|iPod/.test(ua)) return true;
-  return nav.platform === 'MacIntel' && Number(nav.maxTouchPoints) > 1;
-}
 }
 
 /**
@@ -93,6 +82,7 @@ function escapeHtml(value) {
 }
 
 const SPEAKER_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+const EAR_ICON = `<svg class="sw-speech-button__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6.5 9.5a5.5 5.5 0 0 1 11 0c0 2.6-1.5 3.9-2.8 5-1 1-1.7 1.8-1.7 3.2a2.5 2.5 0 0 1-5 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9.5 9.5a2.5 2.5 0 0 1 5 0c0 1.2-.7 1.9-1.5 2.5-1 .8-1.5 1.4-1.5 2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 
 
 export class PracticeScreen {
@@ -136,6 +126,7 @@ export class PracticeScreen {
   #voice = createVoiceController({
     sound: this.#sound,
     backend: this.#voiceBackend,
+    audioSession: sharedAudioSession,
     onTranscript: (text, event) => this.#applyVoiceTranscript(text, event),
     onPartial: (text, event) => this.#applyVoicePartial(text, event),
     onStateChange: (state) => {
@@ -149,6 +140,7 @@ export class PracticeScreen {
     },
   });
   #speech = createSpeechService({
+    audioSession: sharedAudioSession,
     onChange: (speaking) => {
       for (const button of this.#root?.querySelectorAll?.('[data-action="speak-word"], [data-action="speak-sentence"]') ?? []) {
         button.classList.toggle('is-speaking', speaking);
@@ -515,8 +507,8 @@ export class PracticeScreen {
     const hintHtml = hint ? `<p class="sw-practice__hint">${escapeHtml(hint)}</p>` : '';
     // 所有题型都显示播放入口；朗读作为拼写提示，不承担中英文对照考察。
     const speechButton = this.#speech.supported
-      ? `<div class="sw-speech-actions"><button type="button" class="sw-speech-button" data-action="speak-word" aria-label="Hear word">${SPEAKER_ICON}<span>Hear word</span></button></div>`
-      : `<div class="sw-speech-actions"><button type="button" class="sw-speech-button" disabled aria-disabled="true" title="Speech is not available in this browser" aria-label="Hear word unavailable">${SPEAKER_ICON}<span>Voice unavailable</span></button></div>`;
+      ? `<div class="sw-speech-actions"><button type="button" class="sw-speech-button sw-speech-button--icon" data-action="speak-word" aria-label="Hear word">${EAR_ICON}</button>${this.#voiceInlineButtonHtml()}</div>`
+      : `<div class="sw-speech-actions"><button type="button" class="sw-speech-button sw-speech-button--icon" disabled aria-disabled="true" title="Speech is not available in this browser" aria-label="Hear word unavailable">${EAR_ICON}</button>${this.#voiceInlineButtonHtml()}</div>`;
     const wordSpeechHtml = speechButton;
     const slots = isType
       ? this.#typeInputTemplate()
@@ -953,12 +945,44 @@ export class PracticeScreen {
     return `<button type="button" class="sw-sound sw-voice" data-action="voice" data-voice-state="${escapeHtml(status)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}"${disabled}>${escapeHtml(label)}</button>`;
   }
 
+  /** 语音开关旁、Hear word 同行的图标状态按钮；状态与右上角语音按钮同步。 */
+  #voiceInlineButtonHtml() {
+    const status = this.#voice.status;
+    const label = voiceStatusLabel(status);
+    const hidden = this.#voice.enabled ? '' : ' hidden';
+    return `<button type="button" class="sw-voice-status" data-action="voice-status" data-voice-state="${escapeHtml(status)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}" title="Voice input: ${escapeHtml(label)}"${hidden}>${this.#voiceStatusIcon(status)}</button>`;
+  }
+
+  /** 人头说话图标，用附加符号区分 listening / heard / connecting / error。 */
+  #voiceStatusIcon(status) {
+    const head = '<circle cx="8.5" cy="8" r="3" fill="currentColor"/><path d="M3 19c.6-3.4 2.8-5.2 5.5-5.2s4.9 1.8 5.5 5.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+    let mark = '';
+    if (status === 'listening') {
+      mark = '<path d="M14.5 7.2c1 .9 1.5 2.1 1.5 3.6s-.5 2.7-1.5 3.6M17.5 5.2c1.5 1.5 2.3 3.5 2.3 5.6s-.8 4.1-2.3 5.6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>';
+    } else if (status === 'heard') {
+      mark = '<path d="M15.5 8.2l2.1 2.1 3.6-4.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+    } else if (status === 'connecting' || status === 'retrying') {
+      mark = '<circle cx="15.5" cy="9" r="1" fill="currentColor"/><circle cx="18.5" cy="9" r="1" fill="currentColor"/><circle cx="21.5" cy="9" r="1" fill="currentColor"/>';
+    } else if (status === 'error') {
+      mark = '<path d="M18.5 5.8v5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18.5" cy="14" r="1.1" fill="currentColor"/>';
+    } else if (status === 'unavailable') {
+      mark = '<path d="M4.5 4.5l15 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>';
+    }
+    return `<svg class="sw-voice-status__icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">${head}${mark}</svg>`;
+  }
+
   #bindVoiceToggle() {
     const button = this.#root.querySelector('[data-action="voice"]');
-    if (!button) return;
-    if (button.dataset.voiceBound !== '1') {
+    if (button && button.dataset.voiceBound !== '1') {
       button.dataset.voiceBound = '1';
       button.addEventListener('click', () => {
+        void this.#voice.toggle();
+      });
+    }
+    for (const statusButton of this.#root.querySelectorAll('[data-action="voice-status"]')) {
+      if (statusButton.dataset.voiceBound === '1') continue;
+      statusButton.dataset.voiceBound = '1';
+      statusButton.addEventListener('click', () => {
         void this.#voice.toggle();
       });
     }
@@ -980,6 +1004,14 @@ export class PracticeScreen {
     } else {
       button.disabled = true;
       button.setAttribute('aria-disabled', 'true');
+    }
+    for (const statusButton of this.#root.querySelectorAll('[data-action="voice-status"]')) {
+      statusButton.hidden = !this.#voice.enabled;
+      statusButton.dataset.voiceState = status;
+      statusButton.setAttribute('aria-pressed', String(Boolean(this.#voice.enabled)));
+      statusButton.setAttribute('aria-label', `Voice input: ${label}`);
+      statusButton.setAttribute('title', `Voice input: ${label}`);
+      statusButton.innerHTML = this.#voiceStatusIcon(status);
     }
   }
 
@@ -1971,7 +2003,6 @@ export class PracticeScreen {
     const word = String(this.#current?.bundle?.word?.text ?? '');
     this.#speech.preloadWord?.(word);
     if (!this.#speech.supported) return false;
-    if (isIOSAudioAutoplayRestricted()) return false;
     const specId = this.#current?.spec?.specId;
     // 首轮 voice 列表可能还没就绪；等待 voiceschanged，避免先用默认音色。
     await this.#speech.ready();
@@ -2001,7 +2032,8 @@ export class PracticeScreen {
     const sentence = this.#current?.bundle?.sentences?.[0]?.text;
     return `
       <div class="sw-feedback__speech">
-        <button type="button" class="sw-speech-button" data-action="speak-word" aria-label="Hear word">${SPEAKER_ICON}<span>Hear word</span></button>
+        <button type="button" class="sw-speech-button sw-speech-button--icon" data-action="speak-word" aria-label="Hear word">${EAR_ICON}</button>
+        ${this.#voiceInlineButtonHtml()}
         ${sentence ? `<button type="button" class="sw-speech-button sw-speech-button--secondary" data-action="speak-sentence" aria-label="Hear sentence">${SPEAKER_ICON}<span>Hear sentence</span></button>` : ''}
       </div>
     `;
@@ -2014,6 +2046,7 @@ export class PracticeScreen {
     container?.querySelector('[data-action="speak-sentence"]')?.addEventListener('click', () => {
       this.#speakSentence();
     });
+    this.#bindVoiceToggle();
   }
 
   #scheduleRepair(result, spec) {

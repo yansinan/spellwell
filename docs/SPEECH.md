@@ -1,16 +1,19 @@
 # 单词与例句朗读
 
 单词朗读优先使用服务端缓存的 mp3（`/tts/word?text=word`，代理 Easy TTS/Edge TTS），
-例句与字母仍使用浏览器原生 `speechSynthesis`；音频接口失败时回退 speechSynthesis。
+通过整场共享的 AudioContext `decodeAudioData` + `AudioBufferSourceNode` 播放（不用
+HTMLAudioElement）；例句与字母仍使用浏览器原生 `speechSynthesis`；音频接口失败时回退 speechSynthesis。
 
 ## 行为
 
 - 单词：通过 `/tts/word` 播放 Edge TTS `en-US-JennyNeural`（`rate=-10`）的完整 mp3，
   服务端内存缓存最多 512 个词、Easy TTS 自身磁盘缓存、浏览器长期 HTTP 缓存；
   题目渲染时预取当前词音频；接口失败回退 speechSynthesis（语速约 `0.86`）；
-- iOS/iPadOS 进入新题不自动播放（自动播放被拦截且会误暂停语音），但会预取；
-  点击 Hear word 在用户手势内同步播放；桌面端仍尝试自动朗读，只有真实开始播放
-  （utterance `start` 或 audio `playing`）才暂停语音，播放中被拦截不会影响麦克风；
+- 整场音频会话：开始练习按钮、右上角语音按钮的手势内解锁共享 AudioContext；
+  若上次开启了语音，开始练习点击时同时预取麦克风权限；进入新题自动朗读会复用该
+  已解锁上下文；未解锁时播放失败会回退且不提前暂停语音；
+- Hear word 只显示耳朵图标；语音开启时在同一行动态显示人头语音状态图标按钮，
+  状态与右上角语音按钮同步（listening 波纹、heard 勾、connecting 圆点、error 感叹号）；
 - 例句：完整句子朗读，保留标点，语速约 `0.94`；
 - 题面出现时（非 iOS 自动播放；iOS 仅预取）朗读目标词（仅答前可见词的题型）；
 - 答对/答错后自动朗读正确单词；

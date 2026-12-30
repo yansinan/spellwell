@@ -1,6 +1,6 @@
 # ADR-0076：单词朗读缓存与 iOS 自动播放策略
 
-- 状态：Accepted（分支 `feat/p14-voice-ensemble`）
+- 状态：Superseded in part（HTMLAudioElement 与 iOS 关闭自动朗读部分由 ADR-0077 取代；缓存/预取仍有效）
 - 日期：2026-12-30
 - 影响条款：R-VOICE-18
 - 相关文件：`tools/serve.mjs`、`docker-compose.yml`、`src/ui/speech.js`、`src/ui/PracticeScreen.js`

@@ -207,7 +207,7 @@ node tools/release.mjs release -m "提交说明"
 - 未到期词不 filler 补题；未 mastered 进度封顶（learning 88/reviewing 92/probe 96）；见 ADR-0039。
 - 单元选择按年级/学期分组，每个序列以最后一个已练单元推导下一个新单元；未启动序列不显示；序列练到末尾时激活下一学期；见 ADR-0039。
 - 首次错词在本轮后半段换题型强化一次；不额外写状态；见 ADR-0040。
-- 朗读使用 `src/ui/speech.js`：单词优先 `/tts/word` 缓存音频（Easy TTS，服务端/浏览器缓存），失败回退原生 speechSynthesis；例句/字母仍用 speechSynthesis。iOS/iPadOS 不自动朗读但预取当前词，点击 Hear word 手势内同步播放；桌面端尝试自动朗读但只在真实播放开始后暂停语音（ADR-0076）；首轮等待 voice 就绪；字母块点击朗读；见 docs/SPEECH.md。
+- 朗读使用 `src/ui/speech.js` + `src/input/audioSession.js`：整场共享一个 AudioContext，单词通过 Web Audio `decodeAudioData` + `AudioBufferSourceNode` 播放 `/tts/word` 缓存音频（Easy TTS，服务端/浏览器缓存），失败回退 speechSynthesis；不用 HTMLAudioElement；开始练习按钮（及开启语音按钮）在手势内解锁共享上下文，上次开启语音时预取麦克风权限（ADR-0077）；自动朗读保留，只有真实开始播放才暂停语音；Hear word 为耳朵图标按钮，语音开启时同行显示人头语音状态图标按钮并同步右上角状态；首轮等待 voice 就绪；字母块点击朗读；见 docs/SPEECH.md。
 - 后台做题分析只读 attempts/wordStates，不改状态；场次按 30 分钟间隔估算；练习场次可展开错误详情；见 `src/admin/HistoryAnalytics.js`。
 - T-MATCH 必须选全正确词，界面明确提示；全键盘使用方向键 + Enter/Space + 焦点恢复；见 ADR-0042/0043。
 - 方向键在焦点丢失/停在操作按钮上时仍可用：→ 落第一个答案控件，← 落最后一个；组内剩一个控件时退化为全部答案控件循环（不进入 Clear / Don't know）；见 ADR-0043 补充与 ADR-0060。

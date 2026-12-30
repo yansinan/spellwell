@@ -102,3 +102,4 @@
 | [0074](0074-ios-tts-mic-recovery-and-speak-button.md) | iOS TTS 后重建麦克风采集与播放按钮状态 | Accepted | iOS/异常音频 TTS 后重建 capture、保留 WebSocket；播放按钮按 speech 状态恢复 |
 | [0075](0075-wrong-letter-hold-and-source-filter.md) | 错误字母显示节流与来源过滤 | Accepted | 600ms hold；ensemble 只显示 Moonshine 错误；T-SEQUENCE/T-FILL/T-SEGMENT 槽位内显示 |
 | [0076](0076-word-tts-cache-and-ios-autoplay.md) | 单词朗读缓存与 iOS 自动播放策略 | Accepted | `/tts/word` 代理 Easy TTS + 内存/浏览器缓存；iOS 不自动朗读但预取，点击手势播放 |
+| [0077](0077-shared-audio-context-and-voice-status-ui.md) | 共享 AudioContext、手势解锁与语音状态按钮 | Accepted | 播放/采集共用 AudioContext；Start/语音按钮手势解锁；Hear word 耳朵图标 + 行内语音状态图标 |
