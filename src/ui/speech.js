@@ -55,11 +55,17 @@ export function createSpeechService({
   let voice = null;
   let activeUtterance = null;
   let activeTimer = null;
+  let pollTimer = null;
   let speaking = false;
   const clearActiveTimer = () => {
-    if (activeTimer === null) return;
-    clearTimeoutImpl(activeTimer);
-    activeTimer = null;
+    if (activeTimer !== null) {
+      clearTimeoutImpl(activeTimer);
+      activeTimer = null;
+    }
+    if (pollTimer !== null) {
+      clearTimeoutImpl(pollTimer);
+      pollTimer = null;
+    }
   };
   const setSpeaking = (value) => {
     if (speaking === value) return;
@@ -154,6 +160,25 @@ export function createSpeechService({
         if (activeUtterance === utterance) finish();
       }, estimate);
       if (activeTimer && typeof activeTimer.unref === 'function') activeTimer.unref();
+      // 部分浏览器/语音包不触发 utterance 的 end（尤其被系统打断或后台标签），
+      // 额外轮询 synth 状态；连续两次确认不再说话就复位，避免麦克风永久暂停。
+      let silentPolls = 0;
+      const poll = () => {
+        if (activeUtterance !== utterance) return;
+        if (!synth.speaking && !synth.pending) {
+          silentPolls += 1;
+          if (silentPolls >= 2) {
+            finish();
+            return;
+          }
+        } else {
+          silentPolls = 0;
+        }
+        pollTimer = setTimeoutImpl(poll, 250);
+        if (pollTimer && typeof pollTimer.unref === 'function') pollTimer.unref();
+      };
+      pollTimer = setTimeoutImpl(poll, 250);
+      if (pollTimer && typeof pollTimer.unref === 'function') pollTimer.unref();
       return true;
     } catch (error) {
       console.warn('[SpellWell] speech unavailable', error);

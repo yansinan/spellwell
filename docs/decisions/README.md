@@ -74,6 +74,7 @@
 | [0068](0068-spellwell-back-to-x1tablet.md) | SpellWell 整站迁回 X1 Tablet | Accepted | X1 运行完整 Compose；serverhome/fa nginx 指向 X1；dewfor `/en`、`/vosk` 跳转 fa；Helix 容器与自定义镜像已清理 |
 | [0069](0069-vosk-moonshine-ensemble.md) | Vosk + Moonshine 聚合语音后端 | Accepted | `/ensemble/asr` 同时 fanout 两个引擎并合并事件；前端默认聚合，`?voice=vosk`/`?voice=moonshine` 回退 |
 | [0070](0070-moonshine-onset-optimization.md) | Moonshine 起始首字优化 | Accepted | VoiceAdapter 连接前缓存 1.5s 音频补发；VAD threshold 0.45、window 0.3、lookbehind 12288 |
+| [0071](0071-tts-recovery-and-vosk-first-start.md) | TTS 后恢复与 Vosk 先行放行 | Accepted | speech.js 轮询 synth 状态快速复位；ensemble 首个引擎 started 即放行音频 |
 | [0068](0068-spellwell-back-to-x1tablet.md) | SpellWell 整站迁回 X1 Tablet | Accepted | X1 运行完整 Compose；serverhome/fa/dewfor nginx 指向 X1；Helix 容器与自定义镜像已清理 |
 | [0040](0040-in-session-repair.md) | 当次错题后半段换题型强化 | Accepted | 首次错词插入同词不同题型；最多一次 |
 | [0041](0041-snapshot-sync.md) | 浏览器 IndexedDB 快照同步 | Accepted | /sync 代理；浏览器 merge；离线容错 |

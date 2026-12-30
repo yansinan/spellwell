@@ -159,6 +159,13 @@ class AggregateSession:
             )
         return True
 
+    async def maybe_send_stopped(self):
+        if len(self.stopped) == len(BACKENDS) and not self.stopped_sent:
+            self.stopped_sent = True
+            await self.send_client(
+                {"type": "stopped", "stream_id": self.stream_id}
+            )
+
     async def relay(self, name, connection):
         try:
             async for message in connection:
@@ -173,7 +180,9 @@ class AggregateSession:
                 event_type = event.get("type")
                 if event_type == "started":
                     self.started.add(name)
-                    if len(self.started) == len(BACKENDS) and not self.started_sent:
+                    # 任意一个引擎就绪就放行音频：Vosk 先就绪时可立刻拿到开头音频，
+                    # Moonshine 的 start 已先发送，后续音频仍按顺序进入它的流。
+                    if self.started and not self.started_sent:
                         self.started_sent = True
                         await self.send_client(
                             {
@@ -202,11 +211,7 @@ class AggregateSession:
                         )
                 elif event_type == "stopped":
                     self.stopped.add(name)
-                    if len(self.stopped) == len(BACKENDS) and not self.stopped_sent:
-                        self.stopped_sent = True
-                        await self.send_client(
-                            {"type": "stopped", "stream_id": self.stream_id}
-                        )
+                    await self.maybe_send_stopped()
                 elif event_type == "error":
                     log(name, "error", event.get("message"))
         except websockets.ConnectionClosed:
@@ -217,22 +222,19 @@ class AggregateSession:
             log(name, "relay failed", error)
         finally:
             self.upstreams.pop(name, None)
-            if (
-                not self.closing
-                and not self.stop_requested
-                and not self.started_sent
-                and len(self.upstreams) < len(BACKENDS)
-            ):
+            if self.stop_requested:
+                self.stopped.add(name)
+                await self.maybe_send_stopped()
+            elif not self.closing and not self.upstreams:
                 await self.send_client(
-                    {"type": "error", "message": f"{name} stopped during startup"}
-                )
-                try:
-                    await self.ws.close()
-                except Exception:  # noqa: BLE001
-                    pass
-            elif not self.closing and not self.stop_requested and not self.upstreams:
-                await self.send_client(
-                    {"type": "error", "message": "all ASR backends closed"}
+                    {
+                        "type": "error",
+                        "message": (
+                            f"{name} stopped during startup"
+                            if not self.started_sent
+                            else "all ASR backends closed"
+                        ),
+                    }
                 )
                 try:
                     await self.ws.close()
@@ -255,15 +257,21 @@ class AggregateSession:
         self.stop_requested = True
         connections = list(self.upstreams.values())
         if not connections:
-            await self.send_client({"type": "stopped", "stream_id": self.stream_id})
+            for name in BACKENDS:
+                self.stopped.add(name)
+            await self.maybe_send_stopped()
             return
-        for connection in connections:
+        for name, connection in list(self.upstreams.items()):
             try:
                 await connection.send(
                     json.dumps({"type": "stop", "stream_id": self.stream_id})
                 )
             except Exception:  # noqa: BLE001
                 pass
+        for name in BACKENDS:
+            if name not in self.upstreams:
+                self.stopped.add(name)
+        await self.maybe_send_stopped()
 
 
 async def handler(ws):

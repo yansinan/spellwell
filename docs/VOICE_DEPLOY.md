@@ -17,6 +17,8 @@
   （由 EdgeOne→fa→X1 Tablet 承载，不再反代，后续不再改 dewfor）。
 - Moonshine 起始首字优化（ADR-0070）：VoiceAdapter 在连接前缓存 1.5s 音频；
   Moonshine VAD 使用 threshold=0.45、window=0.3、lookbehind=12288。
+- TTS 后语音恢复与 Vosk 先行（ADR-0071）：`speech.js` 轮询 synth 状态，
+  end 丢失也能约 0.5s 恢复；ensemble 首个引擎 started 即放行音频。
 - Helix 上的旧 SpellWell 三个容器、Compose 网络和 `spellwell-vosk:local`、
   `spellwell-moonshine:local` 镜像已清理；Helix 工作区源码/模型保留用于开发。
 - 验证：`/ensemble/health` 两个上游均 ok；serverhome/fa 的 `/moonshine/health` 返回 X1 的 `moonshine-letters`；

@@ -24,9 +24,11 @@ function makeSynth() {
   return {
     spoken: [],
     cancelled: 0,
+    speaking: false,
+    pending: false,
     getVoices() { return []; },
-    speak(utterance) { this.spoken.push(utterance); },
-    cancel() { this.cancelled += 1; },
+    speak(utterance) { this.spoken.push(utterance); this.speaking = true; },
+    cancel() { this.cancelled += 1; this.speaking = false; },
     addEventListener() {},
   };
 }
@@ -70,5 +72,37 @@ test('朗读：移动端不触发 end 时看门狗仍会复位，避免语音永
   const timer = timers.find((item) => !item.cancelled);
   assert(timer);
   timer.fn();
+  assertDeepEqual(changes, [true, false]);
+});
+
+test('朗读：end 丢失但 synth 已停止时，状态轮询会在约 0.5 秒内复位', () => {
+  const synth = makeSynth();
+  const changes = [];
+  const timers = [];
+  const service = createSpeechService({
+    synth,
+    Utterance: FakeUtterance,
+    storage: null,
+    onChange: (speaking) => changes.push(speaking),
+    setTimeoutImpl: (fn, ms) => {
+      const timer = { fn, ms, cancelled: false };
+      timers.push(timer);
+      return timer;
+    },
+    clearTimeoutImpl: (timer) => {
+      if (timer) timer.cancelled = true;
+    },
+  });
+  service.speakWord('book');
+  synth.speaking = false;
+  synth.pending = false;
+  // 先触发第一轮轮询：仍在沉默计数中；第二轮确认后复位。
+  const first = timers.find((item) => item.ms === 250 && !item.cancelled);
+  assert(first);
+  first.fn();
+  assertDeepEqual(changes, [true]);
+  const second = timers.find((item) => item.ms === 250 && !item.cancelled && item !== first);
+  assert(second);
+  second.fn();
   assertDeepEqual(changes, [true, false]);
 });
