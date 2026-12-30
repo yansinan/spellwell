@@ -383,6 +383,32 @@ test('VoiceAdapter：连接完成前的开头音频会缓存并在 started 后�
   adapter.abort();
 });
 
+test('VoiceAdapter：TTS 暂停丢弃开头缓存，恢复时唤醒 suspended AudioContext', async () => {
+  const fakes = makeFakes();
+  const adapter = createAdapter(fakes, {}, {
+    url: undefined,
+    backend: 'ensemble',
+    location: { protocol: 'https:', host: 'example.test' },
+  });
+  const startPromise = adapter.start();
+  await flush();
+  const socket = fakes.createdSockets[0];
+  const context = fakes.contexts[0];
+  context.processor.onaudioprocess({
+    inputBuffer: { getChannelData: () => new Float32Array([0.25, -0.25]) },
+  });
+  assert(adapter.prebuffer.length > 0);
+  adapter.pause();
+  assertEqual(adapter.prebuffer.length, 0);
+  context.state = 'suspended';
+  adapter.resume();
+  await flush();
+  assertEqual(context.state, 'running');
+  socket.serverMessage({ type: 'started', stream_id: adapter.streamId });
+  await startPromise;
+  adapter.abort();
+});
+
 test('VoiceAdapter：掉线后保留媒体并退避重连，重连使用新 streamId', async () => {
   const fakes = makeFakes();
   const states = [];

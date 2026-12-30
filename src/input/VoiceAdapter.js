@@ -623,14 +623,28 @@ export class VoiceAdapter {
     }, delay);
   }
 
-  /** 暂停发送音频（朗读/TTS 期间），保留连接。 */
+  /** 暂停发送音频（朗读/TTS 期间），保留连接；丢弃连接前缓存的开头音频。 */
   pause() {
     this.streaming = false;
+    this.prebuffer = [];
+    this.prebufferBytes = 0;
   }
 
   /** 恢复发送音频。 */
   resume() {
-    if (this.active && !this.stopRequested) this.streaming = true;
+    if (!this.active || this.stopRequested) return;
+    this.streaming = true;
+    // 部分移动浏览器在 speechSynthesis 播放期间会 suspend AudioContext；
+    // 仅恢复 streaming 标志不够，需要显式唤醒音频上下文，否则 mic 看似在听但不再产出音频。
+    const context = this.context;
+    if (context && context.state !== 'running' && typeof context.resume === 'function') {
+      try {
+        const resumed = context.resume();
+        if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+      } catch {
+        // 浏览器会等到下一次用户手势；不要阻塞恢复流程。
+      }
+    }
   }
 
   /**

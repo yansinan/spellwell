@@ -24,7 +24,7 @@
   浏览器音频块 1024 samples；模型可通过 `MOONSHINE_MODEL_ARCH` 切
   tiny/small/medium streaming，`download-model.sh` 支持三种模型。
   前端默认语音后端切换为 Moonshine small-streaming（`?voice=vosk` 可回退 Vosk）。
-- **TTS 后语音恢复与 Vosk 先行（ADR-0071）**：`speech.js` 每 250ms 轮询 `synth.speaking/pending`，即使 `end` 丢失也约 0.5s 内恢复麦克风；`ensemble` 首个引擎 `started` 即放行音频，Vosk 先就绪时先开始识别，单边失败仍继续。
+- **TTS 后语音恢复与 Vosk 先行（ADR-0071）**：`speech.js` 每 250ms 轮询 `synth.speaking/pending`，即使 `end` 丢失也约 0.5s 内恢复麦克风；`ensemble` 首个引擎 `started` 即放行音频，Vosk 先就绪时先开始识别，单边失败仍继续；TTS 暂停清空连接前 prebuffer，resume 时显式唤醒 suspended AudioContext。
 - **Moonshine 起始首字优化（ADR-0070）**：`VoiceAdapter` 在连接 `started` 前缓存约 1.5s 开头 PCM 并在连接后补发；Moonshine VAD 调整 `threshold=0.45`、`window=0.3`、`lookbehind=12288`；X1 实测去静音 `A B C` 首个 Moonshine 事件为 `a`。
 - **Vosk + Moonshine 聚合并行（ADR-0069，`feat/p14-voice-ensemble`）**：新增
   `tools/ensemble` 聚合 sidecar（`spellwell-ensemble`，127.0.0.1:8769，

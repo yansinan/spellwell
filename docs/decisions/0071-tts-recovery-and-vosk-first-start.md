@@ -25,6 +25,10 @@
    健康。一个引擎启动失败时保留另一个继续工作，两个都断开才报错。
 3. 前端继续按目标当前位置只接受正确字母；Vosk 的 partial/final 与 Moonshine
    的 final 共同参与，不需要额外的服务端判分。
+4. 补充 TTS 期间的音频上下文防护：`VoiceAdapter.pause()` 丢弃连接前 prebuffer，
+   避免 TTS 前的旧音频在 TTS 后才被补发；`VoiceAdapter.resume()` 在
+   `AudioContext.state !== running` 时显式 `resume()`，防止某些移动浏览器在
+   speechSynthesis 播放期间挂起 AudioContext 后麦克风一直不出音频。
 
 ## 验证
 
@@ -33,7 +37,8 @@
 - `tests/p14/ensembleSidecar.test.js` 检查聚合服务与代理；X1 Tablet 实测
   `/ensemble/asr` `started` 约 76ms（先由 Vosk 放行），最终两个 source 均收到
   final，且 `A B C` 音频经聚合后首字母可正常进入；
-- 门禁：`p14 gate 438 passed`。
+- 新增单元测试验证暂停清空 prebuffer、resume 唤醒 suspended AudioContext；
+- 门禁：`p14 gate 439 passed`。
 
 ## 后果
 
