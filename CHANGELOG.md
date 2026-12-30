@@ -27,6 +27,7 @@
 - **语音只做逐字母拼写（ADR-0072）**：取消目标词/单位/选项整词热词；Vosk grammar 固定 26 字母 + `[unk]`，Moonshine 不再把普通整词拆成字母，`extractVoiceLetters` 忽略多字母 word token。
 - **错误识别字母可视化（ADR-0073）**：错误字母直接出现在答案输入框值中并以 `--sw-wrong` 警示色显示（不再单独放徽标），正确字母到来后替换；非输入题型保留 inline `!` 徽标。
 - **iOS 动态视口（ADR-0088）**：触屏 kiosk 与 `.sw-practice` 改为 `100dvh`（保留 `100%` 回退），首界面在 Safari 底部工具栏上方仍能看到开始按钮和链接；增加底部 safe-area padding；
+- **拼读半速调整（ADR-0086）**：`TTS_SPELL_RATE` 从 0 调到 -50（半速），`D E S K, desk` 单条拼读音频时长约 5.184s；
 - **年级学期块折叠收缩（ADR-0087）**：`.sw-setup__terms` 使用 `align-content:start`/`grid-auto-rows:max-content`，details 折叠立即按摘要高度收缩；所有学期块共用同一内部滚动容器，页面仍单屏不滚动；
 - **整页拖动锁定、音标与拼读语速（ADR-0086）**：触屏 kiosk body fixed/100% 防止主面板拖动拉伸；音标移到中文翻译下一行；`/tts/spell` 改为 `D E S K, desk` 空格分隔并默认 rate 0，拼读音频 4.128s→2.616s；
 - **手机单屏与翻译拼音（ADR-0085）**：首界面移除大标题，简单/挑战与开始按钮合并为「开始练习」「开始挑战」（两者均同步解锁共享 AudioContext）；单元按钮去掉年级前缀并改网格，单元区内部滚动，页面不纵向滚动；答题页移除题型/本轮标题，中文翻译逐字上方显示静态拼音；

@@ -225,6 +225,7 @@ test('voiceWordAudio：服务端提供 /tts/word 缓存端点与长期浏览器�
   assert(serve.includes('wordAudioCache'));
   assert(serve.includes('TTS_WORD_URL'));
   assert(serve.includes('TTS_SPELL_RATE'));
+  assert(serve.includes('TTS_SPELL_RATE ?? -50'));
   assert(serve.includes("join(' ')") || serve.includes('join(\' \')'), '拼读字母用连续空格分隔');
   assert(serve.includes("pathname === '/tts/spell'"));
 });

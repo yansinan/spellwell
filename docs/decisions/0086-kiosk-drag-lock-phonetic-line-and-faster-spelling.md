@@ -30,8 +30,8 @@
      font-size 16px；音标位于拼音/汉字下方、Hear word 与提示语上方。
 3. **拼读更连续**：
    - 服务端 `/tts/spell` 拼读文本改为空格分隔 `D E S K, desk`（不再每个字母后逗号停顿）；
-   - 新增 `TTS_SPELL_RATE`（默认 `0`，单词朗读仍 `TTS_WORD_RATE=-10`），缓存 key 包含
-     实际 rate 与 phrase；`docker-compose.yml` 增加 `TTS_SPELL_RATE=0`；
+   - 新增 `TTS_SPELL_RATE`（默认 `-50` 半速，单词朗读仍 `TTS_WORD_RATE=-10`），缓存 key 包含
+     实际 rate 与 phrase；`docker-compose.yml` 增加 `TTS_SPELL_RATE=-50`；
    - 前端 `/tts/spell` URL/预取/播放逻辑不变，只取更快更连续的音频。
 
 ## 验证
@@ -44,7 +44,9 @@
 - Easy TTS 实测 desk：
   - `D, E, S, K, desk` + rate -10 → 4.128s；
   - `D E S K, desk` + rate 0 → 2.616s；
+  - `D E S K, desk` + rate -50（半速）→ 5.184s；
 - X1 `/tts/spell?word=desk` 返回 15696 bytes、ffprobe 2.616s；缓存命中 0.001s；
+  rate -50 后 `/tts/spell` 重新生成，ffprobe 5.184s；
   已重建 X1 `spellwell` 容器使新 env/端点生效。
 - `--phase=p14` 通过。
 
@@ -52,4 +54,4 @@
 
 - 手机上首界面不能再被拖动/拉伸，只有单元列表内部滚动；
 - 翻译、音标、操作按钮层级更清晰；
-- 答对拼读字母更紧凑，单条音频时长从 4.128s 降到 2.616s。
+- 答对拼读字母更紧凑，单条音频时长从 4.128s 降到 2.616s；随后按用户要求调整到 rate -50（半速，约 5.184s）。
