@@ -339,8 +339,10 @@ test('VoiceAdapter：Vosk 协议发送 grammar、partial/final 与 stop/stopped'
 test('VoiceAdapter：Vosk 音频发送受 pause/resume 控制，stop 释放麦克风', async () => {
   const fakes = makeFakes();
   const states = [];
+  const levels = [];
   const adapter = createAdapter(fakes, {
     onState: (state) => states.push(state),
+    onLevel: (level) => levels.push(level),
   });
   const startPromise = adapter.start();
   await flush();
@@ -355,13 +357,17 @@ test('VoiceAdapter：Vosk 音频发送受 pause/resume 控制，stop 释放麦�
   send();
   const afterSend = socket.sent.length;
   assert(socket.sent.at(-1) instanceof ArrayBuffer);
+  assert(levels.length > 0, '正常聆听时音频回调会更新音量');
 
   adapter.pause();
+  const afterPauseLevels = levels.length;
   send();
   assertEqual(socket.sent.length, afterSend);
+  assertEqual(levels.length, afterPauseLevels, '朗读暂停期间不再处理音频');
   adapter.resume();
   send();
   assertEqual(socket.sent.length, afterSend + 1);
+  assert(levels.length > afterPauseLevels, '恢复后重新处理音频');
 
   const stopPromise = adapter.stop();
   assertEqual(JSON.parse(socket.sent.at(-1)).type, 'stop');
