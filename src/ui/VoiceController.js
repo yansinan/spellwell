@@ -106,7 +106,10 @@ export function createVoiceController({
       onState: (state) => handleAdapterState(state),
       onFinal: (event) => handleFinal(event),
       onInterim: (text, event) => handleInterim(text, event),
-      onError: (code, message) => { lastError = { code, message }; },
+      onError: (code, message) => {
+        lastError = { code, message };
+        if (code === 'network' || code === 'server') updateAvailability(false);
+      },
       onLevel: (level) => {
         lastLevel = Number.isFinite(level) ? Math.max(0, Math.min(1, level)) : 0;
         try { onLevel?.(lastLevel); } catch { /* ignore */ }

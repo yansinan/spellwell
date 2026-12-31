@@ -63,6 +63,7 @@ function makeHarness({ supported = true, healthOk = true, startRejects = false }
       emitFinal(text) { handlers.onFinal?.({ text, final: true }); },
       emitPartial(text, event) { handlers.onInterim?.(text, event); },
       emitState(state) { handlers.onState?.(state); },
+      emitError(code) { handlers.onError?.(code, code); },
     };
     latest = adapter;
     return adapter;
@@ -264,6 +265,9 @@ test('VoiceController：ASR 健康检查失败时 available=false，恢复后 av
   harness.getAdapter().emitState('listening');
   assertEqual(controller.available, true);
   assertEqual(states.at(-1), true);
+  harness.getAdapter().emitError('network');
+  assertEqual(controller.available, false);
+  assertEqual(states.at(-1), false);
   await controller.toggle();
 });
 
