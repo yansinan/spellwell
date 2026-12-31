@@ -20,7 +20,7 @@ ADR-0083 采用“speechSynthesis 逐字母（`D, E, S, K`）+ 单词 mp3 两段
    - 服务端内存缓存 512、Easy TTS 磁盘缓存、浏览器 `immutable` 长缓存；
    - `/tts/word` 行为不变。
 2. 前端 `speech.js`：
-   - 新增 `spellAudioUrl(text)`（当前 `/tts/spell?word=...&v=2`，语速调整后递增版本避免旧音频长期缓存）；
+   - 新增 `spellAudioUrl(text)`（当前 `/tts/spell?word=...&v=3`，语速调整后递增版本避免旧音频长期缓存）；
    - 音频字节/解码缓存改为按 URL 复用（`getAudioBytes/getAudioBuffer`）；
    - `playWordAudio` 支持 `url`、`fallbackText`、`timeoutMs` 参数；拼读音频仍经过
      首尾静音裁剪与 AnalyserNode 波形/时长看门狗；
@@ -43,7 +43,7 @@ ADR-0083 采用“speechSynthesis 逐字母（`D, E, S, K`）+ 单词 mp3 两段
     `/tts/word?text=cat`；进入下一题后再预取 `/tts/spell?word=cat`；
   - 答对复述期间 `spoken=[]`（未调用 speechSynthesis），只有单条拼读音频；
   - 复述完成后约 3.29s 自动进入 `2 / 2` 下一题；
-- `tests/p14/voiceWordAudio.test.js`：`speakSpellingWord` 请求 `/tts/spell?word=desk&v=2`、
+- `tests/p14/voiceWordAudio.test.js`：`speakSpellingWord` 请求 `/tts/spell?word=desk&v=3`、
   0 个 utterance、1 个 AudioBufferSource、onended 后 onDone 一次；
 - `tests/p14/voiceCoverage.test.js`：`phrase = ...`、`url: spellAudioUrl(clean)`、
   `preloadSpellingWord` 守卫；

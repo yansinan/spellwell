@@ -45,7 +45,7 @@ services:
       - TTS_WORD_URL=http://100.66.66.102:4011/api/tts
       - TTS_WORD_VOICE=en-US-JennyNeural
       - TTS_WORD_RATE=-10
-      - TTS_SPELL_RATE=-10
+      - TTS_SPELL_RATE=-20
     depends_on:
       - vosk
       - moonshine

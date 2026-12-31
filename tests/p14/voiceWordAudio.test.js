@@ -162,7 +162,7 @@ test('voiceWordAudio：答对复述先逐字母再播放单词音频', async () 
   let done = 0;
   assertEqual(service.speakSpellingWord('desk', { onDone: () => { done += 1; } }), true);
   await flush();
-  assertEqual(fetched[0], '/tts/spell?word=desk&v=2');
+  assertEqual(fetched[0], '/tts/spell?word=desk&v=3');
   assertEqual(utterances.length, 0);
   assertEqual(context.sources.length, 1);
   assertEqual(context.sources[0].started, 1);
@@ -225,7 +225,7 @@ test('voiceWordAudio：服务端提供 /tts/word 缓存端点与长期浏览器�
   assert(serve.includes('wordAudioCache'));
   assert(serve.includes('TTS_WORD_URL'));
   assert(serve.includes('TTS_SPELL_RATE'));
-  assert(serve.includes('TTS_SPELL_RATE ?? -10'));
+  assert(serve.includes('TTS_SPELL_RATE ?? -20'));
   assert(serve.includes("join(' ')") || serve.includes('join(\' \')'), '拼读字母用连续空格分隔');
   assert(serve.includes("pathname === '/tts/spell'"));
 });

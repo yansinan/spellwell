@@ -60,7 +60,7 @@ export function createSpeechService({
   onPlaybackStateChange = null,
   onLevelChange = null,
   wordAudioUrl = (text) => `/tts/word?text=${encodeURIComponent(String(text ?? '').toLowerCase())}&v=1`,
-  spellAudioUrl = (text) => `/tts/spell?word=${encodeURIComponent(String(text ?? '').toLowerCase())}&v=2`,
+  spellAudioUrl = (text) => `/tts/spell?word=${encodeURIComponent(String(text ?? '').toLowerCase())}&v=3`,
 } = {}) {
   const supported = Boolean(synth && Utterance && typeof synth.speak === 'function');
   let voices = [];
@@ -509,7 +509,7 @@ export function createSpeechService({
       timeoutMs: Math.max(5000, clean.length * 700 + 3000),
     })) return true;
     refresh();
-    if (!speak(phrase, 0.9, voice, true, true, done)) {
+    if (!speak(phrase, 0.8, voice, true, true, done)) {
       done();
       return false;
     }

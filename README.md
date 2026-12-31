@@ -248,7 +248,7 @@ manifest.webmanifest  PWA standalone 配置
 - **P11 挑战**：`RapidTapChallenge` 旁路挑战不写主状态；`morphMode` 预留。
 - **P12 同步/Node 准备**：IndexedDB 快照同步、自建快照服务、配对/版本状态面板；Node adapter 平移仍顺延。
 - **P13 考试**：错题/单元/学期考试，不写学习状态，单场 ≤ 50 词。
-- **P14 语音与朗读**：Vosk + Moonshine 聚合默认；逐字母语音输入接入各题型；共享 AudioContext；单词 TTS 缓存 `/tts/word`、答对拼读单条 `/tts/spell`（正常语速 90%）；静音裁剪、朗读/语音状态图标、音量波形；朗读期间只暂停 ASR 发送，新题输入区灰化保留选项。
+- **P14 语音与朗读**：Vosk + Moonshine 聚合默认；逐字母语音输入接入各题型；共享 AudioContext；单词 TTS 缓存 `/tts/word`、答对拼读单条 `/tts/spell`（正常语速 80%）；静音裁剪、朗读/语音状态图标、音量波形；朗读期间只暂停 ASR 发送，新题输入区灰化保留选项。
 - **当前 UI/PWA**：首界面去大标题、开始练习/开始挑战两按钮（都解锁 AudioContext）、单元短标签 `Unit N` 与进度条、学期块自然高度/共享滚动、手机 `100dvh` 不滚动、音标独立行、中文翻译逐字拼音、iOS 独立模式 + 房子铅笔图标（ADR-0085—0091）。
 
 ### 当前语音/朗读约定
@@ -256,7 +256,7 @@ manifest.webmanifest  PWA standalone 配置
 - 语音输入默认关闭，开关在 Sound 旁；开启意图跨题保持；提示音只跟随语音开关。
 - Vosk grammar 固定 26 字母 + `[unk]`；客户端只展开字母/字母名 token，整词普通 token 忽略；错误字母 600ms hold，ensemble 下只显示 Moonshine 错误。
 - 单词朗读使用 `/tts/word` 缓存（Easy TTS），Web Audio `decodeAudioData` 播放并按阈值裁剪首尾静音；失败回退 `speechSynthesis`。
-- 答对复述使用单条 `/tts/spell`（如 `D E S K, desk`，`TTS_SPELL_RATE=-10`），当前题预取，播放结束再切下一题；失败回退单条 speechSynthesis（语速 `0.9`）。
+- 答对复述使用单条 `/tts/spell`（如 `D E S K, desk`，`TTS_SPELL_RATE=-20`），当前题预取，播放结束再切下一题；失败回退单条 speechSynthesis（语速 `0.8`）。
 - 音频播放与语音输入共享一个 AudioContext；开始按钮/开启语音在用户手势内解锁；TTS/ASR 状态机与图标/波形见 `docs/SPEECH.md`。
 
 ---
