@@ -111,7 +111,7 @@
 | [0083](0083-spell-before-word-and-reuse-top-actions.md) | 答对后逐字母再读单词，反馈复用顶部操作行 | Accepted | speakSpellingWord 先字母后单词；顶部 Hear word/语音/句子同一行，反馈不再新增按钮行 |
 | [0084](0084-single-tts-spelling-audio.md) | 答对复述改为单条 TTS 拼读音频 | Accepted | `/tts/spell` 生成 `D, E, S, K, desk` 单条 mp3；前端预取并一次播放，失败回退单条 utterance |
 | [0085](0085-mobile-setup-layout-and-pinyin.md) | 手机单屏布局、开始按钮合并与中文翻译拼音 | Accepted | 首界面两按钮+单元短标签网格内部滚动；答题去标题；中文翻译逐字拼音 |
-| [0086](0086-kiosk-drag-lock-phonetic-line-and-faster-spelling.md) | 手机整页拖动锁定、音标独立行与拼读语速 | Accepted | 触屏 body fixed/100%；音标在中文下一行；/tts/spell 空格分隔+rate 0 |
+| [0086](0086-kiosk-drag-lock-phonetic-line-and-faster-spelling.md) | 手机整页拖动锁定、音标独立行与拼读语速 | Accepted | 触屏 body fixed/100%；音标在中文下一行；/tts/spell 空格分隔+rate -10（正常语速 90%） |
 | [0087](0087-setup-terms-natural-height-and-shared-scroll.md) | 年级学期块按内容收缩并共用内部滚动 | Accepted | grid align-content start/grid-auto-rows max-content；details 折叠即收缩；所有学期块同一 terms 容器滚动 |
 | [0088](0088-ios-dynamic-viewport-height.md) | iOS 动态视口高度与底部安全区 | Accepted | kiosk/.sw-practice 使用 100dvh 回退 100%；设置 safe-area 底部 padding；按钮在 Safari 工具栏上方可见 |
 | [0089](0089-unit-progress-fill-auto-selection-and-unit-labels.md) | 单元进度条、自动勾选门槛与 Unit N 标签 | Accepted | 进度填充排除文本 span 规则；默认勾选严格用 auto.selected；第N单元→Unit N |

@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## [未发布] — 2026-12-31 · 答对拼读语速调整为正常语速 90%
+
+- **答对拼读语速（ADR-0086）**：`TTS_SPELL_RATE` 从 -50（半速）调到 -10（正常语速的 90%），speechSynthesis 回退语速 `0.82`→`0.9`；`/tts/spell` URL 版本 `v=1`→`v=2` 避免旧音频长期缓存；`D E S K, desk` 单条拼读音频约 5.184s→2.904s。
+
 ## [未发布] — 2026-12-30 · 文档对齐项目现状与产品介绍
 
 - **文档对齐与产品介绍**：新增 `docs/OVERVIEW.md`，给出对外简介、主要特点、核心设计理念与产品边界；README/DESIGN/STATUS/ROADMAP/AGENTS 对齐当前 P14 语音聚合、TTS、手机单屏、PWA、自动带单元门槛（ADR-0090）和部署现状（`spellwell.fa.z-core.cn`，`wx` 302）；DESIGN 升至 v3.5。
