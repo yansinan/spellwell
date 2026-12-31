@@ -257,6 +257,7 @@ manifest.webmanifest  PWA standalone 配置
 - Vosk grammar 固定 26 字母 + `[unk]`；客户端只展开字母/字母名 token，整词普通 token 忽略；错误字母 600ms hold，ensemble 下只显示 Moonshine 错误。
 - 单词朗读使用 `/tts/word` 缓存（Easy TTS），Web Audio `decodeAudioData` 播放并按阈值裁剪首尾静音；失败回退 `speechSynthesis`。
 - 答对复述使用单条 `/tts/spell`（如 `D E S K, desk`，`TTS_SPELL_RATE=-20`），当前题预取，播放结束再切下一题；失败回退单条 speechSynthesis（语速 `0.8`）。
+- 朗读期间不处理/不发送麦克风 PCM；朗读结束后保留 300ms ASR 守卫，忽略在途 partial/final；ASR health 检查失败时隐藏语音按钮（ADR-0093）。
 - 音频播放与语音输入共享一个 AudioContext；开始按钮/开启语音在用户手势内解锁；TTS/ASR 状态机与图标/波形见 `docs/SPEECH.md`。
 
 ---

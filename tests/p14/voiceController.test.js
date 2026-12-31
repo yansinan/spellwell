@@ -6,6 +6,7 @@
 
 import {
   VOICE_STORAGE_KEY,
+  VOICE_SPEECH_GUARD_MS,
   createVoiceController,
   voiceStatusLabel,
 } from '../../src/ui/VoiceController.js';
@@ -88,6 +89,12 @@ async function flush(times = 6) {
   for (let index = 0; index < times; index += 1) await Promise.resolve();
 }
 
+function runSpeechGuard(timers) {
+  const timer = timers.timers.filter((item) => item.ms === VOICE_SPEECH_GUARD_MS && !item.cancelled).at(-1);
+  assert(timer, '应存在朗读结束后的 ASR 守卫定时器');
+  timer.fn();
+}
+
 function makeController({
   storage = new MemoryStorage(),
   sound = null,
@@ -125,7 +132,7 @@ test('VoiceController：默认关闭，init 不请求麦克风；状态标签完
   controller.init();
   assertEqual(controller.enabled, false);
   assertEqual(controller.status, 'off');
-  assertEqual(harness.calls.health, 0);
+  assertEqual(harness.calls.health, 1);
   assertEqual(harness.calls.start, 0);
   assertEqual(voiceStatusLabel('listening'), 'Listening');
   assertEqual(voiceStatusLabel('heard'), 'Heard');
@@ -135,7 +142,7 @@ test('VoiceController：默认关闭，init 不请求麦克风；状态标签完
 test('VoiceController：朗读期间忽略在途 partial/final，避免 TTS 被识别成答案', async () => {
   const transcripts = [];
   const partials = [];
-  const { controller, harness } = makeController({
+  const { controller, harness, timers } = makeController({
     onTranscript: (text) => transcripts.push(text),
     onPartial: (text) => partials.push(text),
   });
@@ -148,12 +155,15 @@ test('VoiceController：朗读期间忽略在途 partial/final，避免 TTS 被�
   assertEqual(transcripts.length, 0);
   controller.handleSpeechSpeaking(false);
   harness.getAdapter().emitFinal('my');
+  assertEqual(transcripts.length, 0);
+  runSpeechGuard(timers);
+  harness.getAdapter().emitFinal('my');
   assertEqual(transcripts[0], 'my');
   await controller.toggle();
 });
 
 test('VoiceController：inputPaused 状态在朗读结束后恢复（TTS 前关闭则保持关闭）', async () => {
-  const { controller, harness } = makeController();
+  const { controller, harness, timers } = makeController();
   controller.init();
   await controller.toggle();
   const before = { pause: harness.calls.pause, resume: harness.calls.resume };
@@ -163,10 +173,13 @@ test('VoiceController：inputPaused 状态在朗读结束后恢复（TTS 前关�
   assertEqual(harness.calls.pause, before.pause + 2);
   controller.handleSpeechSpeaking(false);
   assertEqual(harness.calls.resume, before.resume);
+  runSpeechGuard(timers);
+  assertEqual(harness.calls.resume, before.resume);
   controller.setInputPaused(false);
   assertEqual(harness.calls.resume, before.resume + 1);
   controller.handleSpeechSpeaking(true);
   controller.handleSpeechSpeaking(false);
+  runSpeechGuard(timers);
   assertEqual(harness.calls.resume, before.resume + 2);
   await controller.toggle();
 });
@@ -196,7 +209,7 @@ test('VoiceController：开关打开→聆听提示音→final→heard/提示音
   assertEqual(controller.enabled, true);
   assertEqual(harness.calls.prime, 1);
   assertEqual(storage.getItem(VOICE_STORAGE_KEY), '1');
-  assertEqual(harness.calls.health, 1);
+  assertEqual(harness.calls.health, 2);
   assertEqual(harness.calls.start, 1);
   assertEqual(controller.status, 'listening');
   assertEqual(sound.starts, 1);
@@ -229,9 +242,29 @@ test('VoiceController：缓存的启用状态在 init 时自动连接；健康�
   const failed = makeController({ harness: makeHarness({ healthOk: false }) });
   failed.controller.init();
   await failed.controller.enable();
-  assertEqual(failed.harness.calls.health, 1);
+  assert(failed.harness.calls.health >= 1);
   assertEqual(failed.harness.calls.start, 0);
   assertEqual(failed.controller.status, 'error');
+  assertEqual(failed.controller.available, false);
+});
+
+test('VoiceController：ASR 健康检查失败时 available=false，恢复后 available=true', async () => {
+  const states = [];
+  const { controller, harness } = makeController({
+    harness: makeHarness({ healthOk: false }),
+    onStateChange: (state) => states.push(state.available),
+  });
+  controller.init();
+  await flush();
+  assertEqual(harness.calls.health, 1);
+  assertEqual(harness.calls.start, 0);
+  assertEqual(controller.available, false);
+  assertEqual(states.at(-1), false);
+
+  harness.getAdapter().emitState('listening');
+  assertEqual(controller.available, true);
+  assertEqual(states.at(-1), true);
+  await controller.toggle();
 });
 
 test('VoiceController：浏览器不支持时禁用且不启动', () => {
@@ -243,13 +276,15 @@ test('VoiceController：浏览器不支持时禁用且不启动', () => {
 });
 
 test('VoiceController：朗读期间暂停送音频，结束后恢复；重试/错误状态透传', async () => {
-  const { controller, harness } = makeController();
+  const { controller, harness, timers } = makeController();
   controller.init();
   await controller.enable();
   const adapter = harness.getAdapter();
   controller.handleSpeechSpeaking(true);
   assertEqual(harness.calls.pause, 1);
   controller.handleSpeechSpeaking(false);
+  assertEqual(harness.calls.resume, 0);
+  runSpeechGuard(timers);
   assertEqual(harness.calls.resume, 1);
 
   adapter.emitState('retrying');

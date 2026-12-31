@@ -672,6 +672,9 @@ export class VoiceAdapter {
     this.streaming = false;
     this.prebuffer = [];
     this.prebufferBytes = 0;
+    // 丢弃暂停前的重采样余量，避免恢复时把朗读期间的尾样本拼进新音频。
+    this.resamplePosition = 0;
+    this.resampleTail = 0;
     this.emitLevel(0);
   }
 

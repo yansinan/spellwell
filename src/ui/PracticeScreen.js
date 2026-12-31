@@ -125,6 +125,7 @@ export class PracticeScreen {
   #onRetestWrong;
   #sound = createSoundPlayer();
   #voiceBackend = voiceBackendFromLocation();
+  #voiceAvailable = true;
   #voice = createVoiceController({
     sound: this.#sound,
     backend: this.#voiceBackend,
@@ -136,6 +137,7 @@ export class PracticeScreen {
     onTranscript: (text, event) => this.#applyVoiceTranscript(text, event),
     onPartial: (text, event) => this.#applyVoicePartial(text, event),
     onStateChange: (state) => {
+      this.#voiceAvailable = state.available !== false;
       if (state.status === 'off' || state.status === 'error' || state.status === 'unavailable') {
         this.#voiceUtteranceFed = '';
         this.#voiceUnitPending = '';
@@ -997,7 +999,8 @@ export class PracticeScreen {
     const visual = this.#voiceVisualStatus(status);
     const label = visual === 'paused' ? 'Paused' : voiceStatusLabel(status);
     const disabled = this.#voice.supported ? '' : ' disabled aria-disabled="true"';
-    return `<button type="button" class="sw-sound sw-voice" data-action="voice" data-voice-state="${escapeHtml(visual)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}"${disabled}>${this.#voiceStatusIcon(visual)}<span class="sw-voice__label">${escapeHtml(label)}</span></button>`;
+    const hidden = this.#voiceAvailable ? '' : ' hidden';
+    return `<button type="button" class="sw-sound sw-voice" data-action="voice" data-voice-state="${escapeHtml(visual)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}"${disabled}${hidden}>${this.#voiceStatusIcon(visual)}<span class="sw-voice__label">${escapeHtml(label)}</span></button>`;
   }
 
   /** 语音开关旁、Hear word 同行的图标状态按钮；状态与右上角语音按钮同步。 */
@@ -1005,7 +1008,7 @@ export class PracticeScreen {
     const status = this.#voice.status;
     const visual = this.#voiceVisualStatus(status);
     const label = visual === 'paused' ? 'Paused' : voiceStatusLabel(status);
-    const hidden = this.#voice.enabled ? '' : ' hidden';
+    const hidden = this.#voice.enabled && this.#voiceAvailable ? '' : ' hidden';
     return `<button type="button" class="sw-voice-status" data-action="voice-status" data-voice-state="${escapeHtml(visual)}" aria-pressed="${this.#voice.enabled}" aria-label="Voice input: ${escapeHtml(label)}" title="Voice input: ${escapeHtml(label)}"${hidden}>${this.#voiceStatusIcon(visual)}</button>`;
   }
 
@@ -1119,11 +1122,13 @@ export class PracticeScreen {
   #updateVoiceButton() {
     const button = this.#root.querySelector('[data-action="voice"]');
     if (!button) return;
+    const available = this.#voiceAvailable !== false;
     const status = this.#voice.status;
     const visual = this.#voiceVisualStatus(status);
     const label = visual === 'paused' ? 'Paused' : voiceStatusLabel(status);
     button.innerHTML = `${this.#voiceStatusIcon(visual)}<span class="sw-voice__label">${escapeHtml(label)}</span>`;
     button.dataset.voiceState = visual;
+    button.hidden = !available;
     button.setAttribute('aria-pressed', String(Boolean(this.#voice.enabled)));
     button.setAttribute('aria-label', `Voice input: ${label}`);
     if (this.#voice.supported) {
@@ -1134,7 +1139,7 @@ export class PracticeScreen {
       button.setAttribute('aria-disabled', 'true');
     }
     for (const statusButton of this.#root.querySelectorAll('[data-action="voice-status"]')) {
-      statusButton.hidden = !this.#voice.enabled;
+      statusButton.hidden = !(this.#voice.enabled && available);
       statusButton.dataset.voiceState = visual;
       statusButton.setAttribute('aria-pressed', String(Boolean(this.#voice.enabled)));
       statusButton.setAttribute('aria-label', `Voice input: ${label}`);

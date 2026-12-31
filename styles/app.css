@@ -1265,6 +1265,10 @@ code {
   display: none;
 }
 
+.sw-voice[hidden] {
+  display: none;
+}
+
 .sw-voice-status[data-voice-state="connecting"],
 .sw-voice-status[data-voice-state="retrying"] {
   border-style: dashed;

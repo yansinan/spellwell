@@ -71,9 +71,11 @@ test('voiceCoverage：Hear word 改为耳朵图标按钮，开启语音时同行
   assert(!screen.includes('<span>Hear word</span>'), 'Hear word 按钮不再显示文字');
   assertMatch(screen, /#voiceInlineButtonHtml\(/);
   assertMatch(screen, /data-action="voice-status"/);
+  assertMatch(screen, /const hidden = this\.#voiceAvailable \? '' : ' hidden';/);
+  assertMatch(screen, /button\.hidden = !available;/);
   assertMatch(screen, /#voiceStatusIcon\(/);
   assertMatch(screen, /statusButton\.dataset\.voiceState = visual;/);
-  assertMatch(screen, /statusButton\.hidden = !this\.#voice\.enabled;/);
+  assertMatch(screen, /statusButton\.hidden = !\(this\.#voice\.enabled && available\);/);
   assertMatch(screen, /statusButton\.innerHTML = this\.#voiceStatusIcon\(visual\);/);
 });
 
@@ -115,6 +117,7 @@ test('voiceCoverage：朗读时语音按钮显示独立 paused 图标，音频�
   const appCss = await readFile(path.join(root, 'styles/app.css'), 'utf8');
   const practiceCss = await readFile(path.join(root, 'styles/practice.css'), 'utf8');
   assertMatch(appCss, /\.sw-voice-status\[data-voice-state="paused"\]/);
+  assertMatch(appCss, /\.sw-voice\[hidden\] \{/);
   assertMatch(practiceCss, /\.sw-voice\[data-voice-state="paused"\]/);
   assertMatch(speech, /trimSilenceBounds/);
   assertMatch(speech, /source\.start\(0, decoded\.offset, decoded\.duration\)/);

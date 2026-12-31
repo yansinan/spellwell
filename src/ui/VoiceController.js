@@ -11,6 +11,8 @@ import { VoiceAdapter } from '../input/VoiceAdapter.js';
 
 export const VOICE_STORAGE_KEY = 'spellwell.voice.enabled';
 export const VOICE_HEARD_MS = 700;
+// 朗读结束后继续屏蔽 ASR，丢弃扬声器尾音/音频管线延迟与在途结果。
+export const VOICE_SPEECH_GUARD_MS = 300;
 
 const VOICE_LABELS = Object.freeze({
   off: 'Voice off',
@@ -78,8 +80,11 @@ export function createVoiceController({
   let status = 'off';
   let enabled = false;
   let supported = true;
+  let serviceAvailable = true;
   let disposed = false;
   let speechActive = false;
+  let speechGuard = false;
+  let speechGuardTimer = null;
   let inputPaused = false;
   let heardTimer = null;
   let lifecycleAttached = false;
@@ -150,10 +155,19 @@ export function createVoiceController({
         enabled,
         label: voiceStatusLabel(status),
         supported,
+        available: serviceAvailable,
       });
     } catch (error) {
       console.warn('[SpellWell] voice state handler failed', error);
     }
+  };
+
+  const updateAvailability = (ok) => {
+    const next = Boolean(ok);
+    if (serviceAvailable === next) return;
+    serviceAvailable = next;
+    log('availability', serviceAvailable);
+    notify();
   };
 
   const setStatus = (next) => {
@@ -168,6 +182,22 @@ export function createVoiceController({
     heardTimer = null;
   };
 
+  const clearSpeechGuard = () => {
+    if (speechGuardTimer !== null) clearTimeoutImpl(speechGuardTimer);
+    speechGuardTimer = null;
+    speechGuard = false;
+  };
+
+  const armSpeechGuard = () => {
+    if (speechGuardTimer !== null) clearTimeoutImpl(speechGuardTimer);
+    speechGuard = true;
+    speechGuardTimer = setTimeoutImpl(() => {
+      speechGuardTimer = null;
+      speechGuard = false;
+      applyInputGate();
+    }, VOICE_SPEECH_GUARD_MS);
+  };
+
   const handleAdapterState = (next) => {
     if (disposed) return;
     if (next === 'connecting') {
@@ -175,7 +205,8 @@ export function createVoiceController({
       return;
     }
     if (next === 'listening') {
-      if (speechActive) adapter?.pause?.();
+      updateAvailability(true);
+      if (speechActive || speechGuard || inputPaused) adapter?.pause?.();
       setStatus('listening');
       sound?.listenStart?.();
       return;
@@ -194,7 +225,7 @@ export function createVoiceController({
   };
 
   const handleInterim = (text, event) => {
-    if (disposed || speechActive) return;
+    if (disposed || speechActive || speechGuard || inputPaused) return;
     log('interim', text);
     try {
       onPartial?.(text, event);
@@ -204,7 +235,7 @@ export function createVoiceController({
   };
 
   const handleFinal = (event) => {
-    if (disposed || speechActive) return;
+    if (disposed || speechActive || speechGuard || inputPaused) return;
     const text = typeof event?.text === 'string' ? event.text : '';
     if (text) {
       log('final', text, { active: adapter?.active, ready: adapter?.ready });
@@ -239,6 +270,7 @@ export function createVoiceController({
     try {
       const health = typeof current.health === 'function' ? await current.health() : { ok: true };
       log('health', health);
+      updateAvailability(Boolean(health?.ok));
       if (disposed || !enabled) {
         if (!enabled) setStatus('off');
         return;
@@ -249,6 +281,7 @@ export function createVoiceController({
       }
       current.setGrammar?.(grammarWords);
       await current.start();
+      if (speechActive || speechGuard || inputPaused) current.pause?.();
     } catch {
       if (!enabled) {
         setStatus('off');
@@ -276,6 +309,7 @@ export function createVoiceController({
     enabled = false;
     writePreference(false);
     clearHeardTimer();
+    clearSpeechGuard();
     if (status !== 'off') setStatus('off');
     if (adapter?.active) {
       try {
@@ -298,6 +332,7 @@ export function createVoiceController({
 
   const suspend = () => {
     clearHeardTimer();
+    clearSpeechGuard();
     if (adapter?.active) adapter.abort?.();
     if (status !== 'off') setStatus('off');
   };
@@ -310,12 +345,14 @@ export function createVoiceController({
 
   const applyInputGate = () => {
     if (!adapter) return;
-    if (speechActive || inputPaused) adapter.pause?.();
+    if (speechActive || speechGuard || inputPaused) adapter.pause?.();
     else if (adapter.active && !adapter.stopping) adapter.resume?.();
   };
 
   const handleSpeechSpeaking = (speaking) => {
     speechActive = Boolean(speaking);
+    if (speechActive) clearSpeechGuard();
+    else armSpeechGuard();
     applyInputGate();
   };
 
@@ -356,17 +393,42 @@ export function createVoiceController({
     attachLifecycle();
     enabled = readPreference();
     if (!supported) {
+      serviceAvailable = false;
       setStatus('unavailable');
       return;
     }
     if (enabled) void begin();
-    else notify();
+    else {
+      notify();
+      void checkAvailability();
+    }
+  };
+
+  const checkAvailability = async () => {
+    if (disposed) return serviceAvailable;
+    if (!supported) {
+      updateAvailability(false);
+      return false;
+    }
+    const current = ensureAdapter();
+    let ok = false;
+    try {
+      const health = typeof current?.health === 'function' ? await current.health() : { ok: true };
+      ok = Boolean(health?.ok);
+    } catch {
+      ok = false;
+    }
+    if (disposed) return serviceAvailable;
+    log('availability-check', ok);
+    updateAvailability(ok);
+    return ok;
   };
 
   const destroy = () => {
     if (disposed) return;
     disposed = true;
     clearHeardTimer();
+    clearSpeechGuard();
     detachLifecycle();
     const current = adapter;
     adapter = null;
@@ -388,10 +450,12 @@ export function createVoiceController({
     destroy,
     handleSpeechSpeaking,
     setInputPaused,
+    checkAvailability,
     setGrammar,
     get status() { return status; },
     get enabled() { return enabled; },
     get supported() { return supported; },
+    get available() { return serviceAvailable; },
     get label() { return voiceStatusLabel(status); },
     get level() { return lastLevel; },
     get lastError() { return lastError; },
